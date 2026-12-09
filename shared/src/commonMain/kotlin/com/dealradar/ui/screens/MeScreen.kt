@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
@@ -191,6 +192,8 @@ fun MeScreen() {
             SettingRow(tr("Developer tools"), subtitle = tr("Go offline, move the clock, simulate price changes"), icon = Icons.Rounded.Build, onClick = { nav.push(Route.DevTools) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
             SettingRow(tr("Admin review queue"), subtitle = tr("Approve or reject submitted offers"), icon = Icons.Rounded.AdminPanelSettings, onClick = { nav.push(Route.AdminQueue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            Divider()
+            SettingRow(tr("Ad revenue"), subtitle = tr("Money earned from boosted offers"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
         } }
     }
 

@@ -68,6 +68,11 @@ import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.Product
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
+import com.dealradar.domain.logic.AdPolicy
+import com.dealradar.domain.model.AdDecision
+import com.dealradar.domain.model.AdPlacement
+import com.dealradar.presentation.AdsViewModel
+import com.dealradar.presentation.DealCard
 import com.dealradar.presentation.SearchViewModel
 import com.dealradar.ui.common.Banner
 import com.dealradar.ui.common.DealRow
@@ -101,6 +106,16 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow(1000)
+    val adsVm = koinVm<AdsViewModel>(AdPlacement.Search)
+    val adState by adsVm.state.collectAsState()
+    LaunchedEffect(s.query, s.filters.categories) { adsVm.setContext(s.query, s.filters.categories) }
+    val adWhy = when {
+        s.query.isNotBlank() -> tr("It matches your search for “{q}”.", "q" to s.query.trim())
+        s.filters.categories.isNotEmpty() -> tr("It matches the categories you picked.")
+        else -> tr("It's a boosted deal in your city.")
+    }
+    // Ads go in their own labelled slots (after the 3rd result, then the 11th), never first, and never for an offer already listed.
+    val feed = remember(s.cards, adState.ads) { interleaveAds(s.cards, adState.visible(s.cards.map { it.id }.toSet())) }
     var showFilters by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
 
@@ -193,7 +208,12 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
                     )
                 }
                 else -> {
-                    items(s.cards, key = { it.id }) { c -> DealRow(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }) }
+                    items(feed, key = { it.key }) { row ->
+                        when (row) {
+                            is FeedRow.Deal -> DealRow(row.card, now, { nav.openOffer(row.card.id) }, { vm.toggleSave(row.card.offer) })
+                            is FeedRow.Sponsored -> AdSlot(row.ad, now, adsVm, adWhy)
+                        }
+                    }
                     if (s.loadingMore) items(2, key = { "more$it" }) { DealRowSkeleton() }
                 }
             }
@@ -201,6 +221,25 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
     }
 
     if (showFilters) FilterSheet(s.filters, { vm.setFilters(it); showFilters = false }, { showFilters = false })
+}
+
+private sealed interface FeedRow {
+    val key: String
+    data class Deal(val card: DealCard) : FeedRow { override val key get() = "d" + card.id }
+    data class Sponsored(val ad: AdDecision) : FeedRow { override val key get() = "ad" + ad.id }
+}
+
+/** Organic results in their own order, with [ads] inserted at the slots [AdPolicy.searchSlots] allows. */
+private fun interleaveAds(cards: List<DealCard>, ads: List<AdDecision>): List<FeedRow> {
+    val slots = AdPolicy.searchSlots(cards.size, ads.size)
+    if (slots.isEmpty()) return cards.map { FeedRow.Deal(it) }
+    val out = ArrayList<FeedRow>(cards.size + slots.size)
+    cards.forEachIndexed { i, c ->
+        out += FeedRow.Deal(c)
+        val slot = slots.indexOf(i + 1)
+        if (slot >= 0) out += FeedRow.Sponsored(ads[slot])
+    }
+    return out
 }
 
 @Composable

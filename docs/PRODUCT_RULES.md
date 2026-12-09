@@ -129,4 +129,30 @@ An honest description of the past, deliberately **not a forecast**.
 
 - Location is optional; the OS prompt is preceded by an in-app explanation of why, what happens to it, and how to turn it off.
 - Browsing never requires an account; sign-in is asked for only when getting a one-time code.
-- **Me → Delete my data** wipes every user table and the session on the device.
+- **Me → Delete my data** wipes every user table and the session on the device. That includes the hidden-ads list, ad frequency counts, the
+  pending ad-event queue and the random ad id.
+
+## 10. Ads ("Boost")
+
+The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`) and are **launch placeholders**. Rationale and money flow:
+[MONETIZATION.md](MONETIZATION.md).
+
+- **What can be advertised:** one **live** offer (public per §1) with at least an hour left. No free-form creative: the ad *is* the offer.
+- **Where:** Home shows at most 2 ads; search shows at most 2, after the 3rd and the 11th organic result, never first, and none when there
+  are fewer than 3 results. At most one ad per merchant per response. An offer already listed organically on the same screen is not also shown as an ad.
+- **Labelling:** every ad carries an **Ad** label and "Sponsored by {merchant}", has a *Why this ad?* sheet and a *Hide this ad* action. Hidden
+  campaigns stay hidden on that device.
+- **Never:** ads do not change organic order, any Radar Score, or the search results themselves. They show the score the offer already has.
+  (Separately, an offer flagged `sponsored` by its source still gets the 5-point Home ranking penalty in §8; Boost does not set that flag.)
+- **Targeting:** the city, the search words and the category filter only. No personal data. The only identifier is a random per-install id for caps.
+- **Frequency:** at most 3 counted views per campaign per Pakistan day on a device; the server backstop is 6 views and 3 taps.
+- **Counting:** a view counts after 1 second on screen; a tap counts only on an ad already counted as viewed; each decision token (valid
+  30 minutes) bills at most one view and one tap. A merchant's own traffic is never billed.
+- **Selection:** by expected revenue per view (CPM bid as is; CPC bid × smoothed tap rate, prior 2 taps in 100 views), × quality `0.6 + 0.4 × Radar Score / 100`,
+  × pacing `1 − spentToday / dailyLimit` (floored at 0.25). Ties break by campaign id.
+- **Campaign limits:** CPM Rs 100 to 1,000 per 1,000 views (default 250); CPC Rs 5 to 100 per tap (default 15); budget Rs 500 to 100,000;
+  daily limit at least Rs 100 and at most the budget; 1 to 30 days and never past the offer's end; at most 3 running boosts; one boost per offer.
+  Top-ups Rs 500 to 200,000.
+- **Money:** a boost reserves its budget from the prepaid balance; an end of any kind (schedule, budget, offer ended or removed, stop) returns the
+  unspent part. `cash collected = free balance + unspent running budget + spend`. Revenue is *earned* only as ads are delivered.
+- **Estimate shown to merchants:** assumes 2 % of views are tapped, and says so.

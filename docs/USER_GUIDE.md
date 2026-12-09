@@ -24,7 +24,7 @@ a swipe in from the left edge on any platform (needed on iOS).
 A time-of-day greeting, your city and whether distances are exact ("near you") or approximate (city centre), a bell with your unread
 count, and a search pill that takes you to Explore. Below that, sections that appear only when they have something to show:
 **⚡ Flash deals** (≤ 3 h left), **Hot for you** (ranked by Radar Score, nudged by your interests), a watchlist **Price drops** strip,
-themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**. There are also shortcuts to the **Radar** and the
+themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**. Up to two cards marked **Ad** may sit between sections (see *Ads* below). There are also shortcuts to the **Radar** and the
 **Deal Deck**. When you're offline a banner says deals are cached.
 
 ## Explore (search)
@@ -35,6 +35,13 @@ themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**.
 - **Filters:** category, price range (applies to deals that show a price), verified-only, distance, ending window. **Sort** is a menu next to the filters (it includes nearest).
 - Products show as "same product, every seller" cards with the number of variants; tap through to **Compare**.
 - Works offline against what's saved on the device ("Searching deals saved on this device").
+
+## Ads
+
+Some deals are paid promotions. They appear in their own spots on Home and after the 3rd and 11th result in search, always marked **Ad**
+with "Sponsored by {merchant}". They show the same Radar Score as any deal and never change how other deals are ranked. Tap **⋮ → Why this
+ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this device). Ads are chosen from your city, your search words and the
+category filters only. An ad that fails to load is simply absent.
 
 ## Offer detail
 
@@ -103,6 +110,11 @@ tools and merchant/admin entries.
 - **New offer / Edit:** title, category, discount type, prices, start and duration, branches, conditions, redemption steps, artwork, with a
   **live preview** and the honest-discount rules checked as you type ([Product rules §2](PRODUCT_RULES.md)). *Save draft* accepts an
   incomplete offer; *Submit for review* needs everything valid.
+- **Advertising (Boost):** the dashboard shows your **ad balance** (*Add funds*) and your boosts with spend, views, taps and tap rate; *Pause*,
+  *Resume* or *Stop* (stopping returns the unspent amount to your balance). On a *Live* offer tap **Boost this offer**: choose *Per 1,000 views*
+  or *Per tap*, a price, a total budget, how many days and a daily limit; the form shows what the budget could buy (an estimate) and any
+  problem in plain words. If your balance is short it offers *Add {amount}* straight to **Ad balance**. **No real money moves in the demo.**
+  See [MONETIZATION.md](MONETIZATION.md).
 - **Redeem code:** type the customer's code (formatting is automatic); success shows what they saved. Used, expired, unknown or
   other-merchant codes give a clear error.
 
@@ -110,6 +122,10 @@ tools and merchant/admin entries.
 
 **Me → Admin review queue**, *Use the demo admin* (or `+92 300 0000000`). Pick a submitted offer, read its details, then **Approve and publish**,
 **Request changes** or **Reject**. The last two need a note of at least 10 characters, which the merchant sees.
+
+**Me → Ad revenue** (demo admin) shows what the ads have earned, cash collected, and money *held for merchants* (not revenue yet), views,
+taps, tap rate, revenue per 1,000 views, a 14-day chart and a per-merchant table. **Simulate some traffic** adds made-up views and taps through the
+real counting rules so the numbers move.
 
 ## Developer tools (demo)
 
@@ -134,4 +150,6 @@ tools and merchant/admin entries.
 6. **Go offline** in the dev tools: Home and Search keep working from cache and say so. **Move the server clock +24 h** and watch short offers end.
 7. **Admin:** create an offer as the merchant (see the live preview and validation), submit it, approve it as the demo admin, and see it
    appear on Home.
-8. **Me → Language → اردو** to see right-to-left layout.
+8. **Ads:** on Home find an *Ad* card, open **⋮ → Why this ad?** and hide it. As the demo merchant tap **Boost this offer** on a live offer, start it
+   (add funds if asked); as the demo admin open **Me → Ad revenue** and press *Simulate some traffic*.
+9. **Me → Language → اردو** to see right-to-left layout.

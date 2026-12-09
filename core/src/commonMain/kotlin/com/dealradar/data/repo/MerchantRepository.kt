@@ -3,7 +3,14 @@ package com.dealradar.data.repo
 import com.dealradar.data.remote.DealRadarApi
 import com.dealradar.data.remote.MockBackend
 import com.dealradar.data.remote.Session
+import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.MerchantStats
+import com.dealradar.domain.model.Money
+import com.dealradar.domain.model.PayMethod
+import com.dealradar.domain.model.RevenueReport
+import com.dealradar.domain.model.TopUpRequest
+import com.dealradar.domain.model.WalletView
 import com.dealradar.domain.model.Offer
 import com.dealradar.domain.model.OfferDraftInput
 import com.dealradar.domain.model.Redemption
@@ -30,6 +37,15 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
     suspend fun submit(id: String): Offer = api.submitOffer(id)
     suspend fun setPaused(id: String, paused: Boolean): Offer = api.setPaused(id, paused)
     suspend fun redeem(code: String): Redemption = api.merchantRedeem(code)
+
+    // ---- ads: wallet, boosts, revenue ----
+    suspend fun wallet(): WalletView = api.merchantWallet()
+    suspend fun topUp(amount: Money, method: PayMethod, idempotencyKey: String): WalletView = api.topUp(TopUpRequest(amount, method, idempotencyKey))
+    suspend fun campaigns(): List<AdCampaign> = api.merchantCampaigns()
+    suspend fun createCampaign(input: CampaignInput): AdCampaign = api.createCampaign(input)
+    suspend fun campaignAction(id: String, action: String): AdCampaign = api.campaignAction(id, action)
+    suspend fun revenue(): RevenueReport = api.adminRevenue()
+    suspend fun simulateAdTraffic() = api.devAdTraffic()
 
     suspend fun adminQueue(): List<Offer> = api.adminQueue()
     suspend fun review(id: String, decision: ReviewDecision, note: String): Offer = api.adminReview(id, decision, note)

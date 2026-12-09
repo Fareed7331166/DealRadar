@@ -79,6 +79,8 @@ Countdowns show real remaining time (they tick from the trusted clock); there ar
 
 - Mobile-first single column, designed around ~360–430 dp wide phones. The desktop host opens a 412×860 dp window.
 - Trust information sits next to every price: source, freshness, verification, and sponsored labels. Don't add a deal view without them.
+- **Ads are visually distinct and always labelled.** `AdCard` (`ui/common/AdViews.kt`) has a violet border, an **Ad** pill and "Sponsored by {merchant}", a ⋮ menu
+  (*Why this ad?*, *Hide this ad*) and no save button. Never reuse `DealRow` for a paid placement, and never add a way to hide the label.
 - Empty, loading, error and offline states are designed for each screen; don't ship a screen with only the happy path.
 
 ## Localisation and direction

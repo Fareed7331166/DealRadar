@@ -8,6 +8,7 @@ import com.dealradar.data.remote.MockBackend
 import com.dealradar.data.remote.NetworkConditions
 import com.dealradar.data.remote.mockHttpClient
 import com.dealradar.data.repo.AccountRepository
+import com.dealradar.data.repo.AdsRepository
 import com.dealradar.data.repo.AlertsRepository
 import com.dealradar.data.repo.AuthRepository
 import com.dealradar.data.repo.CatalogRepository
@@ -60,6 +61,7 @@ fun coreModule(): Module = module {
     single { SearchRepository(get(), get(), get(), get()) }
     single { CompareRepository(get(), get(), get()) }
     single { MerchantRepository(get(), get()) }
+    single { AdsRepository(get(), get(), get(), get()) }
     single { DeckRepository(get()) }
     single { AccountRepository(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get(), get(), get()) }

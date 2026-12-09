@@ -1,7 +1,8 @@
 # Architecture
 
 How DealRadar is put together, and why. Companion docs: [API](API.md), [Product rules](PRODUCT_RULES.md),
-[Development](DEVELOPMENT.md), [Testing](TESTING.md), [Design system](DESIGN_SYSTEM.md), [User guide](USER_GUIDE.md).
+[Development](DEVELOPMENT.md), [Testing](TESTING.md), [Design system](DESIGN_SYSTEM.md), [User guide](USER_GUIDE.md),
+[Monetization](MONETIZATION.md).
 
 > Status reminder: `:core` is built and tested; the Compose UI in `:shared` compiles but has never been run; the Android and
 > iOS projects have never been built. See the README's status table.
@@ -13,9 +14,9 @@ DealRadar/
 ├── core/            Compose-free Kotlin Multiplatform library: everything except pixels
 │   └── src/
 │       ├── commonMain     domain, data, presentation (view-models), DI, platform interfaces
-│       ├── commonTest     pure-logic tests (73)
+│       ├── commonTest     pure-logic + API-contract tests (105)
 │       ├── desktopMain    JVM actuals: SQLite file DB, simulated GPS, desktop actions
-│       ├── desktopTest    repository + view-model + startup tests on JVM (26)
+│       ├── desktopTest    repository + view-model + startup tests on JVM (37)
 │       ├── androidMain    Android actuals (UNVERIFIED, never compiled)
 │       └── iosMain        iOS actuals (UNVERIFIED, never compiled)
 ├── shared/          Compose Multiplatform UI: theme, components, screens, navigation host, i18n
@@ -81,12 +82,32 @@ Composable ──collects──▶ ViewModel.state ◀──combine── Reposi
 
 - `Tab { Home, Explore, Radar, Saved, Me }` — the current tab.
 - `Route` — a sealed interface of full-screen destinations pushed above the tabs (offer detail, compare, search, alerts, deck,
-  pass, sign-in, city picker, dev tools, about, merchant dashboard/editor/redeem, admin queue, onboarding).
+  pass, sign-in, city picker, dev tools, about, merchant dashboard/editor/redeem, admin queue, onboarding, boost, ad balance, admin revenue).
 - `Navigator.back()` pops a route; with no routes it returns to Home; at Home it returns `false` so the platform may close the app.
 
 The UI host (`shared/.../ui/App.kt`) keeps the selected tab composed and slides routes over it with `AnimatedContent`, so a tab
 keeps its place while a route is open. Back handling: Android system back via `PlatformBackHandler`, desktop Esc, and a left-edge
 swipe in the shared shell (the only back gesture iOS has).
+
+### Ads
+
+Ads follow the same layering as everything else, and the rules are pure so they are tested without a server:
+
+```
+AdPolicy / AdPricing / AdBilling / AdEngine   domain/logic/AdEngine.kt   placement, limits, billing units, ranking (pure)
+AdServer                                      data/remote/AdServer.kt    campaigns, delivery, metering, wallet ledger, report
+                                                                          (inside MockBackend; a real backend replaces it)
+AdsRepository                                 data/repo/AdsRepository    device side: hide, daily cap, offline event queue
+MerchantRepository (wallet, campaigns)        data/repo/                 merchant side
+AdsViewModel / BoostViewModel / AdWalletViewModel / AdminRevenueViewModel   presentation/AdsViewModels.kt
+AdCard, AdSlot, BoostScreen, WalletScreen, AdminRevenueScreen               shared/.../ui
+```
+
+Flow: a screen asks `AdsViewModel` for ads (`POST /v1/ads/decide`, contextual only); the server returns decisions with 30-minute
+tokens; the card reports a view after 1 s on screen and a tap on click; `AdsRepository` queues these in the key/value table and
+`POST /v1/ads/events` bills them. Ads are never cached for later and a failed request simply shows no ads. Spend is kept in
+milli-paisa; the ledger (`TopUp`, `Reserve`, `Release`) keeps `cash = balance + reserved + spend`. All ad device state lives in the
+key/value table, so **Delete my data** clears it. See [MONETIZATION.md](MONETIZATION.md) and [Product rules §10](PRODUCT_RULES.md).
 
 ## 5. Persistence
 
@@ -153,4 +174,6 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 - The session token is stored in the app database. Move it to Android Keystore / iOS Keychain before production.
 - No process-death restoration of navigation state.
 - No migrations, no real backend, fixed demo OTP.
+- Ads: the ad server is a mock. No real payments, no authenticated event delivery (the client-supplied `deviceId` is trusted) and no
+  invalid-traffic detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
 - UI never executed; Android/iOS never built (see README).

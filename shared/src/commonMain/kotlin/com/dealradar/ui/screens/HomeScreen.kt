@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.Nearby
 import com.dealradar.domain.logic.Pkt
+import com.dealradar.domain.model.AdPlacement
+import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.CategoryChip
 import com.dealradar.presentation.HomeViewModel
 import com.dealradar.presentation.Navigator
@@ -95,9 +98,17 @@ fun HomeScreen() {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow(1000)
+    val adsVm = koinVm<AdsViewModel>(AdPlacement.Home)
+    val adState by adsVm.state.collectAsState()
+    // An offer that is already on this screen as a normal deal is never also shown as an ad.
+    val organicIds = remember(s.forYou, s.flash, s.nearby, s.collections) {
+        buildSet { s.forYou.forEach { add(it.id) }; s.flash.forEach { add(it.id) }; s.nearby.take(5).forEach { add(it.id) }; s.collections.forEach { c -> c.deals.forEach { add(it.id) } } }
+    }
+    val homeAds = adState.visible(organicIds)
+    val adWhy = tr("It's a boosted deal in your city.")
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = NavInset), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        item { HomeHeader(s.city.name, s.locationLabel, s.locationPrecise, s.unread, s.refreshing, vm::refresh) { nav.push(Route.Alerts) } }
+        item { HomeHeader(s.city.name, s.locationLabel, s.locationPrecise, s.unread, s.refreshing, { vm.refresh(); adsVm.reload() }) { nav.push(Route.Alerts) } }
         item { SearchPill { nav.selectTab(Tab.Explore) } }
         if (s.offline) item { OfflineBanner(Modifier.padding(horizontal = Sp.l), s.lastSynced?.let { com.dealradar.domain.logic.Fmt.timeAgo(now - it) }) }
 
@@ -142,6 +153,8 @@ fun HomeScreen() {
             }
         }
 
+        homeAds.getOrNull(0)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+
         if (s.priceDrops.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(tr("Price drops"), subtitle = tr("On things you're watching"), action = tr("Watchlist"), onAction = { nav.selectTab(Tab.Saved) })
@@ -159,6 +172,8 @@ fun HomeScreen() {
                 }
             }
         }
+
+        homeAds.getOrNull(1)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
 
         if (s.nearby.isNotEmpty()) {
             item {

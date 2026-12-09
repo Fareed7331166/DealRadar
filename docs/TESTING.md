@@ -4,12 +4,12 @@
 
 | Suite | Where | Count | Runs on | Verified |
 |---|---|---|---|---|
-| Pure logic | `core/src/commonTest` | 73 | any target (run on JVM) | Yes, all pass |
-| Repositories, view-models, startup | `core/src/desktopTest` | 26 | JVM + in-memory SQLite + mock server | Yes, all pass |
+| Pure logic and the `/v1` contract | `core/src/commonTest` | 105 | any target (run on JVM) | Yes, all pass |
+| Repositories, view-models, startup | `core/src/desktopTest` | 37 | JVM + in-memory SQLite + mock server | Yes, all pass |
 | UI render smoke test | `shared/src/desktopTest/.../RenderSmokeTest.kt` | 1 | JVM, offscreen Skia | **Never executed** (opt-in) |
 | Android / iOS | none | 0 | - | - |
 
-Total executed: **99 tests, 0 failures** (`./gradlew :core:desktopTest`).
+Total executed: **142 tests, 0 failures** (`./gradlew :core:desktopTest`).
 
 ### `commonTest`
 
@@ -17,6 +17,7 @@ Total executed: **99 tests, 0 failures** (`./gradlew :core:desktopTest`).
 |---|---|
 | `LogicTests.kt` (45) | money/time/distance formatting, offer visibility and expiry in PKT, report-based suspension, honest headline percent, "verified requires a review", freshness, score bounds and explanation, search (typos, Roman-Urdu, partial match, filters, sorts, pagination, suggestions), product matching (variants, near-identical models, missing attributes), alert rules (targets, 5 % drops, preferences, reminders, quiet hours/digest, daily cap, new-nearby), offer validation |
 | `ApiTests.kt` (17) | the `/v1` contract through the real Ktor client: feed pagination, unlaunched cities, category filter, search, ended = 410, offline → typed error, report rate limit and 3-flag removal, merchant draft → submit → approve → public, server-side validation, editing a live offer, ownership, anonymous redemption, single-use merchant-scoped codes, code expiry, OTP, compare, market tick |
+| `AdTests.kt` (32) | `AdRulesTests` (10, pure): search slot positions (never first, none in short lists), budget estimates, exact billing in milli-paisa, validation messages in order, CPM vs CPC ranking by expected revenue, weak deals earn less than their bid, pacing, things that must never serve, one ad per merchant and placement limits, search relevance. `AdApiTests` (22, through the real client): at most two distinct live ads on Home, hidden/capped campaigns not returned, one impression billed once, a tap needs a view and bills only on CPC, unknown/expired tokens never billed, one device can't inflate a bill, merchants never billed for their own traffic, top-ups idempotent and range-checked, merchant-only endpoints, reserve on create and refund on stop, underfunded boost refused, server-side boost rules, pause/resume, budget used ends a boost and the money adds up, daily limit, offer ended / in review / removed, **cash collected = balance + reserved + spend**, simulated traffic through the real metering, **ads never change organic results or Radar Scores** |
 | `InsightTests.kt` (7) | "good time to buy" verdicts and suggested targets |
 | `QrCodeTests.kt` (4) | QR matrices: structure, sizes, error handling. The decoding check against an independent decoder (`zxing-cpp`) was done once, outside the repo, during development |
 
@@ -26,6 +27,7 @@ Total executed: **99 tests, 0 failures** (`./gradlew :core:desktopTest`).
 |---|---|
 | `RepositoryTests.kt` (10) | catalogue sync and survival of a restart while offline, client-side expiry offline, saved deals with snapshots, search falling back to the cache, recent searches, watch targets → alert → notification, market moves → drop alerts and one nearby summary, the redemption wallet end to end, sign-in/connection requirements, deleting all user data |
 | `PresentationTests.kt` (15) | view-models: home (live only, ranked, offline note, interest boost), search (typos, paging, offline), offer detail (save/watch/claim/unknown/ended), compare (filters, sorts, alerts), watchlist, radar (radius/category), deck (save/skip/undo), saved (live vs ended, undo), sign-in, onboarding (unlaunched cities), account deletion, merchant editor → submit → admin approves, cashier redemption |
+| `AdsPresentationTests.kt` (11) | device side of ads (hide, 3-views-a-day cap that resets by Pakistan day, offline queue sent once, fails quietly offline, **Delete my data** clears ad state), Home / Search ad view-models (dedupe vs organic, context follows the query), Boost form validation, boost needs funds → top-up → launch, wallet error and retry, admin revenue + demo traffic |
 | `AppStartTest.kt` (1) | `createAppKoin()`: onboarding on first launch only |
 | `TestEnv.kt` | the harness (below) |
 
@@ -65,6 +67,8 @@ Reports: `core/build/reports/tests/desktopTest/index.html`.
 - Android and iOS platform code (location, permissions, notifications, intents, database drivers).
 - Accessibility (screen readers, large fonts), performance, and process-death restoration.
 - Real network behaviour: the mock server has only latency and an offline switch.
+- **Real payments and real ad traffic.** The ad server is a mock: its fraud checks are per-device caps only, and the top-up "succeeds" instantly. Nothing here tests a payment provider, webhooks, reconciliation or invalid-traffic detection.
+- Whether an *Ad* card is really visible for a full second on a device (the dwell timer runs while the card is composed; behaviour under screen lock or app backgrounding is untested).
 
 ## First-run QA checklist (do this on a real device or emulator)
 
@@ -78,4 +82,5 @@ Reports: `core/build/reports/tests/desktopTest/index.html`.
 8. Back: system back / Esc / edge swipe at every depth; Home back leaves the app.
 9. Offline (dev tools): banner, cached lists, disabled actions with clear messages.
 10. Notifications: first alert triggers the permission prompt; quiet hours and the 4-a-day cap behave.
-11. Run `RenderSmokeTest` and read the PNGs; fix any clipped or overlapping layouts.
+11. Run `RenderSmokeTest` and read the PNGs; fix any clipped or overlapping layouts. It now also captures the Boost form, ad balance, a search page with ad slots and the admin revenue screen.
+12. Ads (see [MONETIZATION.md](MONETIZATION.md)): on Home an *Ad*-labelled card appears after "Hot for you"; in search, after the 3rd result. The ⋮ menu opens *Why this ad?* with *Hide this ad*; hidden ads stay gone. As a merchant, *Boost this offer* on a live offer → set a budget → *Add funds* if short → start; *Stop* returns the unspent amount to the ad balance. As admin, *Ad revenue* → *Simulate some traffic* moves the numbers, and cash collected = earned + held. Check it in Urdu (RTL) and with the largest font.

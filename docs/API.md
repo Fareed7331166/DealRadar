@@ -49,16 +49,34 @@ The base URL baked into the client is `https://api.dealradar.app/` (never contac
 | `POST /v1/merchant/offers/{id}/pause` · `/resume` | → `Offer` |
 | `POST /v1/merchant/redeem` | `{code}` → `Redemption` |
 
+### Ads: delivery (anonymous allowed)
+
+| Method & path | Body → response | Notes |
+|---|---|---|
+| `POST /v1/ads/decide` | `AdRequest{placement, city, query, categories, exclude, max}` → `AdResponse{ads, serverTime}` | Contextual only. Each `AdDecision` carries a **token** (`id`) valid 30 minutes. `max` is capped by the placement (Home 2, Search 2). Search ads are returned only if the same search engine would match their offer to `query` + `categories` |
+| `POST /v1/ads/events` | `AdEventBatch{deviceId, events:[{decisionId, type: Impression\|Click}]}` → `AdEventResult{accepted, ignored}` | **This is what is billed.** Ignored (never billed): unknown or expired token, repeat of the same token, device over its daily cap (6 views / 3 taps per campaign), a tap without a prior view, the signed-in merchant's own traffic, an ended or paused campaign |
+
+### Merchant: ads (auth, role `merchant`)
+
+| Method & path | Body → response | Errors |
+|---|---|---|
+| `GET /v1/merchant/wallet` | → `WalletView{balance, entries}` | |
+| `POST /v1/merchant/wallet/topups` | `TopUpRequest{amount, method, idempotencyKey}` → `WalletView` | 422 `bad_amount` (Rs 500 to 200,000), 422 `bad_request` (no key). **Repeating a key never credits twice.** In the mock every method succeeds at once; a real backend credits only after the provider confirms ([MONETIZATION.md](MONETIZATION.md) §5.4) |
+| `GET /v1/merchant/campaigns` | → campaigns, newest first | |
+| `POST /v1/merchant/campaigns` | `CampaignInput{offerId, model, bid, budget, dailyCap, days}` → `AdCampaign` | 402 `insufficient_funds`, 409 `already_boosted` / `too_many_campaigns`, 404 `offer_not_yours`, 422 `offer_not_live` / `offer_ends_soon` / `bad_bid` / `bad_budget` / `bad_daily_cap` / `bad_days`. Reserves the budget from the balance |
+| `POST /v1/merchant/campaigns/{id}/pause` · `/resume` · `/stop` | → `AdCampaign` | 404 `not_found`, 409 `invalid_state`. Stop (and any other end) returns the unspent budget |
+
 ### Admin (auth, role `admin`)
 
 | Method & path | Body → response |
 |---|---|
 | `GET /v1/admin/review-queue` | → submitted offers |
 | `POST /v1/admin/review/{id}` | `{decision: Approve\|Reject\|RequestChanges, note}` → `Offer` |
+| `GET /v1/admin/revenue` | → `RevenueReport{cashCollected, adRevenue, heldForMerchants, impressions, clicks, activeCampaigns, days[14], merchants[]}` |
 
 ### Mock only
 
-`POST /v1/dev/tick` moves prices and may add a flash deal. It exists for the developer tools and would not exist in production.
+`POST /v1/dev/tick` moves prices and may add a flash deal. `POST /v1/dev/ad-traffic` pushes simulated views and taps through the real metering path (behind *Ad revenue → Simulate some traffic*). Both exist for the demo and would not exist in production.
 
 ## Behaviour worth knowing
 
@@ -80,6 +98,8 @@ not trust.
 24 hours after creation. Redeeming errors: 404 `code_not_found`, 403 `wrong_merchant`, 409 `already_redeemed`, 409 `expired`. Anonymous
 callers cannot create or redeem codes.
 
+**Ads and money.** Money is integer paisa everywhere, but ad **spend is metered in milli-paisa** (`MILLI = 1000`) so a per-view price is exact; a campaign's `spentMilli` is the source of truth and the `Money` fields are derived. The invariant `cash collected = free balance + unspent running budget + spend` holds after every operation. A campaign ends on its schedule, when its budget cannot cover one more billable event, when its offer ends or is removed, or when stopped; ending releases the whole unspent budget (a sub-paisa remainder stays with the platform). An offer that is merely paused or back in review only stops serving. Full rules: [Product rules §10](PRODUCT_RULES.md).
+
 **Auth.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
 The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session; anything else is a `consumer`.
 
@@ -93,3 +113,4 @@ The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 
 3. Move alert evaluation server-side (see [Architecture](ARCHITECTURE.md)), add `INTERNET` to the Android manifest, and store the session
    token in the Keystore/Keychain.
 4. Remove `/v1/dev/*` and the developer tools screen from release builds.
+5. Ads need more than the mock gives you: atomic ledger writes, authenticated or signed event delivery (the mock trusts the client's `deviceId`), invalid-traffic detection, and real payments. See [MONETIZATION.md](MONETIZATION.md) §5 and §7.

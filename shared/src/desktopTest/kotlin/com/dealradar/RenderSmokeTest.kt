@@ -88,9 +88,17 @@ class RenderSmokeTest {
             runBlocking { merchants.signInDemoMerchant() }
             nav.push(Route.Merchant); shot(scene, "14-merchant", 2000)
             nav.push(Route.MerchantEditor(null)); shot(scene, "15-editor"); nav.back()
-            nav.push(Route.MerchantRedeem); shot(scene, "16-redeem"); nav.back(); nav.back()
+            nav.push(Route.MerchantRedeem); shot(scene, "16-redeem"); nav.back()
+            // ads: the boost form (first live offer without a running boost), the ad balance, and a search page that carries ad slots
+            val boostable = runBlocking { val running = merchants.campaigns().filter { it.state != com.dealradar.domain.model.CampaignState.Ended }.map { it.offerId }.toSet(); merchants.offers().firstOrNull { it.state == com.dealradar.domain.model.OfferState.Active && it.id !in running } }
+            boostable?.let { nav.push(Route.Boost(it.id)); shot(scene, "16a-boost", 1800); nav.back() }
+            nav.push(Route.Wallet()); shot(scene, "16b-ad-balance", 1800); nav.back()
+            nav.back()
+            nav.push(Route.Search("", null)); shot(scene, "16c-search-with-ads", 2200); nav.back()
             runBlocking { merchants.signInDemoAdmin() }
             nav.push(Route.AdminQueue); shot(scene, "17-admin", 2000); nav.back()
+            runBlocking { merchants.simulateAdTraffic() }
+            nav.push(Route.AdminRevenue); shot(scene, "17a-admin-revenue", 2000); nav.back()
 
             prefs.update { it.copy(language = AppLanguage.Urdu) }
             shot(scene, "18-home-urdu", 1500)

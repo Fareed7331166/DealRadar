@@ -32,6 +32,10 @@ fun presentationModule(startOnboarding: Boolean): Module = module {
     factory { (s: CoroutineScope, id: String?) -> MerchantEditorViewModel(s, id, get(), get(), get(), get(), get()) }
     factory { (s: CoroutineScope) -> MerchantRedeemViewModel(s, get(), get(), get()) }
     factory { (s: CoroutineScope) -> AdminViewModel(s, get(), get(), get()) }
+    factory { (s: CoroutineScope, p: com.dealradar.domain.model.AdPlacement) -> AdsViewModel(s, p, get(), get()) }
+    factory { (s: CoroutineScope, offerId: String) -> BoostViewModel(s, offerId, get(), get(), get()) }
+    factory { (s: CoroutineScope, suggested: Long?) -> AdWalletViewModel(s, suggested, get(), get(), get()) }
+    factory { (s: CoroutineScope) -> AdminRevenueViewModel(s, get(), get(), get()) }
 }
 
 /** The complete graph for an app: data layer + presentation + the platform bindings supplied by each target. */
