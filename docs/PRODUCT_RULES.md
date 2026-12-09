@@ -130,7 +130,7 @@ An honest description of the past, deliberately **not a forecast**.
 - Location is optional; the OS prompt is preceded by an in-app explanation of why, what happens to it, and how to turn it off.
 - Browsing never requires an account; sign-in is asked for only when getting a one-time code.
 - **Me → Delete my data** wipes every user table and the session on the device. That includes the hidden-ads list, ad frequency counts, the
-  pending ad-event queue and the random ad id.
+  pending ad-event queue and the random ad id. Signed in, it first deletes the account on the server (§13); if that fails, nothing is deleted.
 
 ## 10. Ads ("Boost")
 
@@ -183,3 +183,23 @@ The same validator and the same "admin only, all or nothing" rules apply as when
 - **Price updates:** a price whose numbers are unchanged keeps its old *checked* time and source; a price that changed is stamped as checked now; the admin can instead say "I have just checked these prices" to re-stamp all of them. A variant gets a new price-history point only when its lowest in-stock *new* total (price plus delivery plus mandatory fees) differs from its latest point.
 - **Delete a product:** removes it, its prices and their history. Offers that referred to it stay, without the link.
 - **What is not covered:** nothing records who changed what, there is no undo, and a deleted entity is gone for good (the exception being that a merchant with history can't be deleted at all).
+
+## 13. Deleting an account (server)
+
+`DELETE /v1/me`, called by **Me → Delete my data** for anyone signed in, in any role.
+
+- **Erased:** the person's unused and expired redemption codes; the reports they filed; their link to codes they already used; their sign-in number if they own a merchant; on the real server also their role document and their Firebase user.
+- **Kept, because it is not about them:** a used code's record for the merchant (so "customers have claimed codes" and daily redemption counts stay true), each offer's report count, ad statistics, and money records.
+- **A merchant's only owner:** the number is removed and the merchant is suspended (§12), because nothing should stay live with nobody to manage it. The team can assign a new owner and reinstate it. If the merchant has another sign-in number it is left alone.
+- **The activity log:** entries keep what was done, but the person's number becomes "former team member". Summaries never contain phone numbers.
+- **Order and failure:** the device is only wiped after the server confirms. Offline, or a failed save, deletes nothing and the person is told. It is safe to repeat: a second call finds nothing and succeeds.
+- **Not covered:** database backups you keep yourself, Google's own logs, and the ID token the person held (it may verify until it expires on a live project).
+
+## 14. The admin activity log (server)
+
+- **Recorded:** merchant create, edit (naming a sign-in number change without the number), suspend, reinstate and delete; branch add, edit and delete; product create, edit and delete; review approve, reject and request-changes; a recorded payment. A suspension that was already in force and a payment reference already credited are not recorded again.
+- **Not recorded:** reads, refused or failed requests, and merchants' own offer edits (those have their own lifecycle).
+- **Who:** the admin's number; `system` for what the server did itself; "former team member" after that admin deleted their account.
+- **Access:** admins only. Newest first, up to 500 per page, with a `before` cursor.
+- **Retention:** the newest 5,000 entries; older ones are dropped and deleted from the database.
+

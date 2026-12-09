@@ -31,6 +31,7 @@ sealed interface Route {
     data object AdminMerchants : Route
     data object AdminNewMerchant : Route
     data object AdminProducts : Route
+    data object AdminAudit : Route
     data object AdminNewProduct : Route
     /** One merchant: edit, suspend, branches, delete. */
     data class AdminMerchantDetail(val merchantId: String) : Route

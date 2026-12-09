@@ -5,7 +5,9 @@ import com.dealradar.domain.logic.SearchRequest
 import com.dealradar.domain.model.AdCampaign
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AccountErasure
 import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.AuditPage
 import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.MerchantInput
 import com.dealradar.domain.model.MerchantUpdate
@@ -191,6 +193,8 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: suspen
     override suspend fun adminProduct(id: String): AdminProductDetail = get("admin/products/$id")
     override suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct = send(HttpMethod.Put, "admin/products/$id", input)
     override suspend fun adminDeleteProduct(id: String) { exec(HttpMethod.Delete, "admin/products/$id") }
+    override suspend fun adminAudit(limit: Int, before: Long?): AuditPage = get("admin/audit", mapOf("limit" to limit.toString(), "before" to before?.toString()))
+    override suspend fun deleteMyAccount(): AccountErasure = AppJson.decodeFromString(exec(HttpMethod.Delete, "me").bodyAsText())
 
     override suspend fun devTick() { exec(HttpMethod.Post, "dev/tick", body = "{}") }
     override suspend fun devAdTraffic() { exec(HttpMethod.Post, "dev/ad-traffic", body = "{}") }

@@ -113,13 +113,18 @@ CatalogValidator / PhoneNumbers               domain/logic/        pure rules, r
 MerchantInput / MerchantUpdate / ProductInput / AdminMerchant / AdminProduct / AdminProductDetail   domain/model/CatalogInput.kt
 CatalogAdmin                                  data/remote/CatalogAdmin.kt   creates, edits, suspends and deletes the entities and the owner mapping (inside BackendEngine)
 GET/POST/PUT/DELETE /v1/admin/merchants, /branches, /products   data/remote/ApiRouter.kt
-AdminMerchantsViewModel / AdminProductsViewModel / AdminMerchantFormViewModel / AdminProductFormViewModel (create and edit) / AdminMerchantViewModel (one merchant's page)   presentation/CatalogAdminViewModels.kt
-AdminMerchantsScreen, AdminNewMerchantScreen, AdminMerchantDetailScreen, AdminProductsScreen, AdminNewProductScreen, AdminEditProductScreen   shared/.../ui/screens/CatalogAdminScreens.kt
+AdminMerchantsViewModel / AdminProductsViewModel / AdminMerchantFormViewModel / AdminProductFormViewModel (create and edit) / AdminMerchantViewModel (one merchant's page) / AdminAuditViewModel (the activity log)   presentation/CatalogAdminViewModels.kt
+AdminMerchantsScreen, AdminNewMerchantScreen, AdminMerchantDetailScreen, AdminProductsScreen, AdminNewProductScreen, AdminEditProductScreen, AdminAuditScreen   shared/.../ui/screens/CatalogAdminScreens.kt
 ```
 
 A merchant's sign-in phone is kept in the engine's private `owners` map (stored as the `merchantOwners` collection). The host asks the engine
 (`merchantOwnedBy`) when it decides a phone's role, so the merchant can sign in the moment the admin saves. Roles resolve admin number first, then the `users/{phone}`
 document, then this map; owner numbers are returned only by the admin endpoints.
+
+Two more things live in the engine because they must be saved with the data they describe. **The activity log** (`AuditEntry`, `Audit.kt`; `BackendEngine.record`) is a list kept newest first, capped at 5,000, written
+only after an admin action succeeded and saved as the `audit` collection, so a rolled-back write takes its entry with it. **Account deletion** (`BackendEngine.deleteAccount`, `DELETE /v1/me`) erases the caller's codes, reports and sign-in number; the
+`:server` route (`App.kt`) then asks an `AccountEraser` (`FirebaseAccountEraser`) to delete the `users/{phone}` document and the Firebase user, in that order, so a failure halfway can simply be repeated. On the device, `AccountRepository.deleteAccount()`
+calls the server first and wipes local data only when that succeeded.
 
 Changing things keeps three rules. (1) A merchant is **suspended** (a stored flag, `Merchant.suspended`) rather than deleted once anything customer- or money-related points at it:
 deleting is refused while customers hold codes for its offers or it has ad balance or boost history (`historyOf` in the engine), so those records never vanish. Suspending moves its live offers
@@ -199,7 +204,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 - No process-death restoration of navigation state.
 - No local database migrations.
 - The real backend exists but has run only against the Firebase emulators (see [BACKEND.md](BACKEND.md)): no live Firebase project, no deploy, no Docker build.
-  Still missing on it: server-side account deletion; server-side alerts and push; scaling beyond one instance;
+  Still missing on it: a web page for deletion requests and a privacy policy; App Check; server-side alerts and push; scaling beyond one instance;
   a real payment provider (an admin records payments by hand).
 - Ads: no authenticated event delivery on the server either (the client-supplied `deviceId` is trusted; add App Check) and no invalid-traffic
   detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.

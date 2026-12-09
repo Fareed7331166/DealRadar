@@ -1,5 +1,6 @@
 package com.dealradar.data.remote
 
+import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.OfferRules
 import com.dealradar.domain.logic.OfferValidator
 import com.dealradar.domain.logic.SearchDoc
@@ -8,9 +9,12 @@ import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
 import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AccountErasure
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
 import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.AuditEntry
+import com.dealradar.domain.model.AuditPage
 import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.MerchantInput
 import com.dealradar.domain.model.MerchantUpdate
@@ -108,6 +112,9 @@ class BackendEngine(
     private val reporters = mutableSetOf<String>()
     /** Sign-in phone (+92 form) -> merchant id, for merchants an admin created. Private: see [merchantOwnedBy]. */
     private val owners = mutableMapOf<String, String>()
+    /** The admin activity log, newest first. See [record]. */
+    private val audit = mutableListOf<AuditEntry>()
+    private var auditSeq = 0L
     private var idCounter = 1000
     private var tickCount = 0
     private val ads = AdServer(clock, s, ::nextId, config)
@@ -139,6 +146,7 @@ class BackendEngine(
             days = ad.days.map { (d, t) -> StoredDay(d, t.first, t.second, t.third) },
             reports = reporters.map { StoredReport(it.substringBefore('|'), it.substringAfter('|')) },
             owners = owners.map { (phone, merchantId) -> StoredOwner(phone, merchantId) },
+            audit = audit.toList(),
         )
     }
 
@@ -150,6 +158,7 @@ class BackendEngine(
         s.history.clear(); snap.history.forEach { s.history[it.variantId] = it.points.sortedBy { p -> p.at }.toMutableList() }
         reporters.clear(); snap.reports.forEach { reporters.add("${it.offerId}|${it.reporter}") }
         owners.clear(); snap.owners.forEach { owners[it.phone] = it.merchantId }
+        audit.clear(); audit.addAll(snap.audit.sortedByDescending { it.seq }); auditSeq = audit.firstOrNull()?.seq ?: 0L
         redemptions.clear(); redemptionOwner.clear()
         snap.redemptions.forEach { redemptions[it.redemption.code] = it.redemption; redemptionOwner[it.redemption.code] = it.owner }
         ads.importState(AdServer.State(
@@ -412,7 +421,12 @@ class BackendEngine(
     fun adminCredit(p: Principal, req: AdminCreditRequest): WalletView {
         require(p, Principal.Role.Admin)
         if (s.merchants.none { it.id == req.merchantId }) throw BackendError(404, "not_found", "No merchant with that id.")
-        return ads.topUp(req.merchantId, TopUpRequest(req.amount, req.method, req.reference.trim()), note = "Payment received (${req.reference.trim()})")
+        val ref = req.reference.trim()
+        val repeated = ads.hasTopUpKey(req.merchantId, ref)
+        val wallet = ads.topUp(req.merchantId, TopUpRequest(req.amount, req.method, ref), note = "Payment received ($ref)")
+        // A repeated reference credits nothing more, so it is not a new event either.
+        if (!repeated) record(p, "wallet.credit", "merchant:${req.merchantId}", "Recorded a payment of ${Fmt.money(req.amount)} for ${merchantName(req.merchantId)} (reference $ref).")
+        return wallet
     }
     fun merchantCampaigns(p: Principal): List<AdCampaign> = ads.campaignsOf(mine(p))
     fun createCampaign(p: Principal, input: CampaignInput): AdCampaign = ads.create(mine(p), input)
@@ -460,28 +474,142 @@ class BackendEngine(
             ReviewDecision.RequestChanges -> o.copy(state = OfferState.ChangesRequested, reviewNote = note.ifBlank { "Please review and resubmit." })
         }
         s.offers[i] = updated
+        val what = when (decision) { ReviewDecision.Approve -> "Approved" to "approve"; ReviewDecision.Reject -> "Rejected" to "reject"; ReviewDecision.RequestChanges -> "Asked for changes to" to "request_changes" }
+        record(p, "offer.${what.second}", "offer:$id", "${what.first} the offer “${o.title}” from ${merchantName(o.merchantId)}.")
         return updated
     }
 
     // ---- admin: catalogue ------------------------------------------------------------------------------------------
 
     fun adminMerchants(p: Principal): List<AdminMerchant> { require(p, Principal.Role.Admin); return catalog.merchants() }
-    fun adminCreateMerchant(p: Principal, input: MerchantInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.createMerchant(input) }
     fun adminProducts(p: Principal): List<AdminProduct> { require(p, Principal.Role.Admin); return catalog.products() }
-    fun adminCreateProduct(p: Principal, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.createProduct(input) }
+    fun adminProduct(p: Principal, id: String): AdminProductDetail { require(p, Principal.Role.Admin); return catalog.productDetail(id) }
 
-    fun adminUpdateMerchant(p: Principal, id: String, input: MerchantUpdate): AdminMerchant { require(p, Principal.Role.Admin); return catalog.updateMerchant(id, input) }
+    fun adminCreateMerchant(p: Principal, input: MerchantInput): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        return catalog.createMerchant(input).also { record(p, "merchant.create", "merchant:${it.merchant.id}", "Added the merchant “${it.merchant.name}”.") }
+    }
+
+    fun adminCreateProduct(p: Principal, input: ProductInput): AdminProduct {
+        require(p, Principal.Role.Admin)
+        return catalog.createProduct(input).also { record(p, "product.create", "product:${it.product.id}", "Added the product “${it.product.brand} ${it.product.name}”.") }
+    }
+
+    fun adminUpdateMerchant(p: Principal, id: String, input: MerchantUpdate): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        val was = merchantName(id)
+        val numbersBefore = owners.filterValues { it == id }.keys
+        return catalog.updateMerchant(id, input).also {
+            val renamed = if (it.merchant.name != was) " (it was “$was”)" else ""
+            val signIn = if (owners.filterValues { v -> v == id }.keys != numbersBefore) " Changed its sign-in number." else ""
+            record(p, "merchant.update", "merchant:$id", "Edited the merchant “${it.merchant.name}”$renamed.$signIn")
+        }
+    }
+
     fun adminSuspendMerchant(p: Principal, id: String, suspended: Boolean): AdminMerchant {
         require(p, Principal.Role.Admin)
-        return if (suspended) catalog.suspend(id) else catalog.reinstate(id)
+        val was = s.merchants.firstOrNull { it.id == id }?.suspended
+        val result = if (suspended) catalog.suspend(id) else catalog.reinstate(id)
+        // Suspending twice does nothing, so it is not logged twice.
+        if (was != result.merchant.suspended) record(p, if (suspended) "merchant.suspend" else "merchant.reinstate", "merchant:$id",
+            "${if (suspended) "Suspended" else "Reinstated"} the merchant “${result.merchant.name}”.")
+        return result
     }
-    fun adminDeleteMerchant(p: Principal, id: String) { require(p, Principal.Role.Admin); catalog.deleteMerchant(id) }
-    fun adminAddBranch(p: Principal, merchantId: String, input: BranchInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.addBranch(merchantId, input) }
-    fun adminUpdateBranch(p: Principal, id: String, input: BranchInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.updateBranch(id, input) }
-    fun adminDeleteBranch(p: Principal, id: String): AdminMerchant { require(p, Principal.Role.Admin); return catalog.deleteBranch(id) }
-    fun adminProduct(p: Principal, id: String): AdminProductDetail { require(p, Principal.Role.Admin); return catalog.productDetail(id) }
-    fun adminUpdateProduct(p: Principal, id: String, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.updateProduct(id, input) }
-    fun adminDeleteProduct(p: Principal, id: String) { require(p, Principal.Role.Admin); catalog.deleteProduct(id) }
+
+    fun adminDeleteMerchant(p: Principal, id: String) {
+        require(p, Principal.Role.Admin)
+        val name = merchantName(id)
+        catalog.deleteMerchant(id)
+        record(p, "merchant.delete", "merchant:$id", "Deleted the merchant “$name”.")
+    }
+
+    fun adminAddBranch(p: Principal, merchantId: String, input: BranchInput): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        return catalog.addBranch(merchantId, input).also { record(p, "branch.add", "merchant:$merchantId", "Added the branch “${input.name.trim()}” to ${it.merchant.name}.") }
+    }
+
+    fun adminUpdateBranch(p: Principal, id: String, input: BranchInput): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        val was = s.branches.firstOrNull { it.id == id }?.name ?: id
+        return catalog.updateBranch(id, input).also { record(p, "branch.update", "branch:$id", "Edited the branch “$was” of ${it.merchant.name}.") }
+    }
+
+    fun adminDeleteBranch(p: Principal, id: String): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        val was = s.branches.firstOrNull { it.id == id }?.name ?: id
+        return catalog.deleteBranch(id).also { record(p, "branch.delete", "branch:$id", "Removed the branch “$was” from ${it.merchant.name}.") }
+    }
+
+    fun adminUpdateProduct(p: Principal, id: String, input: ProductInput): AdminProduct {
+        require(p, Principal.Role.Admin)
+        return catalog.updateProduct(id, input).also {
+            record(p, "product.update", "product:$id", "Edited the product “${it.product.brand} ${it.product.name}”" + (if (input.markAllChecked) " and marked all its prices as checked." else "."))
+        }
+    }
+
+    fun adminDeleteProduct(p: Principal, id: String) {
+        require(p, Principal.Role.Admin)
+        val name = productName(id)
+        catalog.deleteProduct(id)
+        record(p, "product.delete", "product:$id", "Deleted the product “$name”.")
+    }
+
+    // ---- admin: activity log ---------------------------------------------------------------------------------------
+
+    /** The newest [limit] entries (1 to 500) older than [before], or all of them when it is null. */
+    fun adminAudit(p: Principal, limit: Int, before: Long?): AuditPage {
+        require(p, Principal.Role.Admin)
+        val rows = audit.filter { before == null || it.seq < before }
+        val n = limit.coerceIn(1, MAX_AUDIT_PAGE)
+        return AuditPage(rows.take(n), hasMore = rows.size > n)
+    }
+
+    /** Appends to the log. [actor] is who did it (null: the server itself). Called only after an action succeeded, so refused requests leave no trace. */
+    private fun record(actor: Principal?, action: String, target: String, summary: String) {
+        audit.add(0, AuditEntry(nextId("au"), ++auditSeq, now(), actor?.phone?.takeIf { it.isNotBlank() } ?: AuditEntry.SYSTEM, action, target, summary))
+        while (audit.size > MAX_AUDIT) audit.removeAt(audit.lastIndex)
+    }
+
+    private fun merchantName(id: String) = s.merchants.firstOrNull { it.id == id }?.name ?: id
+    private fun productName(id: String) = s.products.firstOrNull { it.id == id }?.let { "${it.brand} ${it.name}" } ?: id
+
+    // ---- account deletion ------------------------------------------------------------------------------------------
+
+    /**
+     * Erases what the server holds about the caller: their unused and expired codes, the reports they made, and their link to any used code.
+     * What stays is what is not about them: offers' report counts, the merchants' own records of codes that were used (no longer linked to
+     * a person), money records, and the admin log (where a deleted team member shows as "former team member").
+     * A merchant owner's sign-in number is removed with the account; a merchant left with no sign-in number is suspended, so nothing stays
+     * live with nobody able to manage it. An admin can give it a new owner and reinstate it. The host deletes the person's Firebase user.
+     * Calling it again after it succeeded finds nothing and succeeds.
+     */
+    fun deleteAccount(p: Principal): AccountErasure {
+        val phone = p.phone
+        if (p.role == Principal.Role.Anonymous || phone.isNullOrBlank()) throw BackendError(401, "unauthenticated", "Please sign in.")
+        val norm = PhoneNumbers.normalizePk(phone) ?: phone
+        fun mine(raw: String) = raw == phone || (PhoneNumbers.normalizePk(raw) ?: raw) == norm
+
+        var removed = 0; var unlinked = 0
+        for (code in redemptions.keys.filter { redemptionOwner[it]?.let(::mine) == true }) {
+            if (redemptions.getValue(code).status == RedemptionStatus.Redeemed) { redemptionOwner[code] = ""; unlinked++ }
+            else { redemptions.remove(code); redemptionOwner.remove(code); removed++ }
+        }
+        val reports = reporters.filter { mine(it.substringAfter('|')) }
+        reporters.removeAll(reports.toSet())
+        reportTimes.keys.removeAll { mine(it) }
+
+        var suspended: String? = null
+        val ownedKeys = owners.keys.filter(::mine)
+        val merchantId = ownedKeys.firstNotNullOfOrNull { owners[it] }
+        ownedKeys.forEach { owners.remove(it) }
+        if (merchantId != null && owners.values.none { it == merchantId } && s.merchants.any { it.id == merchantId }) {
+            val m = catalog.suspend(merchantId)
+            suspended = m.merchant.name
+            record(null, "merchant.suspend", "merchant:$merchantId", "Suspended the merchant “${m.merchant.name}”: its only sign-in number was removed because its owner deleted their account.")
+        }
+        for (i in audit.indices) if (mine(audit[i].actor)) audit[i] = audit[i].copy(actor = AuditEntry.FORMER_MEMBER)
+        return AccountErasure(removed, unlinked, reports.size, suspended)
+    }
 
     // ---- simulation --------------------------------------------------------------------------------------------
 
@@ -532,6 +660,9 @@ class BackendEngine(
         const val DEMO_ADMIN_PHONE = "+92 300 0000000"
         private const val DEMO_MERCHANT_DIGITS = "923000000001"
         private const val DEMO_ADMIN_DIGITS = "923000000000"
+        /** The log keeps this many entries; older ones are dropped. */
+        const val MAX_AUDIT = 5000
+        private const val MAX_AUDIT_PAGE = 500
     }
 }
 

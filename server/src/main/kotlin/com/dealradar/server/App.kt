@@ -19,6 +19,7 @@ import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
@@ -28,7 +29,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.io.readByteArray
 import kotlinx.serialization.encodeToString
 
-class ServerDeps(val engine: PersistentEngine, val verifier: TokenVerifier, val users: UserDirectory)
+class ServerDeps(
+    val engine: PersistentEngine,
+    val verifier: TokenVerifier,
+    val users: UserDirectory,
+    val eraser: AccountEraser = AccountEraser { _, _ -> },
+)
 
 private const val MAX_BODY_BYTES = 64 * 1024L
 
@@ -45,6 +51,34 @@ fun Application.dealRadarModule(deps: ServerDeps) {
                 val rec = deps.users.lookup(phone)
                 val role = when (rec.role) { Principal.Role.Admin -> "admin"; Principal.Role.Merchant -> "merchant"; else -> "consumer" }
                 call.reply(ApiReply(200, AppJson.encodeToString(Session(token, role, rec.merchantId))))
+            }
+
+            // Deleting an account is the one request that also touches the host's own records (the Firebase user), so it is handled here.
+            delete("/me") {
+                val token = bearer(call) ?: return@delete call.reply(error(401, "unauthenticated", "Please sign in."))
+                val user = deps.verifier.verify(token) ?: return@delete call.reply(error(401, "unauthenticated", "Please sign in again."))
+                val phone = user.phone ?: return@delete call.reply(error(401, "phone_required", "Sign in with a phone number."))
+                try {
+                    val rec = deps.users.lookup(phone)
+                    val reply = deps.engine.handle(ApiCall("DELETE", listOf("me"), emptyMap(), "", Principal(rec.role, phone, rec.merchantId), clientAddress(call)))
+                        ?: error(404, "not_found", "No such endpoint: DELETE /v1/me")
+                    if (reply.status !in 200..299) return@delete call.reply(reply)
+                    // The engine's records are gone and saved. Now the sign-in itself; if that fails the app asks again, and every step repeats safely.
+                    try {
+                        deps.eraser.erase(user.uid, phone)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        call.application.log.error("Deleting the sign-in failed", e)
+                        return@delete call.reply(error(502, "erase_incomplete", "Your data was deleted, but we couldn't finish removing your sign-in. Please try again."))
+                    }
+                    call.reply(reply)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    call.application.log.error("Unhandled error", e)
+                    call.reply(error(500, "internal", "Something went wrong on our side. Please try again."))
+                }
             }
 
             route("{path...}") {

@@ -25,6 +25,16 @@ object FakeVerifier : TokenVerifier {
         if (idToken.startsWith("tok:")) VerifiedUser("uid-" + idToken.drop(4), idToken.drop(4)) else null
 }
 
+/** Stands in for the Firebase side of deleting an account: remembers who it was asked to remove, and can be told to fail. */
+class RecordingEraser : AccountEraser {
+    val calls = mutableListOf<Pair<String, String>>()
+    var failures = 0
+    override suspend fun erase(uid: String, phone: String) {
+        if (failures > 0) { failures--; error("simulated Firebase outage") }
+        calls += uid to phone
+    }
+}
+
 fun demoSnapshot(): EngineSnapshot =
     BackendEngine({ Clock.System.now() }, SeedData.build(Clock.System.now()), EngineConfig.Production, ::randomId).snapshot()
 
@@ -39,7 +49,8 @@ class Harness(val store: DocStore = InMemoryDocStore(), private val seed: Boolea
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
     var verifier: TokenVerifier = FakeVerifier
-    val deps get() = ServerDeps(persistent, verifier, users)
+    val eraser = RecordingEraser()
+    val deps get() = ServerDeps(persistent, verifier, users, eraser)
 
     suspend fun start() = persistent.start(scope, if (seed) ::demoSnapshot else null)
     suspend fun stop() { persistent.stop(); scope.cancel() }

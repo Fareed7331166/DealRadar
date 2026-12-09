@@ -9,7 +9,9 @@ import com.dealradar.domain.model.AdRequest
 import com.dealradar.domain.model.AdResponse
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AccountErasure
 import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.AuditPage
 import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.MerchantInput
@@ -67,6 +69,8 @@ import kotlinx.serialization.Serializable
  *   POST /v1/merchant/wallet/topups  TopUpRequest    -> WalletView      (idempotent on idempotencyKey; 402 never, 422 on bad amount)
  *   GET  /v1/merchant/campaigns | POST /v1/merchant/campaigns CampaignInput -> AdCampaign  (402 insufficient_funds)
  *   POST /v1/merchant/campaigns/{id}/pause | /resume | /stop
+ *   GET  /v1/admin/audit?limit&before                -> AuditPage        (who changed what, newest first)
+ *   DELETE /v1/me                                    -> AccountErasure   (any signed-in role: erases the caller's data on the server)
  *   dev: POST /v1/dev/tick   (mock only: simulates market price movement)
  *        POST /v1/dev/ad-traffic (mock only: simulated impressions and taps through the real metering path)
  */
@@ -115,6 +119,11 @@ interface DealRadarApi {
     suspend fun adminProduct(id: String): AdminProductDetail
     suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct
     suspend fun adminDeleteProduct(id: String)
+    /** Newest first; pass the last entry's `seq` as [before] for the next page. */
+    suspend fun adminAudit(limit: Int = 100, before: Long? = null): AuditPage
+
+    /** Signed in: erases what the server holds about the caller (the real server also deletes their Firebase sign-in). */
+    suspend fun deleteMyAccount(): AccountErasure
 
     suspend fun devTick()
     suspend fun devAdTraffic()

@@ -47,7 +47,8 @@ fun main() {
         merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
-    val deps = ServerDeps(persistent, FirebaseTokenVerifier(FirebaseAuth.getInstance(app)), users)
+    val firebaseAuth = FirebaseAuth.getInstance(app)
+    val deps = ServerDeps(persistent, FirebaseTokenVerifier(firebaseAuth), users, FirebaseAccountEraser(firebaseAuth, db) { users.forget(it) })
 
     val server = embeddedServer(Netty, port = config.port) { dealRadarModule(deps) }
     Runtime.getRuntime().addShutdownHook(Thread {

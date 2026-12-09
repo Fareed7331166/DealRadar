@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Storefront
@@ -46,6 +47,7 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AuditEntry
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.SellerKind
@@ -56,6 +58,7 @@ import com.dealradar.presentation.MerchantDetailState
 import com.dealradar.presentation.PendingAction
 import com.dealradar.presentation.AdminMerchantsViewModel
 import com.dealradar.presentation.AdminProductFormViewModel
+import com.dealradar.presentation.AdminAuditViewModel
 import com.dealradar.presentation.AdminProductsViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.PriceDraft
@@ -74,6 +77,7 @@ import com.dealradar.ui.common.IconBubble
 import com.dealradar.ui.common.Pill
 import com.dealradar.ui.common.PrimaryButton
 import com.dealradar.ui.common.SecondaryButton
+import com.dealradar.ui.common.shortDateTime
 import com.dealradar.ui.common.SectionHeader
 import com.dealradar.ui.common.Skeleton
 import com.dealradar.ui.common.Tone
@@ -582,6 +586,50 @@ private fun BranchForm(d: BranchDraft, s: MerchantDetailState, vm: AdminMerchant
                 SecondaryButton(tr("Cancel"), vm::cancelBranch, Modifier.weight(1f), enabled = !s.busy)
                 PrimaryButton(if (d.id == null) tr("Add branch") else tr("Save branch"), vm::saveBranch, Modifier.weight(1f), loading = s.busy)
             }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Activity log
+// ------------------------------------------------------------------------------------------------------------------
+
+@Composable
+fun AdminAuditScreen() {
+    val vm = koinVm<AdminAuditViewModel>()
+    val nav = koinGet<Navigator>()
+    val s by vm.state.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        DrTopBar(tr("Activity log"), { nav.back() })
+        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+            when {
+                s.loading && s.entries.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Skeleton(Modifier.fillMaxWidth().height(72.dp)); Skeleton(Modifier.fillMaxWidth().height(72.dp)); Skeleton(Modifier.fillMaxWidth().height(72.dp))
+                }
+                s.error != null && s.entries.isEmpty() -> ErrorState(s.error!!, vm::reload)
+                s.entries.isEmpty() -> EmptyState(Icons.Rounded.History, tr("Nothing yet"), tr("Every change the team makes to merchants, products, offers and payments will be listed here, with who made it and when."))
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Sp.l), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(s.entries, key = { it.id }) { AuditRow(it) }
+                    item("more") {
+                        if (s.hasMore) {
+                            if (s.error != null) Text(s.error!!, style = MaterialTheme.typography.bodySmall, color = Dr.c.hot)
+                            SecondaryButton(if (s.loadingMore) tr("Loading…") else tr("Show older"), { vm.loadMore() }, Modifier.fillMaxWidth(), enabled = !s.loadingMore)
+                        } else Text(tr("That is everything on record."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
+                    }
+                    item("end") { Spacer(Modifier.height(24.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuditRow(e: AuditEntry) {
+    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(e.summary, style = MaterialTheme.typography.bodyMedium, color = Dr.c.text)
+            val who = when (e.actor) { AuditEntry.SYSTEM -> tr("DealRadar (automatic)"); AuditEntry.FORMER_MEMBER -> tr("Former team member"); else -> e.actor }
+            SelectionContainer { Text(who + " · " + shortDateTime(e.at), style = MaterialTheme.typography.labelMedium, color = Dr.c.textFaint) }
         }
     }
 }

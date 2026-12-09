@@ -8,6 +8,7 @@ import com.dealradar.domain.logic.CatalogValidator
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
 import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.AuditEntry
 import com.dealradar.domain.model.MerchantUpdate
 import kotlinx.datetime.Instant
 import com.dealradar.domain.model.BranchInput
@@ -20,6 +21,7 @@ import com.dealradar.domain.model.SellerKind
 import com.dealradar.domain.model.SellerPriceInput
 import com.dealradar.domain.model.VariantInput
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,6 +94,70 @@ class AdminMerchantsViewModel(scope: CoroutineScope, repo: MerchantRepository, a
 
 class AdminProductsViewModel(scope: CoroutineScope, repo: MerchantRepository, auth: AuthRepository) :
     AdminListViewModel<AdminProduct>(scope, repo, auth, { repo.adminProducts() })
+
+// ------------------------------------------------------------------------------------------------------------------
+// Activity log
+// ------------------------------------------------------------------------------------------------------------------
+
+data class AdminAuditState(
+    val signedIn: Boolean,
+    val demo: Boolean,
+    val loading: Boolean = true,
+    val loadingMore: Boolean = false,
+    val error: String? = null,
+    /** Newest first. */
+    val entries: List<AuditEntry> = emptyList(),
+    val hasMore: Boolean = false,
+)
+
+/** Who changed what, newest first, a page at a time. */
+class AdminAuditViewModel(scope: CoroutineScope, private val repo: MerchantRepository, private val auth: AuthRepository) : ViewModel(scope) {
+    private val _state = MutableStateFlow(AdminAuditState(signedIn = isAdmin(auth), demo = !repo.paymentsAreManual))
+    val state: StateFlow<AdminAuditState> = _state.asStateFlow()
+
+    init {
+        if (_state.value.signedIn) reload() else _state.update { it.copy(loading = false) }
+        watchAdmin(scope, auth) { now ->
+            _state.update { it.copy(signedIn = now, entries = if (now) it.entries else emptyList(), hasMore = if (now) it.hasMore else false) }
+            if (now) reload()
+        }
+    }
+
+    /** The request in flight, if any. Starting a new one cancels it, so an older answer can never overwrite a newer one. */
+    private var inFlight: Job? = null
+
+    fun reload() {
+        inFlight?.cancel()
+        inFlight = scope.launch {
+            _state.update { it.copy(loading = true, loadingMore = false, error = null) }
+            try { val p = repo.adminAudit(PAGE); _state.update { it.copy(loading = false, entries = p.entries, hasMore = p.hasMore) } }
+            catch (e: Exception) { _state.update { it.copy(loading = false, error = e.userMessage()) } }
+        }
+    }
+
+    /** Adds the next page of older entries. Does nothing while one is already loading or when there are no older entries. */
+    fun loadMore() {
+        val s = _state.value
+        val last = s.entries.lastOrNull() ?: return
+        if (!s.hasMore || s.loadingMore || s.loading) return
+        inFlight = scope.launch {
+            _state.update { it.copy(loadingMore = true, error = null) }
+            try {
+                val p = repo.adminAudit(PAGE, last.seq)
+                _state.update { it.copy(loadingMore = false, entries = it.entries + p.entries, hasMore = p.hasMore) }
+            } catch (e: Exception) { _state.update { it.copy(loadingMore = false, error = e.userMessage()) } }
+        }
+    }
+
+    fun signInDemo() {
+        scope.launch {
+            try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) }; reload() }
+            catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
+        }
+    }
+
+    private companion object { const val PAGE = 50 }
+}
 
 // ------------------------------------------------------------------------------------------------------------------
 // New merchant

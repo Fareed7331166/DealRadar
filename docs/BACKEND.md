@@ -188,7 +188,7 @@ The server starts with whatever Firestore holds. A new project is empty. Three w
 
 Collections: `merchants`, `branches`, `products`, `offers`, `sellerPrices`, `priceHistory`, `redemptions`, `campaigns`,
 `ledger`, `topUpKeys`, `adDays`, `offerReports`, `merchantOwners` (one document per owner phone: the phone's digits are the
-document id, and the JSON holds the phone and its `merchantId`), and `users`.
+document id, and the JSON holds the phone and its `merchantId`), `audit` (the admin activity log, one document per entry), and `users`.
 
 ## Taking money for ads
 
@@ -245,9 +245,12 @@ Read these before you launch.
   ingestion job (the demo's market simulator is not on the server), no bulk import, and no audit trail of who changed what. A merchant
   with customer or ad-money history can be suspended but not deleted. Offers are created by merchants in the app.
 - **Alerts are still evaluated on the device** (watchlist and price drops). Server-side evaluation and push notifications are not built.
-- **No account deletion on the server.** "Delete my data" clears the phone. Redemption records, reports and (for merchants)
-  ledger entries stay on the server, and the Firebase user is not deleted. Google Play and the App Store require an in-app way to delete an account and its data
-  when an app creates accounts: add `DELETE /v1/me` and a web page before you publish.
+- **Account deletion is in the app and on the server, with limits.** **Me → Delete my data** calls `DELETE /v1/me` first (when signed in), then wipes the phone. The server erases the person's
+  unused and expired codes and their reports, unlinks the codes they already used (those stay as the merchant's record), deletes their `users/{phone}` role document and their Firebase user, and shows a deleted admin as "former team member" in the activity log.
+  What it keeps: money records, ad statistics, offers' report counts. Limits: (1) a merchant onboarded **by hand** with a `users` document is not suspended automatically when its owner deletes their account (the document goes, so that number can no longer manage it: give the business a new owner in the app);
+  (2) after deletion the person's ID token may keep verifying until it expires (up to an hour) on a live project, because the server does not check revocation on every request, so someone holding it could create new records meanwhile (the Auth emulator refused it at once; a live project is untested);
+  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) Google Play and the App Store also want a **web page** where people can ask for deletion without the app, and a privacy policy: neither exists yet (Hosting serves a placeholder page).
+- **The activity log is a team record, not an audit-grade one.** It is capped at the newest 5,000 entries, has no search, filter or export, records only admin actions, and can be edited by anyone with access to the database.
 - **Anonymous ad events are trusted by `deviceId`**, which anyone can change. Use [Firebase App Check](https://firebase.google.com/docs/app-check)
   and invalid-traffic checks before ad spend matters (see [MONETIZATION.md](MONETIZATION.md) §7).
 - **Rate limits are in memory** and reset on restart; there is no per-IP limit on reading.
@@ -259,19 +262,21 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **33 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 26 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **42 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 34 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **7 of the 33 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **8 of the 42 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 32 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 41 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **203 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion).
+- **217 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, and account deletion).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.
+
+- **Account deletion and the activity log** on the real server: the records erased and saved before the reply, other people's records untouched, a failed save or a failed Firebase step leaving things safe to retry (503 and 502), a merchant's only owner leaving the business suspended and unowned (also after a restart), the log admin-only, saved with each change and the same after a restart, and a deleted team member's number leaving it (`AccountAndAuditServerTests`). One emulator test runs the real `FirebaseAccountEraser` against the Auth and Firestore emulators: the Firebase user, the `users/{phone}` document and every Firestore document naming the person are gone, and erasing an already-deleted user counts as done. The screens that use them have never been run, and a live Firebase project has never been tried.
 
 **Not verified:** the Dockerfile and Cloud Run deploy; Firebase Hosting's rewrite and header pass-through; Firestore and Auth on a live project
 (and token revocation); **the Android and iOS Firebase code** (`FirebasePhoneAuth.kt`, `FirebasePhoneAuthBridge.swift`, `iOSApp.swift`, the Gradle
@@ -286,4 +291,4 @@ The emulator relaxes signature checks, so "forged token refused" is proven by th
 4. Add one merchant and one admin; approve an offer; redeem a code; record a payment; start a boost; confirm the balance moves.
 5. Restart the Cloud Run revision and confirm the wallet and boost are still there.
 6. Set a budget alert on the project; SMS and Cloud Run both bill.
-7. Add account deletion, a privacy policy, and App Check, then use a real project.
+7. Add a privacy policy, a web page for deletion requests, and App Check, then use a real project.

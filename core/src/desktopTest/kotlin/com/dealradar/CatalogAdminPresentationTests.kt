@@ -5,6 +5,7 @@ import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.SellerKind
 import com.dealradar.data.repo.MerchantRepository
+import com.dealradar.presentation.AdminAuditViewModel
 import com.dealradar.presentation.AdminMerchantFormViewModel
 import com.dealradar.presentation.AdminMerchantViewModel
 import com.dealradar.presentation.PendingAction
@@ -318,5 +319,31 @@ class CatalogAdminPresentationTests {
         vm.askDelete(); vm.delete()
         assertTrue(vm.state.first { it.deleted }.deleted)
         assertTrue(env.vm<AdminProductsViewModel>(backgroundScope).state.first { it.signedIn && !it.loading }.items.none { it.product.id == id })
+    }
+
+    @Test fun theActivityLogShowsWhatTheTeamDidNewestFirstAndPagesBack() = runTest(timeout = limit) {
+        val env = Env()
+        val log = env.vm<AdminAuditViewModel>(backgroundScope)
+        assertFalse(log.state.value.signedIn, "a visitor who isn't an admin sees nothing")
+        assertEquals(emptyList(), log.state.value.entries)
+
+        val id = addMerchant(env)   // signs the demo admin in and adds a merchant: the first entry
+        log.reload()
+        val signedIn = log.state.first { it.signedIn && !it.loading && it.entries.isNotEmpty() }
+        assertEquals(listOf("merchant.create"), signedIn.entries.map { it.action })
+        assertEquals("Added the merchant “Chai Wala”.", signedIn.entries.single().summary)
+        assertFalse(signedIn.hasMore)
+
+        val repo = env.get<MerchantRepository>()
+        repeat(55) { repo.setMerchantSuspended(id, it % 2 == 0) }   // 55 more entries: 56 in all
+        log.reload()
+        val first = log.state.first { !it.loading && it.entries.size == 50 }
+        assertTrue(first.hasMore); assertEquals(56L, first.entries.first().seq, "newest first")
+        log.loadMore()
+        val all = log.state.first { !it.loadingMore && it.entries.size == 56 }
+        assertFalse(all.hasMore)
+        assertEquals((56L downTo 1L).toList(), all.entries.map { it.seq }, "every entry once, in order, with no gaps")
+        log.loadMore()   // nothing older: harmless
+        assertEquals(56, log.state.value.entries.size)
     }
 }

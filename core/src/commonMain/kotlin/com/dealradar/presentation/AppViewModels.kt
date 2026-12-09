@@ -265,7 +265,24 @@ class SettingsViewModel(
 
     fun signOut() { auth.signOut(); bus.show("Signed out.", UiMessage.Kind.Info) }
 
-    fun deleteAccount() { account.deleteAllData(); bus.show("Your data on this device was deleted.", UiMessage.Kind.Success) }
+    /**
+     * Deletes the account on the server (when signed in) and then everything on this device. If the server can't be reached nothing is
+     * deleted at all and the person is told so. [onDone] runs only after a successful delete.
+     */
+    fun deleteAccount(onDone: () -> Unit = {}) {
+        scope.launch {
+            try {
+                val erased = account.deleteAccount()
+                bus.show(if (erased == null) "Your data on this device was deleted." else "Your account and its data were deleted.", UiMessage.Kind.Success)
+                onDone()
+            } catch (e: Exception) {
+                bus.show(
+                    if (e is ApiException.Network) "We couldn't reach DealRadar, so nothing was deleted. Check your connection and try again." else e.userMessage(),
+                    UiMessage.Kind.Error,
+                )
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------------------------

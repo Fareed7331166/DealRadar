@@ -1,6 +1,7 @@
 package com.dealradar
 
 import com.dealradar.data.remote.ApiException
+import com.dealradar.data.remote.AdminCreditRequest
 import com.dealradar.data.remote.BackendEngine
 import com.dealradar.data.remote.BackendError
 import com.dealradar.data.remote.EngineConfig
@@ -14,6 +15,11 @@ import com.dealradar.data.remote.mockHttpClient
 import com.dealradar.domain.logic.CatalogValidator
 import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.BranchInput
+import com.dealradar.domain.model.ReportReason
+import com.dealradar.domain.model.OfferReport
+import com.dealradar.domain.model.Money
+import com.dealradar.domain.model.AccountErasure
+import com.dealradar.domain.model.AuditEntry
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.ItemCondition
@@ -679,5 +685,277 @@ class CatalogAdminChangeTests {
         assertEquals(a.adminMerchants(admin), b.adminMerchants(admin)); assertEquals(a.adminProducts(admin), b.adminProducts(admin))
         assertTrue(b.adminMerchants(admin).first { it.merchant.id == m.merchant.id }.merchant.suspended, "being suspended survives a restart")
         assertEquals(m.merchant.id, b.merchantOwnedBy("0301 7654321")); assertNull(b.merchantOwnedBy("0300 1234567")); assertNull(b.merchantOwnedBy("0300 3333333"))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The admin activity log, and deleting an account on the server
+// ---------------------------------------------------------------------------------------------------------------------
+
+class AdminAuditTests {
+    private val admin = Principal(Principal.Role.Admin, "+923009990000")
+    private val admin2 = Principal(Principal.Role.Admin, "+923009990001")
+    private val shopper = Principal(Principal.Role.Consumer, "+923001111111")
+    private var n = 0
+    private var clock: Instant = NOW
+    private fun engine() = BackendEngine({ clock }, SeedData.build(NOW), EngineConfig.Production, idGen = { "${it}_new${++n}" }, rnd = Random(4))
+    private fun log(e: BackendEngine, who: Principal = admin, limit: Int = 500) = e.adminAudit(who, limit, null).entries
+    private fun branch(name: String) = BranchInput(name, "DHA Phase 5", "Y Block, DHA Phase 5", 31.4697, 74.4081, "10:00 – 22:00")
+
+    @Test fun everyChangeAnAdminMakesIsLoggedWithWhoWhatAndWhen() {
+        val e = engine()
+        assertEquals(emptyList(), log(e), "a fresh server has an empty log")
+        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala"))
+        val id = m.merchant.id
+        clock = NOW + 1.hours
+        e.adminAddBranch(admin, id, branch("DHA"))
+        val dha = e.adminMerchants(admin).first { it.merchant.id == id }.branches.first { it.name == "DHA" }
+        e.adminUpdateBranch(admin, dha.id, branch("DHA Phase 5"))
+        e.adminDeleteBranch(admin, dha.id)
+        e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "x", null, "0301 7654321", false))
+        e.adminSuspendMerchant(admin, id, true)
+        e.adminSuspendMerchant(admin, id, true)   // already suspended: nothing happened, so nothing is logged
+        e.adminSuspendMerchant(admin, id, false)
+        val p = e.adminCreateProduct(admin, productInput())
+        e.adminUpdateProduct(admin, p.product.id, productInput().copy(markAllChecked = true))
+        e.adminDeleteProduct(admin, p.product.id)
+        e.adminDeleteMerchant(admin, id)
+
+        val rows = log(e)
+        assertEquals(
+            listOf("merchant.delete", "product.delete", "product.update", "product.create", "merchant.reinstate", "merchant.suspend",
+                "merchant.update", "branch.delete", "branch.update", "branch.add", "merchant.create"),
+            rows.map { it.action }, "newest first, one entry per real change",
+        )
+        assertTrue(rows.all { it.actor == admin.phone }, "each says who did it")
+        assertEquals(rows.size, rows.map { it.seq }.toSet().size); assertEquals(rows.map { it.seq }.sortedDescending(), rows.map { it.seq })
+        assertEquals(NOW, rows.last().at); assertEquals(NOW + 1.hours, rows.first().at)
+        assertEquals("merchant:$id", rows.last().target)
+        fun said(action: String) = rows.first { it.action == action }.summary
+        assertEquals("Added the merchant “Chai Wala”.", said("merchant.create"))
+        assertEquals("Added the branch “DHA” to Chai Wala.", said("branch.add"))
+        assertEquals("Edited the branch “DHA” of Chai Wala.", said("branch.update"))
+        assertEquals("Removed the branch “DHA Phase 5” from Chai Wala.", said("branch.delete"))
+        assertEquals("Edited the merchant “Chai Wala Gold” (it was “Chai Wala”). Changed its sign-in number.", said("merchant.update"))
+        assertEquals("Suspended the merchant “Chai Wala Gold”.", said("merchant.suspend"))
+        assertEquals("Reinstated the merchant “Chai Wala Gold”.", said("merchant.reinstate"))
+        assertEquals("Added the product “Samsung Galaxy S24”.", said("product.create"))
+        assertEquals("Edited the product “Samsung Galaxy S24” and marked all its prices as checked.", said("product.update"))
+        assertEquals("Deleted the product “Samsung Galaxy S24”.", said("product.delete"))
+        assertEquals("Deleted the merchant “Chai Wala Gold”.", said("merchant.delete"))
+        assertTrue(rows.none { r -> listOf("+92", "0300", "0301", "7654321").any { it in r.summary } }, "a summary never contains a phone number")
+    }
+
+    @Test fun reviewDecisionsAndRecordedPaymentsAreLoggedButARepeatedPaymentIsNot() {
+        val e = engine()
+        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala"))
+        val owner = Principal(Principal.Role.Merchant, "+923001234567", m.merchant.id)
+        fun draft(title: String) = e.saveDraft(owner, OfferDraftInput(
+            title = title, category = Category.Cafe, kind = DiscountKind.Free, freeItem = "Paratha", conditions = listOf("Dine-in only"),
+            steps = listOf("Show your code"), startsAt = clock, expiresAt = clock + 10.days, branchIds = m.branches.map { it.id },
+        )).also { e.submitOffer(owner, it.id) }
+        val a = draft("Free paratha with any chai"); val b = draft("Free samosa with any chai"); val c = draft("Free biscuit with any chai")
+        e.adminReview(admin, a.id, ReviewDecision.Approve, "")
+        e.adminReview(admin2, b.id, ReviewDecision.RequestChanges, "Add the opening hours please")
+        e.adminReview(admin, c.id, ReviewDecision.Reject, "Not allowed")
+        assertEquals(409, assertFailsWith<BackendError> { e.adminReview(admin, a.id, ReviewDecision.Approve, "") }.status)   // refused: not logged
+
+        val pay = AdminCreditRequest("m_karahi", Money.rupees(1_500), reference = "RAAST-001")
+        e.adminCredit(admin, pay); e.adminCredit(admin, pay)   // the same reference twice credits once
+        val rows = log(e)
+        assertEquals(listOf("wallet.credit", "offer.reject", "offer.request_changes", "offer.approve", "merchant.create"), rows.map { it.action })
+        assertEquals("Approved the offer “Free paratha with any chai” from Chai Wala.", rows.first { it.action == "offer.approve" }.summary)
+        assertEquals("Asked for changes to the offer “Free samosa with any chai” from Chai Wala.", rows.first { it.action == "offer.request_changes" }.summary)
+        assertEquals(admin2.phone, rows.first { it.action == "offer.request_changes" }.actor, "each entry names the admin who did it")
+        assertEquals("Recorded a payment of Rs 1,500 for Karahi Junction (reference RAAST-001).", rows.first { it.action == "wallet.credit" }.summary)
+    }
+
+    @Test fun refusedRequestsAndReadsLeaveNoTrace() {
+        val e = engine()
+        e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala"))
+        val before = EngineDocs.encode(e.snapshot())
+        fun fails(f: () -> Unit) { assertFailsWith<BackendError> { f() } }
+        fails { e.adminCreateMerchant(admin, merchantInput(name = "chai  wala", owner = "0300 5555555")) }              // duplicate name
+        fails { e.adminCreateMerchant(admin, merchantInput(name = "")) }                                               // invalid
+        fails { e.adminSuspendMerchant(admin, "m_nobody", true) }
+        fails { e.adminCreateMerchant(shopper, merchantInput(name = "Sneaky")) }
+        e.adminMerchants(admin); e.adminProducts(admin); log(e)
+        assertEquals(1, log(e).size)
+        assertEquals(before, EngineDocs.encode(e.snapshot()), "nothing changed")
+    }
+
+    @Test fun onlyAnAdminCanReadTheLogAndItPagesNewestFirst() {
+        val e = engine()
+        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala"))
+        repeat(4) { e.adminSuspendMerchant(admin, m.merchant.id, it % 2 == 0) }   // 4 more entries: 5 in all
+        for ((who, status) in listOf(Principal.ANON to 401, shopper to 403, Principal(Principal.Role.Merchant, "+923000000001", "m_karahi") to 403))
+            assertEquals(status, assertFailsWith<BackendError> { e.adminAudit(who, 10, null) }.status)
+
+        val first = e.adminAudit(admin, 2, null)
+        assertEquals(2, first.entries.size); assertTrue(first.hasMore)
+        val second = e.adminAudit(admin, 2, first.entries.last().seq)
+        assertEquals(2, second.entries.size); assertTrue(second.hasMore)
+        val third = e.adminAudit(admin, 2, second.entries.last().seq)
+        assertEquals(1, third.entries.size); assertFalse(third.hasMore); assertEquals("merchant.create", third.entries.single().action)
+        assertEquals(log(e).map { it.id }, (first.entries + second.entries + third.entries).map { it.id }, "the pages are the whole log, in order, with no gaps or repeats")
+        assertEquals(1, e.adminAudit(admin, 0, null).entries.size, "a limit below 1 is raised to 1")
+    }
+
+    @Test fun theLogKeepsTheNewestFiveThousandEntries() {
+        val e = engine()
+        val id = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")).merchant.id
+        repeat(2_600) { e.adminSuspendMerchant(admin, id, true); e.adminSuspendMerchant(admin, id, false) }   // 5,200 entries, plus the first one
+        val snapshotLog = e.snapshot().audit
+        assertEquals(BackendEngine.MAX_AUDIT, snapshotLog.size)
+        assertEquals(5_201L, snapshotLog.first().seq, "the newest is kept")
+        assertEquals(5_201L - BackendEngine.MAX_AUDIT + 1, snapshotLog.last().seq, "the oldest ones are dropped")
+        assertEquals(500, e.adminAudit(admin, 10_000, null).entries.size, "a page is never more than 500")
+    }
+
+    @Test fun theLogComesBackAfterARestartInTheSameOrderAndKeepsCounting() {
+        val e = engine()
+        val id = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")).merchant.id
+        e.adminSuspendMerchant(admin, id, true)
+        val docs = EngineDocs.encode(e.snapshot())
+        assertTrue(docs.keys.any { it.startsWith("audit/") })
+        val e2 = engine(); e2.restore(EngineDocs.decode(docs))
+        assertEquals(log(e), log(e2))
+        e2.adminSuspendMerchant(admin, id, false)
+        assertEquals(3L, log(e2).first().seq, "numbering carries on from where it stopped")
+        assertEquals(EngineDocs.encode(e2.snapshot()).keys.filter { it.startsWith("audit/") }.size, 3)
+    }
+}
+
+class AccountDeletionTests {
+    private val admin = Principal(Principal.Role.Admin, "+923009990000")
+    private val ana = Principal(Principal.Role.Consumer, "+923001111111")
+    private val bilal = Principal(Principal.Role.Consumer, "+923002222222")
+    private var n = 0
+    private var clock: Instant = NOW
+    private fun engine() = BackendEngine({ clock }, SeedData.build(NOW), EngineConfig.Production, idGen = { "${it}_new${++n}" }, rnd = Random(4))
+    private fun ownerOf(e: BackendEngine, phone: String) = Principal(Principal.Role.Merchant, phone, e.merchantOwnedBy(phone))
+    private fun everythingStored(e: BackendEngine) = EngineDocs.encode(e.snapshot()).entries.joinToString("\n") { it.key + " " + it.value }
+    private fun liveOffer(e: BackendEngine, owner: Principal, branchIds: List<String>, title: String): String {
+        val d = e.saveDraft(owner, OfferDraftInput(
+            title = title, category = Category.Cafe, kind = DiscountKind.Free, freeItem = "Paratha", conditions = listOf("Dine-in only"),
+            steps = listOf("Show your code"), startsAt = clock, expiresAt = clock + 10.days, branchIds = branchIds,
+        ))
+        e.submitOffer(owner, d.id); e.adminReview(admin, d.id, ReviewDecision.Approve, "")
+        return d.id
+    }
+    private fun report(offerId: String) = OfferReport(offerId, ReportReason.Other, "x")
+
+    @Test fun deletingAnAccountErasesTheCodesAndReportsAndUnlinksUsedCodesWithoutHarmingAnyoneElse() {
+        val e = engine()
+        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")); val owner = ownerOf(e, "03001234567")
+        val o1 = liveOffer(e, owner, m.branches.map { it.id }, "Free paratha with any chai")
+        val o2 = liveOffer(e, owner, m.branches.map { it.id }, "Free samosa with any chai")
+        val o3 = liveOffer(e, owner, m.branches.map { it.id }, "Free biscuit with any chai")
+        val used = e.requestRedemption(ana, o1, null); e.merchantRedeem(owner, used.code)
+        val unused = e.requestRedemption(ana, o2, null)
+        val bilalsCode = e.requestRedemption(bilal, o2, null)
+        e.report(ana, report(o3)); e.report(bilal, report(o3)); e.report(ana, report(o2))
+        val flags = e.offer(o3).flagCount
+        assertTrue(ana.phone!! in everythingStored(e))
+
+        val erased = e.deleteAccount(ana)
+        assertEquals(AccountErasure(codesRemoved = 1, usedCodesUnlinked = 1, reportsRemoved = 2, merchantSuspended = null), erased)
+        assertEquals("not_found", assertFailsWith<BackendError> { e.redemptionStatus(unused.code) }.code, "an unused code is gone")
+        assertEquals(RedemptionStatus.Redeemed, e.redemptionStatus(used.code).status, "the merchant's record of a used code stays")
+        assertEquals(RedemptionStatus.Active, e.redemptionStatus(bilalsCode.code).status, "someone else's code is untouched")
+        assertEquals(flags, e.offer(o3).flagCount, "an offer's report count is an aggregate, not about her")
+        assertFalse(ana.phone!! in everythingStored(e), "her number appears nowhere in what the server stores")
+        assertFalse(EngineDocs.encode(e.snapshot()).keys.any { unused.code in it }, "and the document is gone, so Firestore deletes it")
+        assertTrue(EngineDocs.encode(e.snapshot()).values.any { bilal.phone!! in it })
+
+        // saving and restoring changes nothing, and doing it twice finds nothing more
+        val e2 = engine(); e2.restore(EngineDocs.decode(EngineDocs.encode(e.snapshot())))
+        assertEquals(EngineDocs.encode(e.snapshot()), EngineDocs.encode(e2.snapshot()))
+        assertEquals(AccountErasure(0, 0, 0), e.deleteAccount(ana))
+        // she can come back as a new person: reporting and claiming work again
+        e.requestRedemption(ana, o1, null); e.report(ana, report(o3))
+    }
+
+    @Test fun onlyASignedInPersonCanDeleteAndEveryRoleMay() {
+        val e = engine()
+        assertEquals(401, assertFailsWith<BackendError> { e.deleteAccount(Principal.ANON) }.status)
+        assertEquals(401, assertFailsWith<BackendError> { e.deleteAccount(Principal(Principal.Role.Consumer, null)) }.status)
+        assertEquals(AccountErasure(0, 0, 0), e.deleteAccount(ana))
+        assertEquals(AccountErasure(0, 0, 0), e.deleteAccount(admin))
+        assertEquals(AccountErasure(0, 0, 0), e.deleteAccount(Principal(Principal.Role.Merchant, "+923000000001", "m_karahi")), "the seeded merchant has no sign-in number of its own to remove")
+        assertTrue(e.directory("lahore").merchants.none { it.suspended }, "and it is not suspended for that")
+    }
+
+    @Test fun aMerchantOwnerWhoDeletesTheirAccountLeavesTheBusinessSuspendedNotUnmanaged() {
+        val e = engine()
+        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")); val id = m.merchant.id
+        val owner = ownerOf(e, "03001234567")
+        val offer = liveOffer(e, owner, m.branches.map { it.id }, "Free paratha with any chai")
+        assertTrue(e.feed("lahore", null, null, 200).offers.any { it.id == offer })
+
+        val erased = e.deleteAccount(owner)
+        assertEquals("Chai Wala", erased.merchantSuspended)
+        assertNull(e.merchantOwnedBy("03001234567"), "the number no longer signs in as the merchant")
+        assertTrue(e.feed("lahore", null, null, 200).offers.none { it.id == offer }, "nothing of theirs stays live with nobody to manage it")
+        val view = e.adminMerchants(admin).first { it.merchant.id == id }
+        assertTrue(view.merchant.suspended); assertEquals(emptyList(), view.ownerPhones)
+        assertFalse("3001234567" in everythingStored(e), "the owner's number is gone from the stored data")
+        val entry = e.adminAudit(admin, 1, null).entries.single()
+        assertEquals(AuditEntry.SYSTEM, entry.actor); assertEquals("merchant.suspend", entry.action)
+        assertTrue("owner deleted their account" in entry.summary && "3001234567" !in entry.summary)
+
+        // the team can hand the business to someone else and bring it back
+        e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala", Category.Cafe, "Tea and parathas", null, "0302 9998887", false))
+        e.adminSuspendMerchant(admin, id, false)
+        assertEquals(id, e.merchantOwnedBy("0302 9998887"))
+        assertTrue(e.feed("lahore", null, null, 200).offers.any { it.id == offer })
+    }
+
+    @Test fun aDeletedTeamMembersNameLeavesTheLogButTheEntriesStay() {
+        val e = engine()
+        val admin2 = Principal(Principal.Role.Admin, "+923009990001")
+        val id = e.adminCreateMerchant(admin2, merchantInput(name = "Chai Wala")).merchant.id
+        e.adminSuspendMerchant(admin, id, true)
+        e.adminSuspendMerchant(admin2, id, false)
+        assertTrue(admin2.phone!! in everythingStored(e))
+
+        e.deleteAccount(admin2)
+        val rows = e.adminAudit(admin, 10, null).entries
+        assertEquals(listOf(AuditEntry.FORMER_MEMBER, admin.phone, AuditEntry.FORMER_MEMBER), rows.map { it.actor })
+        assertEquals(listOf("merchant.reinstate", "merchant.suspend", "merchant.create"), rows.map { it.action }, "what was done is still on record")
+        assertFalse(admin2.phone!! in everythingStored(e))
+    }
+}
+
+class AccountAndAuditApiTests {
+    private var token: String? = null
+    private val backend = MockBackend({ NOW })
+    private val api = KtorDealRadarApi(mockHttpClient(backend, NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0))) { token }
+    private suspend fun signIn(phone: String) { api.requestOtp(phone); token = api.verifyOtp(phone, MockBackend.DEMO_OTP).token }
+
+    @Test fun overHttpAnAccountCanBeDeletedAndAnAdminCanReadTheLog() = runTest {
+        token = null
+        assertEquals(401, assertFailsWith<ApiException.Http> { api.deleteMyAccount() }.status)
+        assertEquals(401, assertFailsWith<ApiException.Http> { api.adminAudit() }.status)
+
+        signIn("+92 300 1111111")
+        val offer = api.feed("lahore", null, null, 5).offers.first()
+        api.requestRedemption(offer.id, null)
+        assertEquals(403, assertFailsWith<ApiException.Http> { api.adminAudit() }.status, "a shopper can't read the log")
+        val erased = api.deleteMyAccount()
+        assertEquals(1, erased.codesRemoved); assertNull(erased.merchantSuspended)
+        assertEquals(0, api.deleteMyAccount().codesRemoved, "asking again is harmless")
+
+        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        assertEquals(emptyList(), api.adminAudit().entries)
+        val m = api.adminCreateMerchant(merchantInput())
+        api.adminSuspendMerchant(m.merchant.id, true)
+        val page = api.adminAudit(limit = 1)
+        assertEquals(listOf("merchant.suspend"), page.entries.map { it.action }); assertTrue(page.hasMore)
+        assertEquals(MockBackend.DEMO_ADMIN_PHONE, page.entries.single().actor)
+        assertEquals(listOf("merchant.create"), api.adminAudit(limit = 5, before = page.entries.single().seq).entries.map { it.action })
+        api.deleteMyAccount()   // the admin deletes their own account
+        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        assertEquals(AuditEntry.FORMER_MEMBER, api.adminAudit().entries.first().actor, "an admin who deleted their account shows as a former member")
     }
 }

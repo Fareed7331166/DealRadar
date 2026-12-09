@@ -1,6 +1,7 @@
 package com.dealradar.data.remote
 
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AuditEntry
 import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.LedgerEntry
 import com.dealradar.domain.model.Merchant
@@ -39,6 +40,7 @@ class EngineSnapshot(
     val days: List<StoredDay>,
     val reports: List<StoredReport> = emptyList(),
     val owners: List<StoredOwner> = emptyList(),
+    val audit: List<AuditEntry> = emptyList(),
 ) {
     val isEmpty: Boolean get() = merchants.isEmpty() && offers.isEmpty() && products.isEmpty() && campaigns.isEmpty()
 }
@@ -63,8 +65,9 @@ object EngineDocs {
     const val AD_DAYS = "adDays"
     const val REPORTS = "offerReports"
     const val OWNERS = "merchantOwners"
+    const val AUDIT = "audit"
 
-    val collections = listOf(MERCHANTS, BRANCHES, PRODUCTS, OFFERS, SELLER_PRICES, HISTORY, REDEMPTIONS, CAMPAIGNS, LEDGER, TOPUP_KEYS, AD_DAYS, REPORTS, OWNERS)
+    val collections = listOf(MERCHANTS, BRANCHES, PRODUCTS, OFFERS, SELLER_PRICES, HISTORY, REDEMPTIONS, CAMPAIGNS, LEDGER, TOPUP_KEYS, AD_DAYS, REPORTS, OWNERS, AUDIT)
 
     fun encode(s: EngineSnapshot): Map<String, String> = buildMap {
         s.merchants.forEach { put("$MERCHANTS/${safeId(it.id)}", AppJson.encodeToString(it)) }
@@ -80,6 +83,7 @@ object EngineDocs {
         s.days.forEach { put("$AD_DAYS/${safeId(it.day)}", AppJson.encodeToString(it)) }
         s.reports.forEach { put("$REPORTS/${safeId(it.offerId + "|" + it.reporter)}", AppJson.encodeToString(it)) }
         s.owners.forEach { put("$OWNERS/${safeId(it.phone.filter { c -> c.isDigit() })}", AppJson.encodeToString(it)) }
+        s.audit.forEach { put("$AUDIT/${safeId(it.id)}", AppJson.encodeToString(it)) }
     }
 
     fun decode(docs: Map<String, String>): EngineSnapshot {
@@ -92,7 +96,7 @@ object EngineDocs {
             redemptions = of(REDEMPTIONS, StoredRedemption.serializer()), campaigns = of(CAMPAIGNS, AdCampaign.serializer()),
             ledger = of(LEDGER, StoredLedger.serializer()), topUpKeys = of(TOPUP_KEYS, StoredTopUpKey.serializer()),
             days = of(AD_DAYS, StoredDay.serializer()), reports = of(REPORTS, StoredReport.serializer()),
-            owners = of(OWNERS, StoredOwner.serializer()),
+            owners = of(OWNERS, StoredOwner.serializer()), audit = of(AUDIT, AuditEntry.serializer()),
         )
     }
 

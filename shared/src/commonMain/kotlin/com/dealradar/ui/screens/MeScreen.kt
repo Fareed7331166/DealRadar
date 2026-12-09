@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
@@ -188,7 +189,7 @@ fun MeScreen() {
         item { SettingsCard(tr("About & privacy")) {
             SettingRow(tr("How DealRadar works"), subtitle = tr("Ranking, verification and data sources"), icon = Icons.Rounded.Info, onClick = { nav.push(Route.About) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
-            SettingRow(tr("Delete my data"), subtitle = tr("Saved deals, watchlist, codes and settings on this device"), icon = Icons.Rounded.Delete, onClick = { deleteDialog = true }) {}
+            SettingRow(tr("Delete my data"), subtitle = tr("Your account, and your saved deals, watchlist, codes and settings"), icon = Icons.Rounded.Delete, onClick = { deleteDialog = true }) {}
         } }
 
         // Against a real backend this is the team's corner: nobody else is shown admin screens, and there are no demo controls.
@@ -199,11 +200,13 @@ fun MeScreen() {
             }
             SettingRow(tr("Admin review queue"), subtitle = tr("Approve or reject submitted offers"), icon = Icons.Rounded.AdminPanelSettings, onClick = { nav.push(Route.AdminQueue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
-            SettingRow(tr("Merchants"), subtitle = tr("Add a merchant and the number that signs in as it"), icon = Icons.Rounded.Storefront, onClick = { nav.push(Route.AdminMerchants) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            SettingRow(tr("Merchants"), subtitle = tr("Add, edit, suspend or delete merchants and their branches"), icon = Icons.Rounded.Storefront, onClick = { nav.push(Route.AdminMerchants) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
-            SettingRow(tr("Products"), subtitle = tr("Add a product and what sellers charge for it"), icon = Icons.Rounded.Inventory2, onClick = { nav.push(Route.AdminProducts) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            SettingRow(tr("Products"), subtitle = tr("Add and edit products, and update what sellers charge"), icon = Icons.Rounded.Inventory2, onClick = { nav.push(Route.AdminProducts) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
             SettingRow(tr("Ad revenue"), subtitle = if (demoMode) tr("Money earned from boosted offers") else tr("Money earned from boosted offers, and recording payments"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            Divider()
+            SettingRow(tr("Activity log"), subtitle = tr("Who changed what, and when"), icon = Icons.Rounded.History, onClick = { nav.push(Route.AdminAudit) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
         } }
     }
 
@@ -218,8 +221,13 @@ fun MeScreen() {
     if (deleteDialog) AlertDialog(
         onDismissRequest = { deleteDialog = false }, containerColor = Dr.c.surface,
         title = { Text(tr("Delete your data?"), color = Dr.c.text) },
-        text = { Text(tr("This removes your saved deals, watchlist, codes, alerts and settings from this device and signs you out. It can't be undone."), color = Dr.c.textDim) },
-        confirmButton = { TextButton({ deleteDialog = false; vm.deleteAccount(); nav.resetTo(com.dealradar.presentation.Tab.Home); nav.push(Route.Onboarding) }) { Text(tr("Delete"), color = Dr.c.hot) } },
+        text = { Text(
+            if (s.role == null) tr("This removes your saved deals, watchlist, codes, alerts and settings from this device and signs you out. It can't be undone.")
+            else if (s.role == "merchant") tr("This deletes your account on our servers and everything on this device. Your business stays on DealRadar but is suspended, because it will have no sign-in number: contact DealRadar to hand it to someone else. It can't be undone.")
+            else tr("This deletes your account on our servers (your codes and reports) and your saved deals, watchlist, alerts and settings on this device. Codes you already used at a shop stay in the shop's records without your name. It can't be undone."),
+            color = Dr.c.textDim,
+        ) },
+        confirmButton = { TextButton({ deleteDialog = false; vm.deleteAccount { nav.resetTo(com.dealradar.presentation.Tab.Home); nav.push(Route.Onboarding) } }) { Text(tr("Delete"), color = Dr.c.hot) } },
         dismissButton = { TextButton({ deleteDialog = false }) { Text(tr("Cancel"), color = Dr.c.textDim) } },
     )
 }
