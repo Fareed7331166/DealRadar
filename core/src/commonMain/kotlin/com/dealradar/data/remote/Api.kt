@@ -9,8 +9,11 @@ import com.dealradar.domain.model.AdRequest
 import com.dealradar.domain.model.AdResponse
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
 import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.RevenueReport
@@ -103,6 +106,15 @@ interface DealRadarApi {
     suspend fun adminCreateMerchant(input: MerchantInput): AdminMerchant
     suspend fun adminProducts(): List<AdminProduct>
     suspend fun adminCreateProduct(input: ProductInput): AdminProduct
+    suspend fun adminUpdateMerchant(id: String, input: MerchantUpdate): AdminMerchant
+    suspend fun adminSuspendMerchant(id: String, suspended: Boolean): AdminMerchant
+    suspend fun adminDeleteMerchant(id: String)
+    suspend fun adminAddBranch(merchantId: String, input: BranchInput): AdminMerchant
+    suspend fun adminUpdateBranch(id: String, input: BranchInput): AdminMerchant
+    suspend fun adminDeleteBranch(id: String): AdminMerchant
+    suspend fun adminProduct(id: String): AdminProductDetail
+    suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct
+    suspend fun adminDeleteProduct(id: String)
 
     suspend fun devTick()
     suspend fun devAdTraffic()

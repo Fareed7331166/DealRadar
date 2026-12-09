@@ -103,6 +103,9 @@ class AdServer(private val clock: () -> Instant, private val s: SeedState, priva
         return e
     }
 
+    /** Any boost or money movement for this merchant, ever. A merchant with a history can't be deleted, because that money must stay on record. */
+    fun hasHistory(mid: String): Boolean = campaigns.any { it.merchantId == mid } || ledger[mid].orEmpty().isNotEmpty()
+
     fun wallet(mid: String): WalletView = WalletView(Money(balanceMinor(mid)), ledger[mid].orEmpty().take(60))
 
     /**

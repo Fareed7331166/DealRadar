@@ -2,7 +2,9 @@ package com.dealradar.domain.logic
 
 import com.dealradar.domain.model.Cities
 import com.dealradar.domain.model.GeoPoint
+import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
 import com.dealradar.domain.model.ProductInput
 
 /** One thing wrong with a form: [where] names the field in the words the screen uses. */
@@ -22,6 +24,7 @@ object CatalogValidator {
     const val MAX_VARIANTS = 8
     const val MAX_PRICES_PER_VARIANT = 10
     const val MAX_SPECS = 8
+    const val MAX_BRANCHES = 20
 
     /** Trims and collapses runs of spaces, so "Karahi  Junction " and "karahi junction" are recognised as one name. */
     fun tidy(s: String): String = s.trim().replace(Regex("\\s+"), " ")
@@ -33,21 +36,34 @@ object CatalogValidator {
         return Cities.all.filter { it.launched }.any { Geo.distanceMeters(p, it.center) <= MAX_KM_FROM_CITY * 1000 }
     }
 
-    fun merchant(i: MerchantInput): List<CatalogError> {
+    private fun lengthRule(e: MutableList<CatalogError>, where: String, v: String, min: Int, max: Int) {
+        val n = tidy(v).length
+        if (n < min) e += CatalogError(where, if (min == 1) "is required." else "needs at least $min characters.")
+        else if (n > max) e += CatalogError(where, "must be $max characters or fewer.")
+    }
+
+    fun merchant(i: MerchantInput): List<CatalogError> =
+        details(i.name, i.tagline, i.ownerPhone, i.contactPhone) + branch(i.branch)
+
+    /** Changing an existing merchant: the same rules for its details as when it was created. */
+    fun merchantUpdate(i: MerchantUpdate): List<CatalogError> = details(i.name, i.tagline, i.ownerPhone.takeIf { it.isNotBlank() }, i.contactPhone)
+
+    private fun details(name: String, tagline: String, ownerPhone: String?, contactPhone: String?): List<CatalogError> {
         val e = mutableListOf<CatalogError>()
-        fun len(where: String, v: String, min: Int, max: Int) {
-            val n = tidy(v).length
-            if (n < min) e += CatalogError(where, if (min == 1) "is required." else "needs at least $min characters.")
-            else if (n > max) e += CatalogError(where, "must be $max characters or fewer.")
-        }
-        len("Merchant name", i.name, 2, 60)
-        if (tidy(i.tagline).length > 80) e += CatalogError("Tagline", "must be 80 characters or fewer.")
-        if (PhoneNumbers.normalizePk(i.ownerPhone) == null) e += CatalogError("Owner's mobile number", "must be a Pakistani mobile number such as 0300 1234567.")
-        i.contactPhone?.takeIf { it.isNotBlank() }?.let {
+        lengthRule(e, "Merchant name", name, 2, 60)
+        if (tidy(tagline).length > 80) e += CatalogError("Tagline", "must be 80 characters or fewer.")
+        if (ownerPhone != null && PhoneNumbers.normalizePk(ownerPhone) == null) e += CatalogError("Owner's mobile number", "must be a Pakistani mobile number such as 0300 1234567.")
+        contactPhone?.takeIf { it.isNotBlank() }?.let {
             val digits = it.count { c -> c.isDigit() }
             if (digits !in 7..13 || it.any { c -> !(c.isDigit() || c in "+ -()") }) e += CatalogError("Contact number", "doesn't look like a phone number.")
         }
-        val b = i.branch
+        return e
+    }
+
+    /** A branch, on its own: when adding one to an existing merchant, or editing one. */
+    fun branch(b: BranchInput): List<CatalogError> {
+        val e = mutableListOf<CatalogError>()
+        fun len(where: String, v: String, min: Int, max: Int) = lengthRule(e, where, v, min, max)
         len("Branch name", b.name, 2, 40)
         len("Area", b.area, 2, 40)
         len("Address", b.address, 5, 120)

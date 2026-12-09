@@ -10,7 +10,10 @@ import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.AdCampaign
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
 import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdEventResult
@@ -108,7 +111,15 @@ class BackendEngine(
     private var idCounter = 1000
     private var tickCount = 0
     private val ads = AdServer(clock, s, ::nextId, config)
-    private val catalog = CatalogAdmin(s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_ADMIN_DIGITS, DEMO_MERCHANT_DIGITS) + config.reservedOwnerPhones)
+    private val catalog = CatalogAdmin(
+        s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_ADMIN_DIGITS, DEMO_MERCHANT_DIGITS) + config.reservedOwnerPhones,
+        historyOf = { merchantId, offerIds -> when {
+            redemptions.values.any { it.offerId in offerIds } -> "customers have already claimed codes for its offers"
+            ads.hasHistory(merchantId) -> "it has ad balance or boost history"
+            else -> null
+        } },
+        offersRemoved = { ids -> reporters.removeAll { it.substringBefore('|') in ids } },
+    )
 
     private fun now() = clock()
     private fun nextId(prefix: String) = idGen?.invoke(prefix) ?: "${prefix}_${++idCounter}"
@@ -341,8 +352,15 @@ class BackendEngine(
         return offer
     }
 
+    /** A suspended merchant can't put anything new in front of shoppers. It still signs in, and can see and edit its offers. */
+    private fun requireNotSuspended(merchantId: String) {
+        if (s.merchants.firstOrNull { it.id == merchantId }?.suspended == true)
+            throw BackendError(403, "merchant_suspended", "This business is suspended. Please contact DealRadar support.")
+    }
+
     fun submitOffer(p: Principal, id: String): Offer {
         val mid = mine(p)
+        requireNotSuspended(mid)
         val i = s.offers.indexOfFirst { it.id == id && it.merchantId == mid }
         if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
         val o = s.offers[i]
@@ -360,6 +378,7 @@ class BackendEngine(
         val i = s.offers.indexOfFirst { it.id == id && it.merchantId == mid }
         if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
         val o = s.offers[i]
+        if (!paused) requireNotSuspended(mid)
         val next = when {
             paused && (o.state == OfferState.Active || o.state == OfferState.Approved) -> OfferState.Paused
             !paused && o.state == OfferState.Paused -> OfferState.Active
@@ -428,6 +447,8 @@ class BackendEngine(
         val t = now()
         val updated = when (decision) {
             ReviewDecision.Approve -> {
+                if (s.merchants.firstOrNull { it.id == o.merchantId }?.suspended == true)
+                    throw BackendError(409, "merchant_suspended", "This merchant is suspended. Reinstate it before approving its offers.")
                 val errors = OfferValidator.validate(o.toDraftInput().copy(startsAt = maxOf(o.startsAt, t - 1.hours)), t)
                 if (errors.isNotEmpty()) throw BackendError(422, "validation_failed", errors.joinToString(" ") { it.message })
                 o.copy(
@@ -448,6 +469,19 @@ class BackendEngine(
     fun adminCreateMerchant(p: Principal, input: MerchantInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.createMerchant(input) }
     fun adminProducts(p: Principal): List<AdminProduct> { require(p, Principal.Role.Admin); return catalog.products() }
     fun adminCreateProduct(p: Principal, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.createProduct(input) }
+
+    fun adminUpdateMerchant(p: Principal, id: String, input: MerchantUpdate): AdminMerchant { require(p, Principal.Role.Admin); return catalog.updateMerchant(id, input) }
+    fun adminSuspendMerchant(p: Principal, id: String, suspended: Boolean): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        return if (suspended) catalog.suspend(id) else catalog.reinstate(id)
+    }
+    fun adminDeleteMerchant(p: Principal, id: String) { require(p, Principal.Role.Admin); catalog.deleteMerchant(id) }
+    fun adminAddBranch(p: Principal, merchantId: String, input: BranchInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.addBranch(merchantId, input) }
+    fun adminUpdateBranch(p: Principal, id: String, input: BranchInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.updateBranch(id, input) }
+    fun adminDeleteBranch(p: Principal, id: String): AdminMerchant { require(p, Principal.Role.Admin); return catalog.deleteBranch(id) }
+    fun adminProduct(p: Principal, id: String): AdminProductDetail { require(p, Principal.Role.Admin); return catalog.productDetail(id) }
+    fun adminUpdateProduct(p: Principal, id: String, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.updateProduct(id, input) }
+    fun adminDeleteProduct(p: Principal, id: String) { require(p, Principal.Role.Admin); catalog.deleteProduct(id) }
 
     // ---- simulation --------------------------------------------------------------------------------------------
 

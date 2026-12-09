@@ -45,9 +45,9 @@ class EngineSnapshot(
 
 /**
  * The snapshot as one document per entity: path `collection/id` -> JSON. A document store (Firestore) keeps these as-is, and
- * comparing two such maps tells it exactly which documents to write or delete. An admin adds merchants and products in the app (they land in
- * `merchants`, `branches`, `merchantOwners`, `products`, ...); the collections can also be edited by hand in the console, and the server
- * picks that change up at its next start.
+ * comparing two such maps tells it exactly which documents to write or delete. An admin adds, edits and deletes merchants, branches and products in
+ * the app (they live in `merchants`, `branches`, `merchantOwners`, `products`, ...); a deletion is simply a document present in the old map and absent
+ * from the new one. The collections can also be edited by hand in the console, and the server picks that change up at its next start (never while it is running).
  */
 object EngineDocs {
     const val MERCHANTS = "merchants"

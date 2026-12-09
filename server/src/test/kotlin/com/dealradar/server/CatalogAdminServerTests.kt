@@ -1,11 +1,13 @@
 package com.dealradar.server
 
 import com.dealradar.data.remote.ApiException
+import com.dealradar.data.remote.Principal
 import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
 import com.dealradar.domain.model.OfferDraftInput
 import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.ReviewDecision
@@ -137,5 +139,95 @@ class CatalogAdminServerTests {
         assertEquals(2, cmp.prices.size); assertEquals(1, cmp.history.size)
         // and it still refuses to give the same number to a second merchant
         second.stop()
+    }
+
+    @Test fun changingTheOwnerNumberMovesTheMerchantSignInAtOnceAndSuspendingBlocksPublishing() = testApplication {
+        val h = Harness().also { it.start() }
+        application { dealRadarModule(h.deps) }
+        val admin = client.api(ADMIN)
+        val made = admin.adminCreateMerchant(newMerchant())
+        assertEquals("merchant", client.api(NEW_OWNER).createSession().role)
+
+        // the old number was just looked up (and cached by the server for a minute): the change must still take effect immediately
+        val moved = admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, "0300 7770002", true))
+        assertEquals(listOf("+923007770002"), moved.ownerPhones)
+        assertEquals("consumer", client.api(NEW_OWNER).createSession().role)
+        assertEquals(made.merchant.id, client.api("+923007770002").createSession().merchantId)
+        assertEquals(409, assertFailsWith<ApiException.Http> { admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, MERCHANT, true)) }.status, "someone else's number")
+
+        // a suspended merchant still signs in, but can't put an offer in front of shoppers
+        val owner = client.api("+923007770002"); val now = Clock.System.now()
+        val draft = owner.saveDraft(OfferDraftInput(
+            title = "Free paratha with any chai", category = Category.Cafe, kind = DiscountKind.Free, freeItem = "Paratha", conditions = listOf("Dine-in only"),
+            steps = listOf("Show your code"), startsAt = now, expiresAt = now + 10.days, branchIds = listOf(made.branches.single().id),
+        ))
+        assertTrue(admin.adminSuspendMerchant(made.merchant.id, true).merchant.suspended)
+        assertEquals("merchant", owner.createSession().role)
+        val refused = assertFailsWith<ApiException.Http> { owner.submitOffer(draft.id) }
+        assertEquals(403, refused.status); assertEquals("merchant_suspended", refused.error.code)
+        admin.adminSuspendMerchant(made.merchant.id, false)
+        owner.submitOffer(draft.id)
+        h.stop()
+    }
+
+    @Test fun editsDeletesAndSuspensionAreSavedBeforeTheReplyAndSurviveARestart() = testApplication {
+        val store = InMemoryDocStore()
+        val first = Harness(store).also { it.start() }
+        application { dealRadarModule(first.deps) }
+        val admin = client.api(ADMIN)
+        val keep = admin.adminCreateMerchant(newMerchant("Keeper")); val gone = admin.adminCreateMerchant(newMerchant("Goner", owner = "0300 7770003"))
+        val dha = admin.adminAddBranch(keep.merchant.id, BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081))
+        admin.adminSuspendMerchant(keep.merchant.id, true)
+        admin.adminDeleteMerchant(gone.merchant.id)
+        val p = admin.adminCreateProduct(newProduct()); val q = admin.adminCreateProduct(newProduct("Galaxy A55"))
+        val prices = admin.adminProduct(p.product.id).prices
+        admin.adminUpdateProduct(p.product.id, ProductInput("Galaxy S24", "Samsung", Category.Electronics, listOf(VariantInput(
+            "256 GB, Black", mapOf("Storage" to "256 GB"), listOf(SellerPriceInput("Daraz", SellerKind.OnlineStore, 80_000, 300, id = prices[0].id)), id = p.product.variants.single().id,
+        ))))
+        admin.adminDeleteProduct(q.product.id)
+        // saved before each reply: deleted things are gone from the store, edited things changed in it
+        assertTrue(store.docs.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && store.docs.keys.none { it.startsWith("merchantOwners/") && "7770003" in it })
+        assertTrue(store.docs.keys.any { it.startsWith("branches/") && it.contains(dha.branches.first { b -> b.name == "DHA" }.id) })
+        assertTrue(store.docs.getValue("merchants/${keep.merchant.id}").contains("\"suspended\":true"))
+        first.stop()
+
+        val second = Harness(store, seed = false).also { it.start() }
+        val dir = second.persistent.read { e -> e.directory("lahore") }
+        assertTrue(dir.merchants.single { it.id == keep.merchant.id }.suspended)
+        assertTrue(dir.merchants.none { it.id == gone.merchant.id } && dir.products.none { it.id == q.product.id })
+        assertEquals(2, dir.branches.count { it.merchantId == keep.merchant.id })
+        val cmp = second.persistent.read { e -> e.compare(p.product.id, null) }
+        assertEquals(1, cmp.prices.size); assertEquals(2, cmp.history.size, "the first price and the cheaper one")
+        assertEquals(Principal.Role.Merchant, second.users.lookup(NEW_OWNER).role, "the kept merchant's owner still signs in")
+        assertEquals(Principal.Role.Consumer, second.users.lookup("+923007770003").role, "the deleted merchant's number is a shopper again")
+        second.stop()
+    }
+
+    @Test fun aFailedSaveLeavesAnEditOrDeleteUndone() = testApplication {
+        val store = InMemoryDocStore()
+        val h = Harness(store).also { it.start() }
+        application { dealRadarModule(h.deps) }
+        val admin = client.api(ADMIN)
+        val m = admin.adminCreateMerchant(newMerchant()); val p = admin.adminCreateProduct(newProduct())
+        val before = admin.adminMerchants().single { it.merchant.id == m.merchant.id }
+
+        suspend fun failing(f: suspend () -> Unit) {
+            store.failNextCommit = true
+            val e = assertFailsWith<ApiException.Http> { f() }
+            assertEquals(503, e.status); assertEquals("storage_unavailable", e.error.code)
+        }
+        failing { admin.adminUpdateMerchant(m.merchant.id, MerchantUpdate("Renamed", Category.Cafe, "", null, "0300 7770009", false)) }
+        failing { admin.adminSuspendMerchant(m.merchant.id, true) }
+        failing { admin.adminAddBranch(m.merchant.id, BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081)) }
+        failing { admin.adminDeleteMerchant(m.merchant.id) }
+        failing { admin.adminDeleteProduct(p.product.id) }
+        assertEquals(before, admin.adminMerchants().single { it.merchant.id == m.merchant.id }, "memory went back to what the database holds")
+        assertEquals("merchant", client.api(NEW_OWNER).createSession().role, "and its owner still signs in")
+        assertEquals(2, admin.adminProduct(p.product.id).prices.size, "the product and its prices are still there")
+        assertTrue(admin.adminProducts().any { it.product.id == p.product.id })
+        // trying again works
+        admin.adminDeleteMerchant(m.merchant.id); admin.adminDeleteProduct(p.product.id)
+        assertTrue(admin.adminMerchants().none { it.merchant.id == m.merchant.id })
+        h.stop()
     }
 }

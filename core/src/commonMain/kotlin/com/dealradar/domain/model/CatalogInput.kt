@@ -41,6 +41,8 @@ data class SellerPriceInput(
     val warranty: String? = null,
     val inStock: Boolean = true,
     val url: String? = null,
+    /** Editing a product: the id of the price being changed. Empty for a new one; prices left out of the request are removed. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -49,6 +51,8 @@ data class VariantInput(
     /** Spec name to value, for example "RAM" to "8 GB". */
     val specs: Map<String, String> = emptyMap(),
     val prices: List<SellerPriceInput>,
+    /** Editing a product: the id of the variant being changed. Empty for a new one; variants left out of the request are removed. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -57,6 +61,20 @@ data class ProductInput(
     val brand: String,
     val category: Category,
     val variants: List<VariantInput>,
+    /** Editing: "I have just checked every price here". Prices that changed are stamped as checked now either way. */
+    val markAllChecked: Boolean = false,
+)
+
+/** Changing a merchant's details. Its branches have their own requests, because a merchant can have several. */
+@Serializable
+data class MerchantUpdate(
+    val name: String,
+    val category: Category,
+    val tagline: String = "",
+    val contactPhone: String? = null,
+    /** The number that signs in as this merchant. Empty keeps the sign-in as it is; a different number replaces the old one(s). */
+    val ownerPhone: String = "",
+    val verified: Boolean = false,
 )
 
 /** A merchant as the admin list shows it. [ownerPhones] are private: they only ever go to an admin. */
@@ -71,3 +89,7 @@ data class AdminMerchant(
 
 @Serializable
 data class AdminProduct(val product: Product, val sellerPrices: Int)
+
+/** A product with every seller price, which is what the edit screen starts from. */
+@Serializable
+data class AdminProductDetail(val product: Product, val prices: List<SellerPrice>)

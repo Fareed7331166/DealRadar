@@ -141,9 +141,28 @@ real counting rules so the numbers move.
 
 Every problem is listed in plain words at once; nothing is saved until the form is valid, and a name that already exists is refused. After saving, the screen tells you who signs in and what happens next: in the demo the code is always `123456`; live, Firebase texts the owner a one-time code (if they were already signed in on their phone they need to sign out and in again). The owner can then create offers, and you approve each one in the *Admin review queue*.
 
-**Me → DealRadar team → Products → Add a product** takes a name, brand and category, then **variants** (for example "256 GB, Black", up to 8). Each variant has spec lines (one `Name: value` per line, up to 8) and **seller prices** (up to 10): the seller, its kind (online store, local shop or marketplace), the price in rupees, optional delivery and fees, the condition (new, refurbished or used), the warranty and a link. The product then shows up in Compare. Only the first price-history point is recorded; later price updates are not built.
+**Me → DealRadar team → Products → Add a product** takes a name, brand and category, then **variants** (for example "256 GB, Black", up to 8). Each variant has spec lines (one `Name: value` per line, up to 8) and **seller prices** (up to 10): the seller, its kind (online store, local shop or marketplace), the price in rupees, optional delivery and fees, the condition (new, refurbished or used), the warranty and a link. The product then shows up in Compare, and its first price-history point is recorded.
 
-There is no way yet to edit or delete a merchant or product, or to add a branch to an existing merchant. In live mode, mistakes are fixed in the Firestore console (see [BACKEND.md](BACKEND.md), "Putting data in").
+### Changing a merchant
+
+Tap a merchant in the list to open its page.
+
+- **The business:** change the name, category, tagline, contact number or the *Verified* badge, then **Save changes**. Leave *New sign-in number* empty to keep the owner's number. A new number replaces the old one straight away: the old number becomes an ordinary shopper account. A number that already owns another merchant, or is reserved, is refused.
+- **Suspend merchant:** takes all of the merchant's offers off the shop window and stops it from publishing new ones or un-pausing old ones. Its boosts end and the unspent budget returns to its ad balance. Nothing is deleted. **Reinstate merchant** puts back the offers that were live, except any the merchant had paused; boosts that ended stay ended. While suspended you can't approve its offers.
+- **Branches:** **Add a branch**, **Edit** or **Remove** one. A merchant always keeps at least one branch, and a branch that is the only place a live or pending offer can be used can't be removed until that offer is dealt with. Offers valid at several branches just lose the removed one.
+- **Delete this merchant:** asks you twice, then removes the merchant with its branches, offers and sign-in number. It is refused (with a message) if a customer has ever claimed a code from it or it has ad balance or boosts: suspend it instead.
+
+### Changing a product, and updating prices
+
+Tap a product to open its editor. You can rename it, change its category, edit, add or remove variants, and edit, add or remove seller prices. **A later price update is just this:** change the number and **Save changes**.
+
+- Each price shows when it was last **Checked**; the label turns to a warning colour after 7 days.
+- A price you didn't change keeps its old checked time, so the app never claims you re-checked something you didn't. A price you change is marked checked now. If you did go through all of them, tick **I have just checked these prices** and everything is marked checked now.
+- The price history gains a point only when a variant's lowest in-stock new price changed.
+- Removing a variant removes its prices and its price history.
+- **Delete this product** asks you twice. It removes the product, its prices and its price history; offers that mention it stay, without the link.
+
+Every form lists all its problems at once and saves nothing until it is valid. In live mode each change is saved to Firestore before the app is told it worked, so if the save fails nothing has changed and you can just try again. Prices are only as fresh as the last person who updated them: there is no automatic price feed and no bulk import.
 
 ## Developer tools (demo)
 

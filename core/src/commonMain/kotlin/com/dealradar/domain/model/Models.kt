@@ -128,6 +128,8 @@ data class Merchant(
     val palette: Int,
     val ratingTenths: Int? = null,
     val phone: String? = null,
+    /** Set by the DealRadar team: none of this merchant's offers is public until it is lifted. */
+    val suspended: Boolean = false,
 )
 
 @Serializable

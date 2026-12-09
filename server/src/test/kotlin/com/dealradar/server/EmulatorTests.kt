@@ -170,6 +170,37 @@ class EmulatorTests {
         }
     }
 
+    @Test fun editsAndDeletesReachFirestoreAndNothingComesBackAfterARestart() = testApplication {
+        Emulators.require()
+        val db = Emulators.firestore(Emulators.app())
+        val first = Harness(FirestoreDocStore(db)).also { it.start() }
+        application { dealRadarModule(first.deps) }
+        val admin = client.api(ADMIN)
+        val keep = admin.adminCreateMerchant(newMerchant("Emulator Keep", owner = "0300 5550188"))
+        val gone = admin.adminCreateMerchant(newMerchant("Emulator Gone", owner = "0300 5550189"))
+        val extra = admin.adminAddBranch(keep.merchant.id, com.dealradar.domain.model.BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081))
+        val p = admin.adminCreateProduct(newProduct("Emulator Phone")); val q = admin.adminCreateProduct(newProduct("Emulator Tablet"))
+        admin.adminUpdateMerchant(keep.merchant.id, com.dealradar.domain.model.MerchantUpdate("Emulator Kept", com.dealradar.domain.model.Category.Cafe, "", null, "", true))
+        admin.adminSuspendMerchant(keep.merchant.id, true)
+        admin.adminDeleteBranch(extra.branches.first { it.name == "DHA" }.id)
+        admin.adminDeleteMerchant(gone.merchant.id)
+        admin.adminDeleteProduct(q.product.id)
+        first.stop()
+
+        // what Firestore holds is exactly what the engine says, with the deleted documents really gone
+        val stored = FirestoreDocStore(db).loadAll()
+        assertTrue(stored.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && stored.keys.none { it.startsWith("merchantOwners/") && "5550189" in it })
+        assertTrue(stored.getValue("merchants/${keep.merchant.id}").contains("Emulator Kept") && stored.getValue("merchants/${keep.merchant.id}").contains("\"suspended\":true"))
+
+        val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+        val dir = second.persistent.read { it.directory("lahore") }
+        assertTrue(dir.merchants.any { it.id == keep.merchant.id && it.suspended } && dir.merchants.none { it.id == gone.merchant.id })
+        assertTrue(dir.products.any { it.id == p.product.id } && dir.products.none { it.id == q.product.id })
+        assertEquals(1, dir.branches.count { it.merchantId == keep.merchant.id })
+        assertEquals(EngineDocs.encode(second.persistent.read { it.snapshot() }), stored)
+        second.stop()
+    }
+
     @Test fun forgedAndForeignTokensAreRejectedByTheAdminSdk() = kotlinx.coroutines.runBlocking {
         Emulators.require()
         val phoneAuth = EmulatorPhoneAuth()

@@ -110,16 +110,22 @@ AdCard, AdSlot, AdBanner, BannerAd, BoostScreen, WalletScreen, AdminRevenueScree
 
 ```
 CatalogValidator / PhoneNumbers               domain/logic/        pure rules, run on the device for quick feedback and again on the server
-MerchantInput / ProductInput / AdminMerchant / AdminProduct   domain/model/CatalogInput.kt
-CatalogAdmin                                  data/remote/CatalogAdmin.kt   creates the entities and the owner mapping (inside BackendEngine)
-GET/POST /v1/admin/merchants, /v1/admin/products              data/remote/ApiRouter.kt
-AdminMerchantsViewModel / AdminProductsViewModel / AdminMerchantFormViewModel / AdminProductFormViewModel   presentation/CatalogAdminViewModels.kt
-AdminMerchantsScreen, AdminNewMerchantScreen, AdminProductsScreen, AdminNewProductScreen                    shared/.../ui/screens/CatalogAdminScreens.kt
+MerchantInput / MerchantUpdate / ProductInput / AdminMerchant / AdminProduct / AdminProductDetail   domain/model/CatalogInput.kt
+CatalogAdmin                                  data/remote/CatalogAdmin.kt   creates, edits, suspends and deletes the entities and the owner mapping (inside BackendEngine)
+GET/POST/PUT/DELETE /v1/admin/merchants, /branches, /products   data/remote/ApiRouter.kt
+AdminMerchantsViewModel / AdminProductsViewModel / AdminMerchantFormViewModel / AdminProductFormViewModel (create and edit) / AdminMerchantViewModel (one merchant's page)   presentation/CatalogAdminViewModels.kt
+AdminMerchantsScreen, AdminNewMerchantScreen, AdminMerchantDetailScreen, AdminProductsScreen, AdminNewProductScreen, AdminEditProductScreen   shared/.../ui/screens/CatalogAdminScreens.kt
 ```
 
 A merchant's sign-in phone is kept in the engine's private `owners` map (stored as the `merchantOwners` collection). The host asks the engine
 (`merchantOwnedBy`) when it decides a phone's role, so the merchant can sign in the moment the admin saves. Roles resolve admin number first, then the `users/{phone}`
 document, then this map; owner numbers are returned only by the admin endpoints.
+
+Changing things keeps three rules. (1) A merchant is **suspended** (a stored flag, `Merchant.suspended`) rather than deleted once anything customer- or money-related points at it:
+deleting is refused while customers hold codes for its offers or it has ad balance or boost history (`historyOf` in the engine), so those records never vanish. Suspending moves its live offers
+to `OfferState.Suspended`, which ends its boosts through the existing ad reconcile step; reinstating moves exactly those offers back. (2) A product edit matches variants and prices by
+id, keeps an untouched price's `checkedAt`, and adds a history point only when a variant's lowest in-stock new total changed. (3) Deletes really delete: persistence diffs the old and new
+`EngineDocs` maps, so a removed merchant, branch, offer or product is removed from Firestore too, and the reporters of removed offers are purged.
 
 Flow: a screen asks `AdsViewModel` for ads (`POST /v1/ads/decide`, contextual only); the server returns decisions with 30-minute
 tokens; the card reports a view after 1 s on screen and a tap on click; `AdsRepository` queues these in the key/value table and
@@ -193,7 +199,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 - No process-death restoration of navigation state.
 - No local database migrations.
 - The real backend exists but has run only against the Firebase emulators (see [BACKEND.md](BACKEND.md)): no live Firebase project, no deploy, no Docker build.
-  Still missing on it: editing and deleting merchants and products, adding a branch to an existing merchant, price updates for products; server-side account deletion; server-side alerts and push; scaling beyond one instance;
+  Still missing on it: server-side account deletion; server-side alerts and push; scaling beyond one instance;
   a real payment provider (an admin records payments by hand).
 - Ads: no authenticated event delivery on the server either (the client-supplied `deviceId` is trusted; add App Check) and no invalid-traffic
   detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.

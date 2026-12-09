@@ -162,9 +162,19 @@ The server starts with whatever Firestore holds. A new project is empty. Three w
   - The same checks run in the app and again on the server (`CatalogValidator`). Duplicate shop names, duplicate brand and
     product names, and an owner number that already owns a merchant (or is the demo or admin number) are refused with a clear
     message and nothing is saved. Owner numbers are visible to admins only: they never appear in the public directory or feed.
-  - **There is no edit or delete yet, and no way to add a branch to an existing merchant.** To fix a mistake, delete that
-    entity's documents in the Firestore console (for a merchant: `merchants/…`, its `branches/…`, and `merchantOwners/…`),
-    then redeploy or restart the server, because it reads Firestore only at start.
+  - **Fixing and changing things, in the app.** Tap a merchant to open its page: edit its details and owner number (a different
+    number replaces the old one), add, edit and remove branches (a merchant keeps at least one, and a branch that is the only
+    place a live offer can be used stays until that offer is dealt with), **suspend** it (its offers leave the public feed, it can't
+    publish or un-pause offers, and its boosts end with the unspent budget returned) and reinstate it, or delete it. Delete is refused,
+    with a message, once customers have claimed codes for its offers or it has ad balance or boost history: suspend it instead.
+    Tap a product to edit its details, variants and seller prices. A **later price update** is just that: change a price and save.
+    A price you didn't touch keeps its old "checked" time (the app shows it, in a warning colour after 7 days) unless you tick
+    "I have just checked these prices"; the price history gains a point only when a variant's lowest in-stock new price changed.
+    Deleting a product removes its prices and history and leaves offers that mentioned it standing. Every change is written to
+    Firestore **before** the reply, and deletions remove the documents, so nothing comes back after a restart.
+  - The server holds its working copy in memory and reads Firestore only at start, so a change made by hand in the Firestore
+    console is **not seen until the server restarts**, and a later change to the same entity made through the app overwrites it.
+    Use the app; if you must edit by hand, do it while the server is stopped.
 - **Real merchants, by hand:** in the Firestore console add documents. Each entity is one document whose `json` field holds the
   entity as JSON text (the server also keeps an `updatedAt`). Example `merchants/m_example`, field `json` (string):
 
@@ -230,10 +240,10 @@ Read these before you launch.
   seam and the `BackendEngine` rules are where to start. One instance handles a city's traffic comfortably because everything is in memory.
 - **Not tested against real Google services:** everything below was tested on the Firebase emulators and against Google's
   published token rules, not against a live project. Your first deploy is the first real test (steps 5 and 6 of "Before you launch").
-- **Admin catalogue tools are limited.** An admin can add a merchant (with its first branch and owner) and a product (with seller prices)
-  in the app. There is no edit or delete, no adding a branch to an existing merchant, no later price update for a product, and no
-  price ingestion job: the demo's market simulator is not on the server. Fix mistakes in the Firestore console (see "Putting data in").
-  Offers are created by merchants in the app.
+- **Admin catalogue tools are manual.** An admin can add, edit, suspend and delete merchants, manage their branches, and add, edit and delete
+  products with their seller prices, all in the app. Prices are only as fresh as the last person who updated them: there is no price
+  ingestion job (the demo's market simulator is not on the server), no bulk import, and no audit trail of who changed what. A merchant
+  with customer or ad-money history can be suspended but not deleted. Offers are created by merchants in the app.
 - **Alerts are still evaluated on the device** (watchlist and price drops). Server-side evaluation and push notifications are not built.
 - **No account deletion on the server.** "Delete my data" clears the phone. Redemption records, reports and (for merchants)
   ledger entries stay on the server, and the Firebase user is not deleted. Google Play and the App Store require an in-app way to delete an account and its data
@@ -249,18 +259,19 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **29 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 23 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **33 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 26 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **6 of the 29 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **7 of the 33 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 28 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 32 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **183 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation).
-- **Adding merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
-  restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus one emulator test over real Firestore with a real one-time code. The screens that use these routes have never been run.
+- **203 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion).
+- **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
+  restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
+  the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.
 
 **Not verified:** the Dockerfile and Cloud Run deploy; Firebase Hosting's rewrite and header pass-through; Firestore and Auth on a live project
 (and token revocation); **the Android and iOS Firebase code** (`FirebasePhoneAuth.kt`, `FirebasePhoneAuthBridge.swift`, `iOSApp.swift`, the Gradle

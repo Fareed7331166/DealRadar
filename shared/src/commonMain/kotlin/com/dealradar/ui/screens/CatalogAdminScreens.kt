@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import kotlin.time.Duration.Companion.days
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MyLocation
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,12 +42,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dealradar.domain.logic.CatalogValidator
+import com.dealradar.domain.logic.Fmt
+import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.SellerKind
 import com.dealradar.presentation.AdminMerchantFormViewModel
+import com.dealradar.presentation.AdminMerchantViewModel
+import com.dealradar.presentation.BranchDraft
+import com.dealradar.presentation.MerchantDetailState
+import com.dealradar.presentation.PendingAction
 import com.dealradar.presentation.AdminMerchantsViewModel
 import com.dealradar.presentation.AdminProductFormViewModel
 import com.dealradar.presentation.AdminProductsViewModel
@@ -66,6 +79,7 @@ import com.dealradar.ui.common.Skeleton
 import com.dealradar.ui.common.Tone
 import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
+import com.dealradar.ui.common.rememberNow
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
@@ -127,7 +141,7 @@ fun AdminMerchantsScreen() {
                     if (s.items.isEmpty()) item("empty") {
                         EmptyState(Icons.Rounded.Storefront, tr("No merchants yet"), tr("Add the first one. Its owner can then sign in and create offers."))
                     }
-                    items(s.items, key = { it.merchant.id }) { MerchantCard(it) }
+                    items(s.items, key = { it.merchant.id }) { a -> MerchantCard(a) { nav.push(Route.AdminMerchantDetail(a.merchant.id)) } }
                     item("end") { Spacer(Modifier.height(24.dp)) }
                 }
             }
@@ -136,9 +150,9 @@ fun AdminMerchantsScreen() {
 }
 
 @Composable
-private fun MerchantCard(a: AdminMerchant) {
+private fun MerchantCard(a: AdminMerchant, onClick: () -> Unit) {
     val m = a.merchant
-    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+    DrCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(Sp.l)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconBubble(categoryIcon(m.category), Dr.c.accent)
@@ -146,7 +160,8 @@ private fun MerchantCard(a: AdminMerchant) {
                     Text(m.name, style = MaterialTheme.typography.titleMedium, color = Dr.c.text, maxLines = 1)
                     Text(tr(m.category.label) + if (m.tagline.isNotBlank()) " · ${m.tagline}" else "", style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim, maxLines = 1)
                 }
-                if (m.verified) Pill(tr("Verified"), icon = Icons.Rounded.Verified, bg = Dr.c.accent.copy(alpha = 0.14f), fg = Dr.c.accent)
+                if (m.suspended) Pill(tr("Suspended"), icon = Icons.Rounded.Block, bg = Dr.c.hot.copy(alpha = 0.14f), fg = Dr.c.hot)
+                else if (m.verified) Pill(tr("Verified"), icon = Icons.Rounded.Verified, bg = Dr.c.accent.copy(alpha = 0.14f), fg = Dr.c.accent)
             }
             Text(
                 tr("{b} branches · {o} offers ({l} live)", "b" to a.branches.size, "o" to a.offers, "l" to a.liveOffers),
@@ -250,7 +265,7 @@ fun AdminProductsScreen() {
                     if (s.items.isEmpty()) item("empty") {
                         EmptyState(Icons.Rounded.Inventory2, tr("No products yet"), tr("Add a product with the prices sellers charge for it, so shoppers can compare."))
                     }
-                    items(s.items, key = { it.product.id }) { ProductCard(it) }
+                    items(s.items, key = { it.product.id }) { a -> ProductCard(a) { nav.push(Route.AdminProductEdit(a.product.id)) } }
                     item("end") { Spacer(Modifier.height(24.dp)) }
                 }
             }
@@ -259,9 +274,9 @@ fun AdminProductsScreen() {
 }
 
 @Composable
-private fun ProductCard(a: AdminProduct) {
+private fun ProductCard(a: AdminProduct, onClick: () -> Unit) {
     val p = a.product
-    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+    DrCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(Sp.l)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconBubble(categoryIcon(p.category), Dr.c.accent)
@@ -282,7 +297,7 @@ private fun ProductCard(a: AdminProduct) {
 
 @Composable
 fun AdminNewProductScreen() {
-    val vm = koinVm<AdminProductFormViewModel>()
+    val vm = koinVm<AdminProductFormViewModel>(null as String?)
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -324,8 +339,22 @@ private fun ProductForm(s: ProductFormState, vm: AdminProductFormViewModel) {
         s.variants.forEachIndexed { vi, v -> VariantCard(vi, v, s.variants.size, s.busy, vm) }
         if (s.variants.size < CatalogValidator.MAX_VARIANTS) SecondaryButton(tr("Add another variant"), vm::addVariant, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, enabled = !s.busy)
 
+        if (s.editing) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("I have just checked these prices"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text)
+                Text(tr("Shoppers then see every price as checked now. Prices you change are always marked as checked now."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+            }
+            DrSwitch(s.markChecked, vm::onMarkChecked)
+        }
         FormProblems(s.errors, s.error)
-        PrimaryButton(tr("Add product"), vm::create, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, loading = s.busy)
+        if (s.editing) PrimaryButton(tr("Save changes"), vm::save, Modifier.fillMaxWidth(), icon = Icons.Rounded.Save, loading = s.busy)
+        else PrimaryButton(tr("Add product"), vm::create, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, loading = s.busy)
+        if (s.editing) {
+            SectionHeader(tr("Delete this product"), subtitle = tr("Removes it, its prices and its price history for everyone. Offers that mention it stay, without the link."))
+            if (s.confirmDelete) ConfirmCard(
+                tr("Delete {name}? This can't be undone.", "name" to s.brand + " " + s.name), tr("Yes, delete it"), vm::delete, vm::cancelDelete, s.busy,
+            ) else SecondaryButton(tr("Delete product"), vm::askDelete, Modifier.fillMaxWidth(), icon = Icons.Rounded.Delete, tint = Dr.c.hot, enabled = !s.busy)
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -356,6 +385,12 @@ private fun PriceBlock(vi: Int, pi: Int, p: PriceDraft, count: Int, busy: Boolea
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Seller price {n}", "n" to pi + 1), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim, modifier = Modifier.weight(1f))
+                p.checkedAt?.let { at ->
+                    val now by rememberNow(60_000)
+                    val stale = now - at > 7.days
+                    Pill(tr("Checked {t}", "t" to Fmt.timeAgo(now - at)), bg = (if (stale) Dr.c.warn else Dr.c.accent).copy(alpha = 0.14f), fg = if (stale) Dr.c.warn else Dr.c.accent)
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (count > 1) SecondaryButton(tr("Remove"), { vm.removePrice(vi, pi) }, icon = Icons.Rounded.Delete, enabled = !busy)
             }
             DrTextField(p.seller, { t -> upd { copy(seller = t.take(60)) } }, tr("Seller"), placeholder = tr("For example Daraz or Hafeez Centre shop"), enabled = !busy)
@@ -375,6 +410,177 @@ private fun PriceBlock(vi: Int, pi: Int, p: PriceDraft, count: Int, busy: Boolea
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("In stock"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text, modifier = Modifier.weight(1f))
                 DrSwitch(p.inStock) { on -> upd { copy(inStock = on) } }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Changing a product
+// ------------------------------------------------------------------------------------------------------------------
+
+@Composable
+fun AdminEditProductScreen(productId: String) {
+    val vm = koinVm<AdminProductFormViewModel>(productId)
+    val nav = koinGet<Navigator>()
+    val s by vm.state.collectAsState()
+    LaunchedEffect(s.deleted) { if (s.deleted) nav.back() }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        DrTopBar(s.name.ifBlank { tr("Edit product") }, { nav.back() })
+        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+            when {
+                s.loading && s.name.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Skeleton(Modifier.fillMaxWidth().height(56.dp)); Skeleton(Modifier.fillMaxWidth().height(160.dp)); Skeleton(Modifier.fillMaxWidth().height(160.dp))
+                }
+                s.loadError != null && s.name.isEmpty() -> ErrorState(s.loadError!!, vm::load)
+                else -> ProductForm(s, vm)
+            }
+        }
+    }
+}
+
+/** The "are you sure?" step in front of anything that can't be undone. */
+@Composable
+private fun ConfirmCard(text: String, confirm: String, onConfirm: () -> Unit, onCancel: () -> Unit, busy: Boolean) {
+    DrCard(Modifier.fillMaxWidth(), border = Dr.c.hot.copy(alpha = 0.6f), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Banner(text, tone = Tone.Error)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(tr("Cancel"), onCancel, Modifier.weight(1f), enabled = !busy)
+                SecondaryButton(confirm, onConfirm, Modifier.weight(1f), icon = Icons.Rounded.Delete, tint = Dr.c.hot, enabled = !busy)
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Changing a merchant
+// ------------------------------------------------------------------------------------------------------------------
+
+@Composable
+fun AdminMerchantDetailScreen(merchantId: String) {
+    val vm = koinVm<AdminMerchantViewModel>(merchantId)
+    val nav = koinGet<Navigator>()
+    val s by vm.state.collectAsState()
+    LaunchedEffect(s.deleted) { if (s.deleted) nav.back() }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        DrTopBar(s.merchant?.merchant?.name ?: tr("Merchant"), { nav.back() })
+        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+            val a = s.merchant
+            when {
+                s.loading && a == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Skeleton(Modifier.fillMaxWidth().height(56.dp)); Skeleton(Modifier.fillMaxWidth().height(200.dp)); Skeleton(Modifier.fillMaxWidth().height(120.dp))
+                }
+                a == null -> ErrorState(s.loadError ?: tr("Something went wrong."), vm::load)
+                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (a.merchant.suspended) Banner(
+                        tr("Suspended: none of this merchant's offers are public, and it can't publish new ones."), tone = Tone.Warn, icon = Icons.Rounded.Block,
+                    )
+                    Text(
+                        tr("{b} branches · {o} offers ({l} live)", "b" to a.branches.size, "o" to a.offers, "l" to a.liveOffers),
+                        style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim,
+                    )
+                    SelectionContainer { Text(tr("Id: {id}", "id" to a.merchant.id), style = MaterialTheme.typography.labelMedium, color = Dr.c.textFaint) }
+
+                    SectionHeader(tr("The business"))
+                    MerchantDetailsForm(s, vm)
+
+                    SectionHeader(tr("Status"))
+                    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                if (a.merchant.suspended) tr("This merchant is suspended. Reinstating puts back the offers that were live, except any the merchant had paused. Boosts that ended stay ended.")
+                                else tr("Suspending takes all of this merchant's offers off the shop window and stops it publishing new ones. Boosts on those offers end and the unspent budget returns to its balance. Nothing is deleted."),
+                                style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim,
+                            )
+                            if (a.merchant.suspended) PrimaryButton(tr("Reinstate merchant"), { vm.setSuspended(false) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow, loading = s.busy)
+                            else SecondaryButton(tr("Suspend merchant"), { vm.setSuspended(true) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Block, tint = Dr.c.hot, enabled = !s.busy)
+                        }
+                    }
+
+                    SectionHeader(tr("Branches ({n})", "n" to a.branches.size), subtitle = tr("Offers say which branches they are valid at."))
+                    a.branches.forEach { b -> BranchCard(b, s, vm) }
+                    val draft = s.branch
+                    if (draft != null) BranchForm(draft, s, vm)
+                    else SecondaryButton(tr("Add a branch"), vm::addBranch, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, enabled = !s.busy)
+
+                    SectionHeader(tr("Delete this merchant"), subtitle = tr("Removes it with its branches, offers and sign-in number. Only possible if no customer has claimed a code from it and it has no ad balance or boosts. Otherwise suspend it."))
+                    if (s.pending == PendingAction.DeleteMerchant) ConfirmCard(
+                        tr("Delete {name}? This can't be undone.", "name" to a.merchant.name), tr("Yes, delete it"), vm::confirm, vm::cancelPending, s.busy,
+                    ) else SecondaryButton(tr("Delete merchant"), vm::askDeleteMerchant, Modifier.fillMaxWidth(), icon = Icons.Rounded.Delete, tint = Dr.c.hot, enabled = !s.busy)
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MerchantDetailsForm(s: MerchantDetailState, vm: AdminMerchantViewModel) {
+    val a = s.merchant ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DrTextField(s.name, vm::onName, tr("Business name"), enabled = !s.busy)
+        CategoryChips(s.category, vm::onCategory)
+        DrTextField(s.tagline, vm::onTagline, tr("Tagline (optional)"), enabled = !s.busy)
+        DrTextField(s.contactPhone, vm::onContactPhone, tr("Public contact number (optional)"), keyboardType = KeyboardType.Phone, enabled = !s.busy)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Show the “Verified” badge"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text)
+                Text(tr("Only if you have checked this business yourself."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+            }
+            DrSwitch(s.verified, vm::onVerified)
+        }
+        Text(
+            if (a.ownerPhones.isEmpty()) tr("No sign-in number added here") else tr("Signs in with {phone}", "phone" to a.ownerPhones.joinToString(", ")),
+            style = MaterialTheme.typography.titleSmall, color = Dr.c.text,
+        )
+        DrTextField(
+            s.ownerPhone, vm::onOwnerPhone, tr("New sign-in number (leave empty to keep)"), keyboardType = KeyboardType.Phone, placeholder = "0300 1234567", enabled = !s.busy,
+        )
+        Text(tr("A new number replaces the old one straight away: the old number becomes an ordinary shopper account."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
+        FormProblems(s.errors, s.error)
+        PrimaryButton(tr("Save changes"), vm::save, Modifier.fillMaxWidth(), icon = Icons.Rounded.Save, loading = s.busy)
+    }
+}
+
+/** 31.52041234 -> 31.5204, without String.format (not available in shared code). */
+private fun round4(d: Double): String = (kotlin.math.round(d * 10_000) / 10_000.0).toString()
+
+@Composable
+private fun BranchCard(b: Branch, s: MerchantDetailState, vm: AdminMerchantViewModel) {
+    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(b.name, style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
+            Text(b.area + " · " + b.address, style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+            Text(b.hours + " · " + "${round4(b.geo.lat)}, ${round4(b.geo.lon)}", style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
+            val removing = (s.pending as? PendingAction.RemoveBranch)?.takeIf { it.id == b.id }
+            if (removing != null) ConfirmCard(tr("Remove the branch {name}?", "name" to b.name), tr("Yes, remove it"), vm::confirm, vm::cancelPending, s.busy)
+            else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(tr("Edit"), { vm.editBranch(b.id) }, Modifier.weight(1f), icon = Icons.Rounded.Edit, enabled = !s.busy)
+                SecondaryButton(tr("Remove"), { vm.askRemoveBranch(b.id) }, Modifier.weight(1f), icon = Icons.Rounded.Delete, tint = Dr.c.hot, enabled = !s.busy)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BranchForm(d: BranchDraft, s: MerchantDetailState, vm: AdminMerchantViewModel) {
+    DrCard(Modifier.fillMaxWidth(), border = Dr.c.accent.copy(alpha = 0.5f), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (d.id == null) tr("Add a branch") else tr("Edit branch"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
+            DrTextField(d.name, vm::onBranchName, tr("Branch name"), placeholder = tr("For example Gulberg III"), enabled = !s.busy)
+            DrTextField(d.area, vm::onBranchArea, tr("Area"), placeholder = tr("For example Gulberg"), enabled = !s.busy)
+            DrTextField(d.address, vm::onBranchAddress, tr("Address"), enabled = !s.busy)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DrTextField(d.lat, vm::onBranchLat, tr("Latitude"), Modifier.weight(1f), keyboardType = KeyboardType.Decimal, enabled = !s.busy)
+                DrTextField(d.lon, vm::onBranchLon, tr("Longitude"), Modifier.weight(1f), keyboardType = KeyboardType.Decimal, enabled = !s.busy)
+            }
+            SecondaryButton(tr("Start from the Lahore city centre"), vm::useCityCentre, Modifier.fillMaxWidth(), icon = Icons.Rounded.MyLocation, enabled = !s.busy)
+            DrTextField(d.hours, vm::onBranchHours, tr("Opening hours"), enabled = !s.busy)
+            FormProblems(s.branchErrors, s.error)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(tr("Cancel"), vm::cancelBranch, Modifier.weight(1f), enabled = !s.busy)
+                PrimaryButton(if (d.id == null) tr("Add branch") else tr("Save branch"), vm::saveBranch, Modifier.weight(1f), loading = s.busy)
             }
         }
     }
