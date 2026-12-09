@@ -1,0 +1,128 @@
+-- Local persistence for DealRadar. Domain objects are stored as JSON blobs (columns only where we query/sort),
+-- which keeps migrations cheap while the API contract is still evolving.
+
+-- Cache of server entities (offers, merchants, branches, products) so the app opens offline.
+CREATE TABLE entity_cache (
+    kind TEXT NOT NULL,
+    id TEXT NOT NULL,
+    json TEXT NOT NULL,
+    cached_at INTEGER NOT NULL,
+    PRIMARY KEY (kind, id)
+);
+
+-- Saved deals keep a full snapshot so they stay readable offline even after the feed cache is replaced.
+CREATE TABLE saved_offer (
+    offer_id TEXT NOT NULL PRIMARY KEY,
+    saved_at INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL
+);
+
+CREATE TABLE watch_item (
+    id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE recent_search (
+    query TEXT NOT NULL PRIMARY KEY,
+    searched_at INTEGER NOT NULL
+);
+
+CREATE TABLE redemption (
+    id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE alert_event (
+    id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE kv (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+selectEntities:
+SELECT id, json, cached_at FROM entity_cache WHERE kind = ?;
+
+upsertEntity:
+INSERT OR REPLACE INTO entity_cache(kind, id, json, cached_at) VALUES (?, ?, ?, ?);
+
+deleteEntities:
+DELETE FROM entity_cache WHERE kind = ?;
+
+selectSaved:
+SELECT offer_id, saved_at, snapshot_json FROM saved_offer ORDER BY saved_at DESC;
+
+upsertSaved:
+INSERT OR REPLACE INTO saved_offer(offer_id, saved_at, snapshot_json) VALUES (?, ?, ?);
+
+deleteSaved:
+DELETE FROM saved_offer WHERE offer_id = ?;
+
+deleteAllSaved:
+DELETE FROM saved_offer;
+
+selectWatch:
+SELECT id, json, created_at FROM watch_item ORDER BY created_at DESC;
+
+upsertWatch:
+INSERT OR REPLACE INTO watch_item(id, json, created_at) VALUES (?, ?, ?);
+
+deleteWatch:
+DELETE FROM watch_item WHERE id = ?;
+
+deleteAllWatch:
+DELETE FROM watch_item;
+
+selectRecentSearches:
+SELECT query FROM recent_search ORDER BY searched_at DESC LIMIT 8;
+
+upsertRecentSearch:
+INSERT OR REPLACE INTO recent_search(query, searched_at) VALUES (?, ?);
+
+deleteAllRecentSearches:
+DELETE FROM recent_search;
+
+deleteRecentSearch:
+DELETE FROM recent_search WHERE query = ?;
+
+selectRedemptions:
+SELECT id, json, created_at FROM redemption ORDER BY created_at DESC;
+
+upsertRedemption:
+INSERT OR REPLACE INTO redemption(id, json, created_at) VALUES (?, ?, ?);
+
+deleteAllRedemptions:
+DELETE FROM redemption;
+
+selectAlerts:
+SELECT id, json, created_at, is_read FROM alert_event ORDER BY created_at DESC LIMIT 100;
+
+insertAlert:
+INSERT OR REPLACE INTO alert_event(id, json, created_at, is_read) VALUES (?, ?, ?, 0);
+
+markAlertRead:
+UPDATE alert_event SET is_read = 1 WHERE id = ?;
+
+markAllAlertsRead:
+UPDATE alert_event SET is_read = 1;
+
+deleteAllAlerts:
+DELETE FROM alert_event;
+
+selectKv:
+SELECT value FROM kv WHERE key = ?;
+
+upsertKv:
+INSERT OR REPLACE INTO kv(key, value) VALUES (?, ?);
+
+deleteKv:
+DELETE FROM kv WHERE key = ?;
+
+deleteAllKv:
+DELETE FROM kv;

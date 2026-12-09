@@ -1,0 +1,30 @@
+# UNVERIFIED: written on Linux (no Xcode available). Generate the Xcode project on a Mac with XcodeGen:
+#   brew install xcodegen && cd iosApp && xcodegen && open iosApp.xcodeproj
+name: iosApp
+options:
+  bundleIdPrefix: com.dealradar
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources: [iosApp]
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: DealRadar
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Automatic
+        NSLocationWhenInUseUsageDescription: DealRadar uses your location to show exact distances to nearby deals. It stays on your device.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dealradar.app
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework Shared"
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

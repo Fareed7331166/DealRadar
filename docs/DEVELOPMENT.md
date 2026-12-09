@@ -1,0 +1,148 @@
+# Development guide
+
+> Read the status table in the [README](../README.md) first. The shared logic has been built and tested; the Compose UI has been type-checked but never
+> run; the Android and iOS projects have never been built. The steps below for those parts are what *should* work, not what has been seen working.
+
+## Prerequisites
+
+| For | You need |
+|---|---|
+| Everything | JDK 17+ (the Kotlin JVM target is 17). The Gradle wrapper (8.14.3) downloads Gradle itself on first use |
+| Desktop app and tests | nothing else |
+| Android | Android Studio or the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`), platform 36 |
+| iOS | macOS with Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) |
+
+## Commands
+
+```bash
+./gradlew :core:desktopTest                 # logic, repositories, view-models (99 tests)
+./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
+./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
+DEALRADAR_DB=:memory: ./gradlew :shared:desktopRun   # same, with a throwaway database
+./gradlew :shared:desktopTest -Pdealradar.render=true  # offscreen screenshots to shared/build/shots (opt-in)
+./gradlew :androidApp:installDebug          # Android (needs an SDK; see below)
+./gradlew :shared:packageDistributionForCurrentOS      # desktop installer (dmg / msi / deb); standard Compose task, not run here
+
+cd iosApp && xcodegen && open iosApp.xcodeproj         # iOS: then Run in Xcode
+```
+
+The desktop database lives in `~/.dealradar/dealradar.db`; delete it, or set `DEALRADAR_DB=:memory:`, for a clean start. Me → Developer tools →
+"Wipe local data" does the same from inside the app.
+
+### Android modules are opt-in
+
+`settings.gradle.kts` includes `:androidApp` (and applies `android-target.gradle` in `:core` and `:shared`) only when an Android SDK is detected, or
+when you pass `-Pdealradar.android=true`. That keeps the desktop build and the tests working on machines with no SDK (CI containers, for example).
+If you work on Android, put `sdk.dir=/path/to/Android/sdk` in `local.properties` (git-ignored).
+
+## Repository layout
+
+```
+core/                       Compose-free Kotlin Multiplatform library (JVM "desktop", Android, iOS)
+  commonMain/kotlin/com/dealradar/
+    domain/model/           Models.kt (Offer, Merchant, Product, Redemption, …), Draft.kt (merchant input)
+    domain/logic/           pure rules: OfferRules, DealScore, SearchEngine, ProductMatcher, AlertEvaluator, PriceInsights,
+                            OfferValidator, Nearby, GeoAndFormat, QrCode
+    data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), MockBackend.kt, SeedData.kt
+    data/local/             LocalStore.kt over the SQLDelight schema in commonMain/sqldelight/.../DealRadarDb.sq
+    data/repo/              Catalog / User / Merchant repositories (cache-first StateFlows)
+    presentation/           view-models, Navigator and Route
+    platform/               Platform.kt: interfaces + expect declarations
+    di/                     CoreModule, PresentationModule, AppStart (createAppKoin)
+  androidMain / iosMain / desktopMain   one actual per platform binding
+  commonTest / desktopTest
+
+shared/                     Compose Multiplatform UI
+  commonMain/kotlin/com/dealradar/ui/
+    App.kt                  DealRadarApp: shell, tabs, route host, nav pill, toasts
+    theme/                  Theme.kt (tokens, typography, shapes), Art.kt (procedural artwork)
+    common/                 reusable components, charts, QR view, Koin access (koinVm), back handling
+    screens/                one file per area
+    i18n/                   Strings.kt (tr, LanguageProvider), Urdu.kt
+  desktopMain/              DesktopMain.kt (window + Esc), desktop back handler
+  androidMain/ iosMain/     back handler; iOS MainViewController
+  desktopTest/              RenderSmokeTest (opt-in)
+
+androidApp/                 Application + MainActivity, manifest, resources
+iosApp/                     project.yml (XcodeGen) + SwiftUI host that embeds the Compose view controller
+docs/                       the documents listed in the README
+```
+
+Dependency direction: `androidApp` / `iosApp` / desktop `main` → `:shared` → `:core`. `:core` never depends on Compose, so all rules and view-models are testable on
+the JVM without a UI.
+
+## Conventions
+
+- **Rules are pure functions.** Time is a parameter (`now: Instant`), never read inside a rule. Put new rules in `domain/logic`, with tests in `commonTest`.
+- **Repositories are the only writers** of the local store; they publish `StateFlow`s. Screens never talk to the API or database directly.
+- **View-models** are plain classes taking a `CoroutineScope` as their first constructor parameter, registered as Koin `factory`s and created in Compose with
+  `koinVm<T>(args…)`. State is exposed as `StateFlow`s; user actions are methods.
+- **Money** is `Money(minor: Long, currency = "PKR")` in minor units (paisa; `Money.rupees(r)` is the helper) formatted with `Fmt`; **time** is `kotlinx-datetime` and Pakistan time via `Pkt`.
+- **User-visible text** is `tr("English", "name" to value)`; never concatenate translated fragments.
+- **Colours / spacing / shapes** come from `Dr.c`, `Sp` and the theme shapes; no raw hex values in screens.
+- **Nothing in a screen should cover the happy path only:** add loading, empty, error and offline states.
+- Platform code goes behind the interfaces in `Platform.kt`; shared code never imports Android, UIKit or AWT.
+
+## Recipes
+
+### Add a screen
+
+1. Add a `Route` (a `data object` or a `data class` with arguments) in `presentation/Navigation.kt`.
+2. If it needs state, write a view-model in `presentation/…ViewModels.kt` and register a `factory { (s: CoroutineScope, …) -> … }` in
+   `di/PresentationModule.kt`.
+3. Write `XyzScreen` in `shared/.../ui/screens/`, getting the view-model with `koinVm<XyzViewModel>(args)`.
+4. Add the branch to the `when` in `App.kt`'s route host (the compiler flags it if you forget).
+5. Push it with `nav.push(Route.Xyz)`. Add a view-model test in `PresentationTests.kt`.
+
+### Add or change user-visible text
+
+Write the English with `tr("…")`. For Urdu add `"English text" to "اردو"` to `Urdu.kt` (keep `{placeholders}` unchanged). Missing entries fall back to English, so
+nothing breaks if you skip it.
+
+### Add an API endpoint
+
+1. Add the method to `DealRadarApi` and document the route in its header comment (`data/remote/Api.kt`).
+2. Implement it in `MockBackend` (including its error cases) and route it in `mockHttpEngine` (`Http.kt`), then add the client call in `KtorDealRadarApi`.
+3. Update `docs/API.md`, and add a test in `ApiTests.kt`.
+4. Call it from a repository, not directly from a screen.
+
+### Change a product rule
+
+Edit the rule in `domain/logic`, update or add the test in `LogicTests.kt`, and update `docs/PRODUCT_RULES.md` and any user-facing explanation (About
+screen, `docs/USER_GUIDE.md`). The numbers in the docs are copied from code, so keep them in step.
+
+### Add a platform binding
+
+Add the interface to `platform/Platform.kt`, implement it in each target's `…Platform.kt` and register it in that target's `platformModule()`. Add a fake in
+`TestEnv.kt` so tests don't need the platform.
+
+### Change the database schema
+
+Edit `DealRadarDb.sq`. The store keeps domain objects as JSON blobs plus a key-value table, so most changes need no migration; a *table* change does need an
+SQLDelight migration file for installed apps. Persisted JSON is decoded leniently (unknown keys ignored, failures return `null`), so adding a field with a
+default is safe.
+
+### Bump versions
+
+All versions are in `gradle/libs.versions.toml`. Keep Kotlin, the Compose compiler plugin (same version as Kotlin) and Compose Multiplatform aligned, then run
+`:core:desktopTest` and `:shared:compileKotlinDesktop`. The AGP and `androidx.activity` versions were never resolved in the authoring environment; if sync
+complains, bump them. The Android library DSL in `core/android-target.gradle` and `shared/android-target.gradle` is also unverified; check the current
+Android KMP plugin docs if it fails.
+
+### Go to a real backend
+
+Replace the `MockEngine` with a real Ktor engine and base URL (`data/remote/Http.kt`), add the `INTERNET` permission to the Android manifest, move the session
+token to the Keystore / Keychain, and replace the fixed OTP. See `docs/API.md` for the contract each endpoint must honour. Notification delivery, QR
+scanning and analytics are not implemented.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| `Could not resolve androidx.collection:collection:…` / `androidx.arch.core:…` | Your network blocks `dl.google.com`. Compose Multiplatform needs Google Maven for the runtime classpath; allow it or use a mirror. (This is why the UI has never been run in the authoring environment.) |
+| `SDK location not found` | Set `ANDROID_HOME`, or `sdk.dir` in `local.properties`, or build without Android (don't pass `-Pdealradar.android=true`) |
+| Android sync fails in `android-target.gradle` | The Android KMP library DSL changed; see the file's comment |
+| iOS: unresolved reference in `IosPlatform.kt` | Expected on the first Mac build; the CoreLocation / UIKit / UserNotifications interop was written without a compiler |
+| Tests hang or time out | Don't wrap real-thread work in `withTimeout` inside `runTest`; see `docs/TESTING.md` |
+| Stale state on desktop | Delete `~/.dealradar/dealradar.db` or use `DEALRADAR_DB=:memory:` |
+| Wrapper download fails | Run with a system Gradle ≥ 8.14, or fix the proxy / `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` |

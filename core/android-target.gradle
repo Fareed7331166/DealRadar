@@ -1,0 +1,12 @@
+// Applied from this module's build.gradle.kts ONLY when an Android SDK is available.
+// UNVERIFIED in the authoring sandbox (Google Maven / Android SDK unreachable). If Gradle sync complains,
+// check https://developer.android.com/kotlin/multiplatform/plugin for the current DSL.
+apply plugin: 'com.android.kotlin.multiplatform.library'
+
+kotlin {
+    androidLibrary {
+        namespace = 'com.dealradar.core'
+        compileSdk = 36
+        minSdk = 26
+    }
+}

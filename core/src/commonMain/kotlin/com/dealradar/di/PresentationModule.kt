@@ -1,0 +1,38 @@
+package com.dealradar.di
+
+import com.dealradar.presentation.*
+import kotlinx.coroutines.CoroutineScope
+import org.koin.core.module.Module
+import org.koin.core.parameter.parametersOf
+import org.koin.dsl.module
+
+/**
+ * View-models are factories that take their [CoroutineScope] as the first parameter, so the UI controls lifetime:
+ * `koin.get<HomeViewModel> { parametersOf(scope) }`.
+ */
+fun presentationModule(startOnboarding: Boolean): Module = module {
+    single { Navigator(startOnboarding) }
+    factory { (s: CoroutineScope) -> AppViewModel(s, get(), get(), get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> OnboardingViewModel(s, get(), get(), get()) }
+    factory { (s: CoroutineScope) -> AuthViewModel(s, get()) }
+    factory { (s: CoroutineScope) -> SettingsViewModel(s, get(), get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> DevToolsViewModel(s, get(), get(), get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> HomeViewModel(s, get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope, q: String, c: com.dealradar.domain.model.Category?) -> SearchViewModel(s, get(), get(), get(), get(), get(), get(), get(), q, c) }
+    factory { (s: CoroutineScope) -> RadarViewModel(s, get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> DeckViewModel(s, get(), get(), get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope, id: String) -> OfferDetailViewModel(s, id, get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope, id: String, v: String?) -> CompareViewModel(s, id, v, get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> SavedViewModel(s, get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> WatchlistViewModel(s, get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> WalletViewModel(s, get(), get(), get()) }
+    factory { (s: CoroutineScope, id: String) -> PassViewModel(s, id, get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> AlertsViewModel(s, get(), get()) }
+    factory { (s: CoroutineScope) -> MerchantViewModel(s, get(), get(), get()) }
+    factory { (s: CoroutineScope, id: String?) -> MerchantEditorViewModel(s, id, get(), get(), get(), get(), get()) }
+    factory { (s: CoroutineScope) -> MerchantRedeemViewModel(s, get(), get(), get()) }
+    factory { (s: CoroutineScope) -> AdminViewModel(s, get(), get(), get()) }
+}
+
+/** The complete graph for an app: data layer + presentation + the platform bindings supplied by each target. */
+fun appModules(startOnboarding: Boolean): List<Module> = listOf(coreModule(), com.dealradar.platform.platformModule(), presentationModule(startOnboarding))

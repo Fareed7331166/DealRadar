@@ -1,0 +1,154 @@
+# DealRadar
+
+A Kotlin Multiplatform deals and price-comparison app for Lahore: one shared codebase (logic **and** UI) for Android, iOS and
+desktop, built from *DealRadar_KMP_Expanded_Build_Guide.pdf* and extended with extra features.
+
+It runs entirely against a **built-in mock server** (a contract-first `/v1` API served in-process by Ktor's `MockEngine`),
+so every flow works with no backend, and every state can be demonstrated from the in-app developer tools.
+
+> **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
+> and tested (99 tests passing); the Compose UI is type-checked but has **never been run**; the Android and iOS projects
+> are written but have **never been built**.
+
+---
+
+## Status: what is and isn't verified
+
+The code was written in a sandbox where Google's Maven repository (`dl.google.com`) was blocked and there was no Android
+SDK or macOS. That decides what could be checked:
+
+| Part | State | Evidence |
+|---|---|---|
+| `:core` (domain, data, repos, view-models, DI, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 99 tests, 0 failures |
+| QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
+| `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
+| `RenderSmokeTest` (offscreen screenshots of every screen) | **Written and compiles; never executed** | Opt-in: `./gradlew :shared:desktopTest -Pdealradar.render=true`. Expect to tune its settle times. |
+| Android (`androidApp`, `core/androidMain`, `shared/androidMain`) | **Unverified: never compiled** | No Android SDK / Google Maven. AGP, `androidx.activity` and the `com.android.kotlin.multiplatform.library` DSL are from memory. |
+| iOS (`iosApp`, `core/iosMain`, `shared/iosMain`) | **Unverified: never compiled** | No macOS. The CoreLocation / UIKit / UserNotifications interop in particular will probably need small fixes. |
+| Gradle wrapper | Generated (8.14.3); its download was not exercised | |
+| Urdu translation | **First pass, no native-speaker review** | ~440 strings; 13 long paragraphs are left in English |
+
+**Version choice:** Kotlin 2.1.21 and Compose Multiplatform 1.8.2 are the newest versions that could be resolved from
+Maven Central alone. On a normal machine you can bump them (see `gradle/libs.versions.toml`; keep Kotlin, the Compose
+compiler plugin and Compose Multiplatform aligned).
+
+---
+
+## Run it
+
+Requirements: JDK 17+. Android Studio (or the Android SDK) for Android, a Mac with Xcode for iOS.
+
+```bash
+# Shared logic: verified
+./gradlew :core:desktopTest
+
+# Desktop app (phone-sized window, Esc = back). Not yet run: see the status table
+./gradlew :shared:desktopRun
+DEALRADAR_DB=:memory: ./gradlew :shared:desktopRun   # throwaway database instead of ~/.dealradar/dealradar.db
+
+# Offscreen screenshots of every screen to shared/build/shots (never executed)
+./gradlew :shared:desktopTest -Pdealradar.render=true
+
+# Android (unverified). The Android modules are included only when an SDK is detected
+# (ANDROID_HOME / ANDROID_SDK_ROOT / local.properties sdk.dir) or with -Pdealradar.android=true
+./gradlew :androidApp:installDebug
+
+# iOS (unverified)
+brew install xcodegen && cd iosApp && xcodegen && open iosApp.xcodeproj   # then Run
+```
+
+### Demo data and accounts
+
+- Sign-in is a phone number plus OTP; the OTP is always **`123456`** and no SMS is sent.
+- Any number signs in as a normal consumer. **`+92 300 0000001`** is the demo **merchant**, **`+92 300 0000000`** the **admin**
+  (the merchant and admin screens also have one-tap demo buttons).
+- **Me → Developer tools** drives the mock server: go offline, move the server clock forward (offers really expire, alerts
+  fire), tick the market (prices move, a flash deal may appear), replay onboarding, wipe local data.
+
+---
+
+## What's in the app
+
+From the guide: onboarding with a city picker and waitlist, optional location with an in-app rationale, home feed, search,
+offer detail with source/verification/freshness, product comparison with delivery-inclusive totals and price history, price
+alerts, saved deals, one-time redemption codes with merchant-side redeem, merchant dashboard and offer editor, and an admin
+review queue.
+
+Added on top:
+
+- **Radar** tab: animated radar of nearby deals plus a stylised map and a list, with radius and category filters.
+- **Deal Deck**: swipe cards to save or skip deals, with undo and a "caught up" state.
+- **"Good time to buy"** insight on price history (needs ≥ 7 data points over ≥ 14 days, otherwise says "not enough data")
+  with a suggested alert target.
+- **Transparent Radar Score** with its five components shown (discount depth, verification, freshness, closeness, popularity), and *honest-discount* rules (a headline "% off" is shown only when it can
+  be derived honestly; sponsored listings are labelled and never boosted).
+- **Alerts inbox** with a 4-pushes-a-day cap, quiet hours and an optional daily digest.
+- **Wallet / pass**: real scannable QR codes (built-in encoder), single-use codes (`DR-XXXX-XXXX`), live redeemed state.
+- Reminders before a deal ends, report-a-problem flow, share text, undo on removals, fuzzy search with suggestions and
+  recent searches.
+- **Urdu with right-to-left layout**, light / dark / system theme, floating pill navigation, procedural artwork (no image
+  assets or network needed), offline cache with an offline banner.
+
+---
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every screen and feature, the developer tools and a 5-minute demo script |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
+| [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, moving to a real backend |
+| [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colour tokens with measured contrast, type, spacing, motion, components, i18n/RTL, accessibility gaps |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, commands, layout, conventions, recipes, troubleshooting |
+| [docs/TESTING.md](docs/TESTING.md) | Test inventory, harness, patterns, what is *not* covered, first-run QA checklist |
+| [docs/PUBLISHING.md](docs/PUBLISHING.md) | Putting the repository on GitHub |
+
+---
+
+## Architecture
+
+```
+core/     Compose-free Kotlin: domain models and rules, repositories, SQLDelight store, mock backend (Ktor MockEngine),
+          view-models, Koin DI, platform interfaces.   Targets: JVM (desktop), Android, iOS
+shared/   Compose Multiplatform UI: design system, screens, navigation host, i18n.   Entry points per platform
+androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host (XcodeGen project)
+```
+
+- **Contract-first API.** `DealRadarApi` talks to `/v1/...`; `MockBackend` implements the server in memory with simulated
+  latency and an offline switch. Swap `MockEngine` for a real engine and a real base URL to go live.
+- **Cache-first repositories** expose `StateFlow`s; screens render the cache immediately and refresh in the background.
+- **View-models** are Koin factories taking a `CoroutineScope` first, so the UI owns their lifetime
+  (`koinVm<T>(args)` in Compose, `koin.get<T> { parametersOf(scope, …) }` in tests).
+- **Navigation** is a small plain-Kotlin back stack (`Navigator`), identical on all platforms and unit-testable.
+- **Time:** expiry and "checked N ago" use a server-corrected clock, so a wrong device clock can't revive an expired offer.
+- **Localisation:** `tr("English text", "k" to v)`: the English text is the key; Urdu lives in
+  `shared/.../i18n/Urdu.kt`; anything missing falls back to English.
+- **Platform bindings** (database driver, location, share/open/copy, notifications) hide behind small interfaces with one
+  implementation per target (`platformModule()`).
+- `createAppKoin()` builds the graph for every entry point.
+
+### Tests (all in `:core`)
+
+73 tests in `commonTest` (pure logic): offer visibility and honest-discount rules, Radar Score, search and product matching,
+alert evaluator, price insight, offer validation, QR encoder, and the `/v1` API contract (rate limits, merchant lifecycle,
+single-use codes, OTP). 26 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
+expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,
+sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem) and app startup.
+
+---
+
+## Deviations and decisions worth knowing
+
+- **"Reported" is a flag count on an offer, not a lifecycle state:** enough reports hide an offer until it is reviewed.
+- No `INTERNET` permission in the Android manifest while the app uses the in-process mock server. Add it when a real API is
+  connected.
+
+## Before this goes anywhere near production
+
+1. **Build and run it** on an emulator/device and a Mac: the UI and the Android/iOS code have never executed.
+2. **Session token storage.** The mock stage keeps the session token in the app database. Move it to the Android Keystore /
+   iOS Keychain (see the note on `AuthRepository`).
+3. **Real backend.** Replace the mock engine; the OTP is a fixed demo value.
+4. **Urdu review** by a native speaker, and translate the remaining long paragraphs.
+5. Release signing and minification for Android; app icon and launch assets for iOS.

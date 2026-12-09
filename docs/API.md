@@ -1,0 +1,95 @@
+# API contract (`/v1`)
+
+The app talks to a versioned REST contract. In this repository the "server" is `MockBackend`, served in-process through Ktor's
+`MockEngine` (`core/.../data/remote/`). The contract lives in `Api.kt` (interface `DealRadarApi` and the endpoint table in its
+KDoc); the HTTP mapping is in `Http.kt`; the behaviour is in `MockBackend.kt`; sample data in `SeedData.kt`.
+
+The base URL baked into the client is `https://api.dealradar.app/` (never contacted by the mock).
+
+## Conventions
+
+- **JSON** bodies, `kotlinx.serialization` models from `domain/model` and `Api.kt`.
+- **Auth:** `Authorization: Bearer <token>` where the token comes from `POST /v1/auth/verify`. Roles: `consumer`, `merchant`, `admin`.
+- **Errors:** a non-2xx response carries `{"code": "...", "message": "..."}`. The client maps it to `ApiException.Http(status, error)`;
+  transport failures become `ApiException.Network` (the UI treats that as "offline").
+- **Pagination:** cursor based (`cursor` in, `nextCursor` out). Feed responses include `serverTime`, which the client uses to correct
+  its clock.
+- **Money** is integer minor units (`Money(minor, "PKR")`): never floats. **Instants** are ISO-8601 UTC.
+
+## Endpoints
+
+### Public
+
+| Method & path | Body → response | Notes |
+|---|---|---|
+| `GET /v1/feed?city&category&cursor&limit` | → `FeedPage` | Public (live) offers only; unlaunched cities return none |
+| `GET /v1/directory?city` | → `Directory` | Merchants, branches, products |
+| `POST /v1/search` | `SearchRequest` → `SearchPage` | Filters, sort, typo tolerance, pagination |
+| `GET /v1/offers/{id}` | → `Offer` | Non-public offers are not fetchable; an ended offer answers **410** |
+| `GET /v1/compare/{productId}?variant` | → `ProductComparison` | Prices per seller for one variant, plus price history |
+| `POST /v1/reports` | `OfferReport` → 204 | **Rate limited: 429 after 3 per minute.** Three open reports pull an offer from public lists |
+
+### Consumer (auth)
+
+| Method & path | Body → response | Notes |
+|---|---|---|
+| `POST /v1/auth/otp` | `{phone}` → 204 | 422 `invalid_phone` if fewer than 10 digits |
+| `POST /v1/auth/verify` | `{phone, code}` → `Session{token, role, merchantId?}` | 401 `invalid_code`. Demo code `123456` |
+| `POST /v1/redemptions` | `{offerId, branchId?}` → `Redemption` | Needs sign-in. Returns the existing active code if the user already has one for this offer |
+| `GET /v1/redemptions/{code}` | → `Redemption` | 404 `not_found`; an active code past its expiry is reported `Expired` |
+
+### Merchant (auth, role `merchant`)
+
+| Method & path | Body → response |
+|---|---|
+| `GET /v1/merchant/offers` | → the merchant's offers (any state) |
+| `GET /v1/merchant/stats` | → `MerchantStats` (daily views / saves / redemptions) |
+| `PUT /v1/merchant/offers` | `OfferDraftInput` → `Offer` (create or update a draft) |
+| `POST /v1/merchant/offers/{id}/submit` | → `Offer` (runs server-side validation) |
+| `POST /v1/merchant/offers/{id}/pause` · `/resume` | → `Offer` |
+| `POST /v1/merchant/redeem` | `{code}` → `Redemption` |
+
+### Admin (auth, role `admin`)
+
+| Method & path | Body → response |
+|---|---|
+| `GET /v1/admin/review-queue` | → submitted offers |
+| `POST /v1/admin/review/{id}` | `{decision: Approve\|Reject\|RequestChanges, note}` → `Offer` |
+
+### Mock only
+
+`POST /v1/dev/tick` moves prices and may add a flash deal. It exists for the developer tools and would not exist in production.
+
+## Behaviour worth knowing
+
+**Offer lifecycle.** `Draft → Submitted → (Active | Approved | ChangesRequested | Rejected)`, then `Paused` / `Expired` / `Suspended`.
+Approving gives `Active` if the offer has already started, otherwise `Approved` (live once its start time passes), and stamps the
+offer as verified by the review team. Editing a live offer sends it back to `Draft` (it re-enters review). Public visibility is
+*derived* (see [Product rules](PRODUCT_RULES.md)), never stored as a flag.
+
+**Ownership and roles.** A merchant sees only their own offers: submitting someone else's answers **404**, saving over it **403**
+`forbidden`. Calling an endpoint for another role is **403** `forbidden`; calling without a token is **401**.
+
+**Review rules.** Only `Submitted` offers can be reviewed (else **409** `invalid_state`). Approve re-validates the offer (else **422**
+`validation_failed`). Reject / request-changes without a note get a default note; the admin UI requires one of 10+ characters.
+
+**Server-side validation.** `submit` re-runs the same `OfferValidator` the editor uses client-side; the client check is for fast feedback,
+not trust.
+
+**Redemption codes.** Format `DR-XXXX-XXXX`. Single use; scoped to the offer's merchant; expire at the earlier of the offer's expiry and
+24 hours after creation. Redeeming errors: 404 `code_not_found`, 403 `wrong_merchant`, 409 `already_redeemed`, 409 `expired`. Anonymous
+callers cannot create or redeem codes.
+
+**Auth.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
+The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session; anything else is a `consumer`.
+
+## Going to a real backend
+
+1. Implement the endpoints above (the tests in `core/src/commonTest/.../ApiTests.kt` read as an executable spec of the behaviour,
+   including rate limits, lifecycle and single-use codes).
+2. In `core/.../di/CoreModule.kt`, replace the `DealRadarApi` binding with
+   `KtorDealRadarApi(HttpClient(<engine>) { defaultRequest { url(BASE) } }, token = { … })` (OkHttp on Android, Darwin on iOS, CIO/Java on
+   desktop; add `ContentNegotiation` or keep the current manual JSON handling).
+3. Move alert evaluation server-side (see [Architecture](ARCHITECTURE.md)), add `INTERNET` to the Android manifest, and store the session
+   token in the Keystore/Keychain.
+4. Remove `/v1/dev/*` and the developer tools screen from release builds.

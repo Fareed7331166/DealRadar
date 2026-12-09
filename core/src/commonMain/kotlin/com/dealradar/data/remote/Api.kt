@@ -1,0 +1,83 @@
+package com.dealradar.data.remote
+
+import com.dealradar.domain.logic.SearchPage
+import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.model.Branch
+import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.OfferDraftInput
+import com.dealradar.domain.model.Merchant
+import com.dealradar.domain.model.MerchantStats
+import com.dealradar.domain.model.Offer
+import com.dealradar.domain.model.OfferReport
+import com.dealradar.domain.model.Product
+import com.dealradar.domain.model.ProductComparison
+import com.dealradar.domain.model.Redemption
+import com.dealradar.domain.model.ReviewDecision
+import kotlinx.datetime.Instant
+import kotlinx.serialization.Serializable
+
+/**
+ * The backend contract, versioned under /v1. The app is built contract-first: today it talks to [MockBackend]
+ * through a Ktor MockEngine; pointing [KtorDealRadarApi] at a real base URL requires no UI/domain change.
+ *
+ * Endpoints (all JSON, `Authorization: Bearer <token>` where noted):
+ *   GET  /v1/feed?city&category&cursor&limit        -> FeedPage        (public offers only, paginated)
+ *   GET  /v1/directory?city                          -> Directory       (merchants, branches, products)
+ *   POST /v1/search            SearchRequest         -> SearchPage      (filters, sort, typo tolerance, pagination)
+ *   GET  /v1/offers/{id}                             -> Offer
+ *   GET  /v1/compare/{productId}?variant             -> ProductComparison
+ *   POST /v1/reports           OfferReport           -> 204             (rate limited: 429 after 3/min)
+ *   POST /v1/redemptions       RedemptionRequest     -> Redemption      (auth)
+ *   GET  /v1/redemptions/{code}                      -> Redemption      (auth)
+ *   POST /v1/auth/otp          OtpRequest            -> 204
+ *   POST /v1/auth/verify       OtpVerify             -> Session
+ *   merchant (role=merchant):
+ *   GET  /v1/merchant/offers | GET /v1/merchant/stats
+ *   PUT  /v1/merchant/offers   OfferDraftInput       -> Offer
+ *   POST /v1/merchant/offers/{id}/submit | /pause | /resume
+ *   POST /v1/merchant/redeem   {code}                -> Redemption
+ *   admin (role=admin):
+ *   GET  /v1/admin/review-queue | POST /v1/admin/review/{id} {decision,note}
+ *   dev: POST /v1/dev/tick   (mock only: simulates market price movement)
+ */
+interface DealRadarApi {
+    suspend fun feed(city: String, category: Category?, cursor: String?, limit: Int): FeedPage
+    suspend fun directory(city: String): Directory
+    suspend fun search(req: SearchRequest): SearchPage
+    suspend fun offer(id: String): Offer
+    suspend fun compare(productId: String, variantId: String?): ProductComparison
+    suspend fun report(report: OfferReport)
+    suspend fun requestRedemption(offerId: String, branchId: String?): Redemption
+    suspend fun redemptionStatus(code: String): Redemption
+    suspend fun requestOtp(phone: String)
+    suspend fun verifyOtp(phone: String, code: String): Session
+
+    suspend fun merchantOffers(): List<Offer>
+    suspend fun merchantStats(): MerchantStats
+    suspend fun saveDraft(input: OfferDraftInput): Offer
+    suspend fun submitOffer(id: String): Offer
+    suspend fun setPaused(id: String, paused: Boolean): Offer
+    suspend fun merchantRedeem(code: String): Redemption
+
+    suspend fun adminQueue(): List<Offer>
+    suspend fun adminReview(id: String, decision: ReviewDecision, note: String): Offer
+
+    suspend fun devTick()
+}
+
+@Serializable data class FeedPage(val offers: List<Offer>, val nextCursor: String?, val serverTime: Instant)
+@Serializable data class Directory(val merchants: List<Merchant>, val branches: List<Branch>, val products: List<Product>)
+@Serializable data class RedemptionRequest(val offerId: String, val branchId: String? = null)
+@Serializable data class OtpRequest(val phone: String)
+@Serializable data class OtpVerify(val phone: String, val code: String)
+@Serializable data class Session(val token: String, val role: String, val merchantId: String? = null)
+@Serializable data class ReviewRequest(val decision: ReviewDecision, val note: String = "")
+@Serializable data class CodeRequest(val code: String)
+@Serializable data class ApiError(val code: String, val message: String)
+
+/** Typed API failures so the UI can distinguish "offline" from "your request was invalid". */
+sealed class ApiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+    class Network(cause: Throwable? = null) : ApiException("No connection", cause)
+    class Http(val status: Int, val error: ApiError) : ApiException(error.message)
+    val isOffline get() = this is Network
+}

@@ -1,0 +1,99 @@
+# Design system
+
+Source: `shared/src/commonMain/kotlin/com/dealradar/ui/` (`theme/`, `common/`). Everything is plain Compose Multiplatform on Material 3 with
+the Material Icons Extended (rounded) set; no image assets, fonts or network needed.
+
+> The UI has been type-checked but never rendered (see README). Treat the visual descriptions below as design intent.
+
+## Look and feel
+
+Dark-first: an ink background with a neon **radar-green** accent, soft rounded cards with a hairline border, big bold numbers, springy press
+feedback, procedural gradient artwork in place of photos, and a floating pill navigation bar. A clean, high-contrast light theme and a
+"System" mode are available (Me → Theme).
+
+## Colour tokens (`theme/Theme.kt`)
+
+Use `Dr.c.<token>` (never hard-coded colours) so both themes and future palettes work.
+
+| Token | Dark | Light | Min contrast dark / light (on bg, surface, surfaceHigh) |
+|---|---|---|---|
+| `bg` | `#0A0E14` | `#F3F5F8` | - |
+| `surface` | `#121821` | `#FFFFFF` | - |
+| `surfaceHigh` | `#1A222D` | `#EBEFF4` | - |
+| `border` | `#273244` | `#DCE2EA` | - (decorative hairline) |
+| `text` | `#F2F5F9` | `#0F1720` | 14.7 / 15.6 |
+| `textDim` | `#A2ADBC` | `#515C6B` | 7.0 / 5.9 |
+| `textFaint` | `#808C9C` | `#5F6B7A` | 4.7 / 4.7 |
+| `accent` | `#35F0A1` | `#087A52` | 10.8 / 4.6 |
+| `accentDeep` | `#12C9B0` | `#066B50` | - (gradient end) |
+| `onAccent` | `#03150D` | `#FFFFFF` | 9.0 / 5.4 (on accent / accentDeep) |
+| `violet` | `#8B7BFF` | `#634EE4` | 4.9 / 4.9 |
+| `hot` | `#FF5D73` | `#C42A42` | 5.4 / 4.8 |
+| `warn` | `#FFC24B` | `#8F5A00` | 10.0 / 5.0 |
+| `info` | `#4CC2FF` | `#0A6FA8` | 8.0 / 4.7 |
+
+Contrast was **computed** (WCAG relative luminance), not eyeballed: every text colour is ≥ 4.5:1 (AA) on all three backgrounds in both themes,
+and `onAccent` is ≥ 4.5:1 on `accent` and `accentDeep`. The first draft failed this in the light theme (green text was ~2.3:1); the light
+accent was darkened and its on-colour flipped to white. **If you change a colour, recompute.** Not evaluated: contrast of borders and
+other non-text UI parts (3:1), and text drawn over the procedural artwork. The hero card adds a dark bottom scrim under its text, but several
+palette ends are light (e.g. `#A8E063`, `#FFB347`), so white text on some tiles may be below 4.5:1; check on a device.
+
+Derived: `accentGradient` (accent → accentDeep), `heroGradient` (violet → accent), `ok` (= accent).
+
+## Spacing, type, shape
+
+- **Spacing** `Sp`: `xs 4`, `s 8`, `m 12`, `l 16`, `xl 20`, `xxl 28` dp.
+- **Type scale:** display 44/48, headline L 32/38, M 26/32, S 22/28, title L 20/26, M 16/22, S 14/20, body L 16/24, M 14/20, S 12/16, label L 14/18,
+  M 12/16, S 11/14 (size/line-height in sp). System font; headings are ExtraBold/Bold with slightly negative tracking.
+- **Shapes:** 8 / 12 / 16 / 24 / 32 dp; cards use 24 dp, pills are fully rounded.
+- Bottom content padding on tab screens is `NavInset` (108 dp) so nothing hides behind the floating nav. Screens use
+  `statusBarsPadding()` / `navigationBarsPadding()` / `imePadding()` for edge-to-edge.
+
+## Motion
+
+| Where | What |
+|---|---|
+| `Modifier.bounceClick` | press shrinks to 96.5 % with a bouncy spring (damping 0.55, stiffness 520); used by cards, chips, buttons, tabs |
+| Loading | `Skeleton`/`shimmer()` placeholders (1.3 s sweep) instead of spinners |
+| Routes | push: slides in by a third of the width over 280 ms with a fade; back: slides out over 240 ms |
+| Tabs | 180 ms cross-fade; the pill nav animates its width to reveal the selected label |
+| Toasts | slide down from the top; 3.2 s, or 5 s when they carry an action (Undo / View) |
+| Counters, rings, gauges | `AnimatedAmount` 900 ms, `CountdownRing` 700 ms, `ScoreGauge` 1 s; `rememberPulse` drives looping pulses (e.g. the radar) |
+
+Countdowns show real remaining time (they tick from the trusted clock); there are no invented urgency timers.
+
+## Components (`ui/common/`)
+
+- **Surfaces & chips:** `DrCard`, `Pill`, `DrChip` (optionally with icon/badge), `IconBubble`, `Segmented`, `Divider`, `SectionHeader`
+- **Buttons:** `PrimaryButton`, `SecondaryButton`, `GhostButton`, `CircleIconButton` (with a required content description and optional badge)
+- **Bars & states:** `DrTopBar`, `Banner` (`Tone`: Info / Warn / Error / Success), `OfflineBanner`, `EmptyState`, `ErrorState`, `Skeleton`
+- **Inputs & rows:** `DrTextField`, `DrSwitch`, `SettingRow`, `BulletList`, `StepDots`
+- **Data display:** `AnimatedAmount`, `CountdownRing`, `ScoreGauge`, `PriceChart`, `Sparkline`, `BarChart`, `QrView`
+- **Deal pieces (`DealViews.kt`):** `DiscountBadge`, `TimeChip`, `ScorePill`, `SaveButton`, `PriceBlock`, `TrustRow`, and the cards
+  `HeroDealCard`, `CompactDealCard`, `DealRow` (+ `DealRowSkeleton`)
+- **Artwork (`theme/Art.kt`):** `ArtBox` paints one of 12 gradient palettes with a large glyph (pizza, coffee, shirt, dumbbell, gamepad, phone, laptop,
+  headphones, leaf, cake, bread, icecream, wrap, sofa, sparkle, bag, bolt, flame; `plate` and `bottle` share the restaurant icon). Merchants choose both in the offer editor. When real photography
+  exists, swap `ArtBox` for an image loader.
+
+## Layout conventions
+
+- Mobile-first single column, designed around ~360–430 dp wide phones. The desktop host opens a 412×860 dp window.
+- Trust information sits next to every price: source, freshness, verification, and sponsored labels. Don't add a deal view without them.
+- Empty, loading, error and offline states are designed for each screen; don't ship a screen with only the happy path.
+
+## Localisation and direction
+
+- `tr("English text", "name" to value)` returns the translation or falls back to English; `{name}` placeholders are filled by position-free name.
+  `tr` is `@Composable`: call it in composition and pass the result into Canvas / effects.
+- `LanguageProvider(lang)` also flips `LayoutDirection` for Urdu (right-to-left). Use `start`/`end`, not `left`/`right`; mirror directional icons
+  if you add any. The Urdu table is a first pass without native-speaker review (see `i18n/Urdu.kt`).
+- Dynamic strings coming from the data layer (view-model toasts, validation messages) pass through `tr` too, so adding their English text to
+  `Urdu.kt` translates them.
+
+## Accessibility: what is and isn't done
+
+Done: computed AA text contrast in both themes; icon-only controls take content descriptions; 44 dp circular buttons and 48 dp tab targets;
+information is never colour-only (labels accompany colour); RTL layout.
+
+Not done / not checked: a TalkBack / VoiceOver pass, large-font (font scale 200 %) layouts, reduced-motion preferences, keyboard/focus order on
+desktop, and a visual check of the right-to-left layout. Do these on the first real run.

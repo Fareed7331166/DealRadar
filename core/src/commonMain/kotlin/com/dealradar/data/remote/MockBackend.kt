@@ -1,0 +1,349 @@
+package com.dealradar.data.remote
+
+import com.dealradar.domain.logic.OfferRules
+import com.dealradar.domain.logic.OfferValidator
+import com.dealradar.domain.logic.SearchDoc
+import com.dealradar.domain.logic.SearchEngine
+import com.dealradar.domain.logic.SearchPage
+import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.Discount
+import com.dealradar.domain.model.DiscountKind
+import com.dealradar.domain.model.ItemCondition
+import com.dealradar.domain.model.Money
+import com.dealradar.domain.model.Offer
+import com.dealradar.domain.model.OfferDraftInput
+import com.dealradar.domain.model.toDraftInput
+import com.dealradar.domain.model.OfferReport
+import com.dealradar.domain.model.OfferState
+import com.dealradar.domain.model.OfferTerms
+import com.dealradar.domain.model.ProductComparison
+import com.dealradar.domain.model.Redemption
+import com.dealradar.domain.model.RedemptionStatus
+import com.dealradar.domain.model.ReviewDecision
+import com.dealradar.domain.model.SourceInfo
+import com.dealradar.domain.model.SourceType
+import com.dealradar.domain.model.VerificationStatus
+import com.dealradar.domain.model.DailyStat
+import com.dealradar.domain.model.MerchantStats
+import com.dealradar.domain.model.PriceObservation
+import kotlinx.datetime.Instant
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
+/** A failure the "server" reports; the HTTP layer turns it into a status code + [ApiError] body. */
+class BackendError(val status: Int, val code: String, message: String) : Exception(message)
+
+/** Who is calling. Parsed from the bearer token by the HTTP layer; the backend only deals with this value. */
+data class Principal(val role: Role, val phone: String? = null, val merchantId: String? = null) {
+    enum class Role { Anonymous, Consumer, Merchant, Admin }
+    companion object { val ANON = Principal(Role.Anonymous) }
+}
+
+/**
+ * In-memory stand-in for the real backend. It enforces the rules the product spec demands of the server, so the
+ * client can't cheat its way around them in demos: unapproved offers are never public, merchants only touch their
+ * own offers, reports are rate limited, redemption codes are single-use, and edits to a live offer re-enter review.
+ */
+class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.build(clock())) {
+    private val s = seed
+    private val redemptions = mutableMapOf<String, Redemption>()
+    private val redemptionOwner = mutableMapOf<String, String>()
+    private val reportTimes = ArrayDeque<Instant>()
+    private val rnd = Random(2026)
+    private var idCounter = 1000
+    private var tickCount = 0
+
+    private fun now() = clock()
+    private fun nextId(prefix: String) = "${prefix}_${++idCounter}"
+
+    // ---- auth ------------------------------------------------------------------------------------------------
+
+    fun requestOtp(phone: String) {
+        if (phone.filter { it.isDigit() }.length < 10) throw BackendError(422, "invalid_phone", "Enter a valid mobile number.")
+    }
+
+    fun verifyOtp(phone: String, code: String): Session {
+        if (code != DEMO_OTP) throw BackendError(401, "invalid_code", "That code is incorrect. Use $DEMO_OTP in this demo.")
+        val digits = phone.filter { it.isDigit() }
+        return when (digits) {
+            DEMO_ADMIN_DIGITS -> Session(token(Principal.Role.Admin, phone, null), "admin")
+            DEMO_MERCHANT_DIGITS -> Session(token(Principal.Role.Merchant, phone, SeedData.DEMO_MERCHANT_ID), "merchant", SeedData.DEMO_MERCHANT_ID)
+            else -> Session(token(Principal.Role.Consumer, phone, null), "consumer")
+        }
+    }
+
+    private fun token(role: Principal.Role, phone: String, merchantId: String?) = "${role.name}|$phone|${merchantId.orEmpty()}"
+
+    fun principalFor(bearer: String?): Principal {
+        if (bearer.isNullOrBlank()) return Principal.ANON
+        val p = bearer.split('|')
+        if (p.size < 3) return Principal.ANON
+        val role = Principal.Role.entries.firstOrNull { it.name == p[0] } ?: return Principal.ANON
+        return Principal(role, p[1], p[2].ifBlank { null })
+    }
+
+    private fun require(p: Principal, role: Principal.Role) {
+        if (p.role == Principal.Role.Anonymous) throw BackendError(401, "unauthenticated", "Please sign in.")
+        if (p.role != role && !(role == Principal.Role.Consumer)) throw BackendError(403, "forbidden", "Your account can't do that.")
+    }
+
+    // ---- public catalogue ------------------------------------------------------------------------------------
+
+    private fun publicOffers() = s.offers.filter { OfferRules.isPublic(it, now()) }
+
+    fun feed(city: String, category: Category?, cursor: String?, limit: Int): FeedPage {
+        val all = publicOffers().filter { it.city == city && (category == null || it.category == category) }
+            .sortedByDescending { it.saves }
+        val from = cursor?.toIntOrNull() ?: 0
+        val to = minOf(all.size, from + limit.coerceIn(1, 50))
+        val next = if (to < all.size) to.toString() else null
+        return FeedPage(all.subList(minOf(from, all.size), to), next, now())
+    }
+
+    fun directory(@Suppress("UNUSED_PARAMETER") city: String) = Directory(s.merchants, s.branches, s.products)
+
+    fun search(req: SearchRequest): SearchPage = SearchEngine.search(docs(), req, now())
+
+    private fun docs() = s.offers.map { o ->
+        SearchDoc(o, s.merchants.firstOrNull { it.id == o.merchantId }, s.branches.filter { it.id in o.branchIds })
+    }
+
+    fun offer(id: String): Offer {
+        val o = s.offers.firstOrNull { it.id == id } ?: throw BackendError(404, "not_found", "We couldn't find that offer.")
+        return when (OfferRules.visibility(o, now())) {
+            com.dealradar.domain.logic.Visibility.Live -> o
+            com.dealradar.domain.logic.Visibility.Ended -> throw BackendError(410, "offer_ended", "This offer has ended.")
+            else -> throw BackendError(404, "offer_unavailable", "This offer isn't available right now.")
+        }
+    }
+
+    fun compare(productId: String, variantId: String?): ProductComparison {
+        val product = s.products.firstOrNull { it.id == productId } ?: throw BackendError(404, "not_found", "Unknown product.")
+        val variant = product.variants.firstOrNull { it.id == variantId } ?: product.variants.first()
+        return ProductComparison(
+            product, variant.id,
+            s.sellerPrices.filter { it.variantId == variant.id },
+            s.history[variant.id].orEmpty(),
+        )
+    }
+
+    fun report(r: OfferReport) {
+        val t = now()
+        while (reportTimes.isNotEmpty() && t - reportTimes.first() > 1.minutes) reportTimes.removeFirst()
+        if (reportTimes.size >= 3) throw BackendError(429, "rate_limited", "You're reporting too fast. Please wait a minute.")
+        reportTimes.addLast(t)
+        val i = s.offers.indexOfFirst { it.id == r.offerId }
+        if (i < 0) throw BackendError(404, "not_found", "We couldn't find that offer.")
+        s.offers[i] = s.offers[i].copy(flagCount = s.offers[i].flagCount + 1)
+    }
+
+    // ---- redemption --------------------------------------------------------------------------------------------
+
+    fun requestRedemption(p: Principal, offerId: String, branchId: String?): Redemption {
+        require(p, Principal.Role.Consumer)
+        val offer = offer(offerId)   // throws 404/410 unless live
+        val existing = redemptions.values.firstOrNull { it.offerId == offerId && redemptionOwner[it.code] == p.phone && it.status == RedemptionStatus.Active }
+        if (existing != null) return existing
+        val branch = s.branches.firstOrNull { it.id == branchId } ?: s.branches.firstOrNull { it.id in offer.branchIds }
+        val code = "DR-" + randomCode(4) + "-" + randomCode(4)
+        val merchant = s.merchants.first { it.id == offer.merchantId }
+        val red = Redemption(
+            id = nextId("red"), offerId = offer.id, offerTitle = offer.title, merchantName = merchant.name, branchName = branch?.name,
+            code = code, status = RedemptionStatus.Active, createdAt = now(), expiresAt = minOf(offer.expiresAt, now() + 24.hours),
+        )
+        redemptions[code] = red
+        redemptionOwner[code] = p.phone.orEmpty()
+        return red
+    }
+
+    fun redemptionStatus(code: String): Redemption {
+        val r = redemptions[code] ?: throw BackendError(404, "not_found", "Code not found.")
+        return if (r.status == RedemptionStatus.Active && now() >= r.expiresAt) r.copy(status = RedemptionStatus.Expired).also { redemptions[code] = it } else r
+    }
+
+    fun merchantRedeem(p: Principal, code: String): Redemption {
+        require(p, Principal.Role.Merchant)
+        val normalized = code.trim().uppercase()
+        val r = redemptions[normalized] ?: throw BackendError(404, "code_not_found", "That code doesn't exist.")
+        val offer = s.offers.first { it.id == r.offerId }
+        if (offer.merchantId != p.merchantId) throw BackendError(403, "wrong_merchant", "This code belongs to a different merchant.")
+        val current = redemptionStatus(normalized)
+        if (current.status == RedemptionStatus.Redeemed) throw BackendError(409, "already_redeemed", "This code was already used.")
+        if (current.status == RedemptionStatus.Expired) throw BackendError(409, "expired", "This code has expired.")
+        val saved = when (val d = offer.discount) {
+            is Discount.Amount -> d.off
+            is Discount.Percent -> offer.originalPrice?.let { Money(it.minor * d.percent / 100) }
+            is Discount.FixedPrice -> offer.originalPrice?.let { it - d.price }
+            else -> null
+        }
+        val done = current.copy(status = RedemptionStatus.Redeemed, redeemedAt = now(), savedAmount = saved)
+        redemptions[normalized] = done
+        return done
+    }
+
+    private fun randomCode(n: Int): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   // no 0/O/1/I to avoid misreads at the counter
+        return buildString { repeat(n) { append(alphabet[rnd.nextInt(alphabet.length)]) } }
+    }
+
+    // ---- merchant ----------------------------------------------------------------------------------------------
+
+    private fun mine(p: Principal): String {
+        require(p, Principal.Role.Merchant)
+        return p.merchantId ?: throw BackendError(403, "forbidden", "No merchant on this account.")
+    }
+
+    fun merchantOffers(p: Principal): List<Offer> {
+        val mid = mine(p)
+        return s.offers.filter { it.merchantId == mid }.sortedByDescending { it.createdAt }
+    }
+
+    fun merchantStats(p: Principal): MerchantStats {
+        val mid = mine(p)
+        val r = Random(mid.hashCode())
+        val todayRedeemed = redemptions.values.count { it.status == RedemptionStatus.Redeemed && s.offers.first { o -> o.id == it.offerId }.merchantId == mid && it.redeemedAt != null && now() - it.redeemedAt!! < 24.hours }
+        val days = (13 downTo 0).map { d ->
+            val weekend = d % 7 in 0..1
+            val views = (90 + r.nextInt(140)) * (if (weekend) 14 else 10) / 10
+            val saves = views * (9 + r.nextInt(7)) / 100
+            val reds = saves * (22 + r.nextInt(18)) / 100 + if (d == 0) todayRedeemed else 0
+            DailyStat(d, views, saves, reds)
+        }
+        return MerchantStats(mid, days)
+    }
+
+    fun saveDraft(p: Principal, input: OfferDraftInput): Offer {
+        val mid = mine(p)
+        val merchant = s.merchants.first { it.id == mid }
+        val discount = input.toDiscount() ?: Discount.Percent(10)
+        val existingIdx = input.id?.let { id -> s.offers.indexOfFirst { it.id == id } } ?: -1
+        if (existingIdx >= 0 && s.offers[existingIdx].merchantId != mid) throw BackendError(403, "forbidden", "That offer belongs to another merchant.")
+        val t = now()
+        val base = if (existingIdx >= 0) s.offers[existingIdx] else null
+        val src = SourceInfo(SourceType.MerchantSubmitted, "merchant:$mid", t, t, VerificationStatus.Unverified)
+        val offer = (base ?: Offer(
+            id = nextId("o"), title = "", merchantId = mid, branchIds = emptyList(), category = input.category, discount = discount,
+            terms = OfferTerms(emptyList(), emptyList()), source = src, startsAt = input.startsAt, expiresAt = input.expiresAt, state = OfferState.Draft,
+        )).copy(
+            title = input.title.trim(), subtitle = input.subtitle.trim(), category = input.category, discount = discount,
+            originalPrice = input.originalPriceRupees?.let(Money::rupees), offerPrice = input.offerPriceRupees?.let(Money::rupees),
+            terms = OfferTerms(input.conditions.filter { it.isNotBlank() }, input.steps.filter { it.isNotBlank() }, input.minSpendRupees?.let(Money::rupees)),
+            branchIds = input.branchIds, startsAt = input.startsAt, expiresAt = input.expiresAt, art = input.art,
+            tags = (input.title.lowercase().split(' ').filter { it.length > 3 } + merchant.name.lowercase()).take(6),
+            // Editing anything live pulls it back to Draft: a merchant can't swap terms under an approved listing.
+            state = OfferState.Draft, source = src, reviewNote = null, flagCount = base?.flagCount ?: 0,
+        )
+        if (existingIdx >= 0) s.offers[existingIdx] = offer else s.offers.add(0, offer)
+        return offer
+    }
+
+    fun submitOffer(p: Principal, id: String): Offer {
+        val mid = mine(p)
+        val i = s.offers.indexOfFirst { it.id == id && it.merchantId == mid }
+        if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
+        val o = s.offers[i]
+        if (o.state !in setOf(OfferState.Draft, OfferState.ChangesRequested, OfferState.Rejected))
+            throw BackendError(409, "invalid_state", "Only drafts can be submitted for review.")
+        val errors = OfferValidator.validate(o.toDraftInput(), now())
+        if (errors.isNotEmpty()) throw BackendError(422, "validation_failed", errors.joinToString(" ") { it.message })
+        val sub = o.copy(state = OfferState.Submitted, source = o.source.copy(verification = VerificationStatus.Pending, updatedAt = now()), reviewNote = null)
+        s.offers[i] = sub
+        return sub
+    }
+
+    fun setPaused(p: Principal, id: String, paused: Boolean): Offer {
+        val mid = mine(p)
+        val i = s.offers.indexOfFirst { it.id == id && it.merchantId == mid }
+        if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
+        val o = s.offers[i]
+        val next = when {
+            paused && (o.state == OfferState.Active || o.state == OfferState.Approved) -> OfferState.Paused
+            !paused && o.state == OfferState.Paused -> OfferState.Active
+            else -> throw BackendError(409, "invalid_state", "That offer can't be ${if (paused) "paused" else "resumed"} right now.")
+        }
+        return o.copy(state = next).also { s.offers[i] = it }
+    }
+
+    // ---- admin ---------------------------------------------------------------------------------------------------
+
+    fun adminQueue(p: Principal): List<Offer> {
+        require(p, Principal.Role.Admin)
+        return s.offers.filter { it.state == OfferState.Submitted }.sortedBy { it.source.updatedAt }
+    }
+
+    fun adminReview(p: Principal, id: String, decision: ReviewDecision, note: String): Offer {
+        require(p, Principal.Role.Admin)
+        val i = s.offers.indexOfFirst { it.id == id }
+        if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
+        val o = s.offers[i]
+        if (o.state != OfferState.Submitted) throw BackendError(409, "invalid_state", "This offer isn't waiting for review.")
+        val t = now()
+        val updated = when (decision) {
+            ReviewDecision.Approve -> {
+                val errors = OfferValidator.validate(o.toDraftInput().copy(startsAt = maxOf(o.startsAt, t - 1.hours)), t)
+                if (errors.isNotEmpty()) throw BackendError(422, "validation_failed", errors.joinToString(" ") { it.message })
+                o.copy(
+                    state = if (o.startsAt <= t) OfferState.Active else OfferState.Approved, reviewNote = note.ifBlank { null },
+                    source = o.source.copy(verification = VerificationStatus.Verified, reviewedAt = t, reviewedBy = "DealRadar review team", checkedAt = t),
+                )
+            }
+            ReviewDecision.Reject -> o.copy(state = OfferState.Rejected, reviewNote = note.ifBlank { "Does not meet listing guidelines." })
+            ReviewDecision.RequestChanges -> o.copy(state = OfferState.ChangesRequested, reviewNote = note.ifBlank { "Please review and resubmit." })
+        }
+        s.offers[i] = updated
+        return updated
+    }
+
+    // ---- simulation --------------------------------------------------------------------------------------------
+
+    /** Market movement for demos and alert testing: some prices drop, some rise, and every second tick a new nearby offer appears. */
+    fun devTick() {
+        tickCount++
+        val t = now()
+        for (i in s.sellerPrices.indices) {
+            val sp = s.sellerPrices[i]
+            if (!sp.inStock || sp.condition != ItemCondition.New || rnd.nextInt(100) >= 45) continue
+            val factor = if (rnd.nextInt(100) < 65) 1.0 - rnd.nextDouble(0.03, 0.09) else 1.0 + rnd.nextDouble(0.02, 0.05)
+            val newPrice = Money((sp.price.minor * factor / 100).toLong() * 100)
+            s.sellerPrices[i] = sp.copy(price = newPrice, checkedAt = t)
+        }
+        for (v in s.history.keys) {
+            val lows = s.sellerPrices.filter { it.variantId == v && it.inStock && it.condition == ItemCondition.New }
+            val low = lows.minOfOrNull { it.total } ?: continue
+            s.history[v]!!.add(PriceObservation(v, t, low))
+        }
+        for (i in s.offers.indices) if (rnd.nextInt(100) < 35 && OfferRules.isPublic(s.offers[i], t))
+            s.offers[i] = s.offers[i].let { it.copy(source = it.source.copy(checkedAt = t)) }
+        if (tickCount % 2 == 0) spawnFlashOffer(t)
+    }
+
+    private fun spawnFlashOffer(t: Instant) {
+        val templates = listOf(
+            Triple("m_brew", "Flash: 20% off every iced drink", Category.Cafe),
+            Triple("m_slice", "Happy hour: 2 slices for Rs 599", Category.Food),
+            Triple("m_arcade", "Double tokens for the next 3 hours", Category.Entertainment),
+        )
+        val (mid, title, cat) = templates[(tickCount / 2 - 1) % templates.size]
+        val m = s.merchants.first { it.id == mid }
+        val branches = s.branches.filter { it.merchantId == mid }.map { it.id }
+        s.offers.add(0, Offer(
+            id = nextId("o_flash"), title = title, subtitle = "Today only", merchantId = mid, branchIds = branches, category = cat,
+            discount = if (title.contains("20%")) Discount.Percent(20) else Discount.FreeItem("Bonus"),
+            terms = OfferTerms(listOf("Today only", "While stocks last"), listOf("Show the code at the counter.")),
+            source = SourceInfo(SourceType.Editorial, "editor:lahore-desk", t, t, VerificationStatus.Verified, t, "DealRadar review team"),
+            startsAt = t, expiresAt = t + 3.hours, state = OfferState.Active, saves = 3, art = com.dealradar.domain.model.OfferArt(m.palette, "bolt"),
+            tags = listOf("flash", m.name.lowercase()),
+        ))
+    }
+
+    companion object {
+        const val DEMO_OTP = "123456"
+        /** Demo accounts (digits only): merchant "Karahi Junction" and an admin reviewer. */
+        const val DEMO_MERCHANT_PHONE = "+92 300 0000001"
+        const val DEMO_ADMIN_PHONE = "+92 300 0000000"
+        private const val DEMO_MERCHANT_DIGITS = "923000000001"
+        private const val DEMO_ADMIN_DIGITS = "923000000000"
+    }
+}

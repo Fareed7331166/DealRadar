@@ -1,0 +1,132 @@
+# Product rules
+
+The trust-first rules that make DealRadar different from a coupon feed. Each rule lives in one place in `core/.../domain/logic/`,
+is a pure function of its inputs (time and location are parameters), and has unit tests in `core/src/commonTest`. Numbers below are
+copied from the code; if you change a constant, change it here too.
+
+## 1. What shoppers are allowed to see (`OfferRules.kt`)
+
+Visibility is **derived from lifecycle state and time**, never stored as a flag:
+
+| Result | When |
+|---|---|
+| `Paused` | state is `Paused` |
+| `Hidden` | state is not `Approved`/`Active`, **or** the offer has ≥ 3 open reports (`FLAG_SUSPEND_THRESHOLD`) |
+| `Ended` | now ≥ expiry |
+| `Scheduled` | now < start |
+| `Live` | everything else |
+
+Only `Live` offers appear in public lists (`OfferRules.isPublic`). The client re-applies this to its cache, so an offer that expires while
+the phone is offline disappears anyway (test: `cachedOffersExpireOnTheClientEvenWithoutANetwork`).
+
+"Valid until 31 Dec" means the end of that day in **Pakistan time** (UTC+5): the instant the next day begins.
+
+## 2. Honest discounts
+
+**Headline percent** (`headlinePercent`) is shown only when it can be stated honestly, otherwise `null` (no big badge):
+
+| Discount type | Headline % |
+|---|---|
+| Percent | the percent itself |
+| Amount off | amount ÷ original price (needs an original price) |
+| Fixed price | (original − price) ÷ original (needs an original price above the deal price) |
+| Buy X get Y | Y ÷ (X + Y) |
+| Free item | none |
+
+**What a merchant may publish** (`OfferValidator.kt`, run in the editor *and* again on the server at submit and approve):
+
+- Title 8–60 characters; no ALL-CAPS titles (≥ 10 characters); banned claims: "guaranteed", "100% free", "risk free",
+  "lowest price in pakistan", "no terms".
+- Percent discounts between **5 and 90**. At **50 % or more** an original ("was") price is required, so the claim can be checked.
+- A fixed price must be below the stated original price; an offer price must be below the original price.
+- Must run at least one more hour, end after it starts, last at most **90 days**, and not start more than a day in the past.
+- At least one term (each ≤ 140 characters), at least one redemption step, at least one branch.
+
+**Verified means reviewed.** `isVerified` is true only when the source is `Verified` *and* a review timestamp exists; approval by an admin
+sets both. Sponsored listings are labelled everywhere. Sponsorship never adds to an offer's score or its rank: the score does not
+look at it, and the Home ranking actually docks sponsored offers 5 points.
+
+## 3. The Radar Score (`DealScore.kt`)
+
+A transparent 0–100 heuristic, not a model and not a price guarantee. Every point is shown to the user with a note.
+
+| Part | Max | How |
+|---|---|---|
+| Discount depth | 40 | headline % capped at 60 % → 0–40 points; 12 points if no % can be stated (e.g. a freebie) |
+| Verification | 20 | reviewed by DealRadar 20 · pending 8 · not reviewed 0 (a "verified" flag without a review earns only 8) |
+| Freshness | 20 | checked ≤ 6 h ago 20 · ≤ 24 h 10 · older 0 |
+| Closeness | 15 | ≤ 1 km 15 · ≤ 3 km 10 · ≤ 5 km 6 · farther 2 · location off 5 (neutral) |
+| Popularity | 5 | one point per 40 saves, capped at 5 |
+
+Tiers: **≥ 80 Great deal**, **≥ 60 Good deal**, otherwise **Fair deal**.
+
+## 4. Alerts (`AlertEvaluator.kt`)
+
+- **Price target:** fires when the lowest in-stock total reaches the user's target, and again only if it falls further.
+- **Price drop:** fires when the price is ≥ **5 %** below the last notified (or baseline) price.
+- **Ending soon:** one reminder per watched offer per day when it is live and ends within 24 h.
+- **New nearby:** at most **one per day**, summarising new offers inside the user's radius and interests.
+- **Push limits:** at most **4 pushes per day**. No pushes in *daily digest* mode, and none between **22:00 and 08:00 PKT** when quiet hours
+  are on. Suppressed alerts still land in the in-app inbox (they are marked "held").
+- Each alert type also respects its own preference toggle.
+
+## 4b. Redemption codes
+
+Format `DR-XXXX-XXXX`. Single use, bound to one merchant, expire at the earlier of the offer's expiry and 24 h after creation. The pass
+screen renders a **real QR code** from the built-in encoder (`QrCode.kt`: byte mode, error-correction level M, versions 1–3, up to 42
+bytes). Its output was checked against an independent decoder (`zxing-cpp`) during development; `QrCodeTests` covers the encoder.
+The cashier can also type the code, with automatic formatting.
+
+## 5. Search (`SearchEngine.kt`)
+
+- Text is normalised and tokenised; matching is scored per field (exact > prefix > fuzzy).
+- **Typo tolerance by word length:** ≤ 3 letters none, 4–6 letters one edit, 7+ letters two edits. The engine can also suggest a corrected query.
+- **Roman-Urdu and spelling variants** expand a token to extra tokens (OR-ed with the original): e.g. *khana* → food, dinner, lunch,
+  restaurant; *sasta* → sale, deal, discount; *chai* → tea, cafe; *karhai/kadai* → karahi; *pitza* → pizza; *mobile* ↔ phone, smartphone;
+  *salon* → beauty, hair, spa; *gym* → fitness, workout.
+- If no offer contains every word, results that match some of them are returned and the UI says so.
+- Filters: category, price range, verified-only, distance, expiry window. Sorts include nearest. Results are paginated.
+- Works **offline** against the cached catalogue.
+- Suggestions as you type, plus de-duplicated, capped, clearable recent searches.
+
+## 6. Product matching and comparison (`ProductMatcher.kt`)
+
+Conservative by design: **never merge near-identical models**.
+
+- A title is parsed into model words, storage, RAM and colour; marketing noise ("official", "PTA approved", "sealed", "free delivery", …)
+  is ignored. A single size ≥ 64 GB is storage, a smaller one is RAM; with two sizes the smaller is RAM and the larger storage.
+- Two listings are `Same` only when model **and** storage/RAM **and** colour all agree. Different storage/colour/RAM is a
+  `DifferentVariant`; anything else is a `DifferentModel`. A *missing* attribute is never assumed equal.
+- Comparison totals include delivery (`price + delivery`); unknown delivery is shown as "delivery not stated", not as free.
+  Refurbished and out-of-stock listings are hidden by default, with a note saying how many.
+
+## 7. "Good time to buy" (`PriceInsights.kt`)
+
+An honest description of the past, deliberately **not a forecast**.
+
+- Needs **≥ 7 price points over ≥ 14 days**; otherwise the verdict is *Not enough history*.
+- Compares today with the lowest, average and highest price seen.
+- **Good time to buy:** today is within 2 % of the lowest *and* the price has moved at least 5 % between its low and high, **or** today is at
+  least 5 % below the average.
+- **Pricier than usual:** today is at least 5 % above the average. Otherwise **Typical price**.
+- **Suggested alert target:** 5 % below today (whole rupees), but never below the lowest price seen before today when that is lower
+  than today's price. Always below the current price.
+
+## 8. Deal ranking and the Radar
+
+- **Home** uses live deals only and builds its sections from them:
+  - *For you*: the top 8 by `Radar Score + 15 if the category is one of the user's interests − 5 if sponsored`.
+  - *Flash deals*: ≤ 3 hours left, soonest first.
+  - *Near you*: inside the chosen radius, nearest first.
+  - Category chips (only categories that have live deals) and rule-based collections (e.g. "Buy one, get one", "Under Rs 1,000",
+    "Free extras", "Half price or better"), each shown **only when it has content**, never padded with weak deals.
+  - When offline it says it is showing cached data.
+- **Radar** lists one blip per branch of every live offer inside the radius (1 / 3 / 5 / 10 km, default 3), optionally filtered by
+  category, nearest first, on an animated radar, a stylised map or a list. Without location it uses the city centre and says so
+  ("approximate").
+
+## 9. Privacy rules the UI follows
+
+- Location is optional; the OS prompt is preceded by an in-app explanation of why, what happens to it, and how to turn it off.
+- Browsing never requires an account; sign-in is asked for only when getting a one-time code.
+- **Me → Delete my data** wipes every user table and the session on the device.
