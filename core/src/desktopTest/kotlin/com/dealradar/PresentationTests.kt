@@ -38,6 +38,11 @@ import com.dealradar.presentation.SearchViewModel
 import com.dealradar.presentation.SettingsViewModel
 import com.dealradar.presentation.WatchStatus
 import com.dealradar.presentation.WatchlistViewModel
+import com.dealradar.data.repo.MessageBus
+import com.dealradar.data.repo.UiMessage
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -294,11 +299,47 @@ class PresentationTests {
         env.get<AuthRepository>().apply { requestOtp(MockBackend.DEMO_MERCHANT_PHONE); verify(MockBackend.DEMO_MERCHANT_PHONE, MockBackend.DEMO_OTP) }
         env.get<PrefsRepository>().update { it.copy(interests = setOf(Category.Food), onboardingDone = true) }
         val vm = env.vm<SettingsViewModel>(backgroundScope)
-        vm.deleteAccount()
+        val told = async(start = CoroutineStart.UNDISPATCHED) { env.get<MessageBus>().messages.first() }
+        val done = CompletableDeferred<Unit>()
+        vm.deleteAccount { done.complete(Unit) }   // signed in: the server is asked first, then the device is wiped
+        done.await()
+        assertEquals("Your account and its data were deleted." to UiMessage.Kind.Success, told.await().let { it.text to it.kind })
         assertTrue(env.get<SavedRepository>().saved.value.isEmpty())
         assertTrue(env.get<WatchlistRepository>().items.value.isEmpty())
         assertNull(env.get<AuthRepository>().session.value)
         assertEquals(com.dealradar.domain.model.UserPrefs(), env.get<PrefsRepository>().value)
+    }
+
+    @Test fun signedOutDeletionOnlyClearsTheDeviceAndSaysSo() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        env.get<SavedRepository>().toggle(env.get<CatalogRepository>().publicOffers().first())
+        val told = async(start = CoroutineStart.UNDISPATCHED) { env.get<MessageBus>().messages.first() }
+        val done = CompletableDeferred<Unit>()
+        env.vm<SettingsViewModel>(backgroundScope).deleteAccount { done.complete(Unit) }
+        done.await()
+        assertEquals("Your data on this device was deleted.", told.await().text)
+        assertTrue(env.get<SavedRepository>().saved.value.isEmpty())
+    }
+
+    @Test fun ifTheServerCannotBeReachedNothingIsDeletedAndTheyCanTryAgain() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        env.get<SavedRepository>().toggle(env.get<CatalogRepository>().publicOffers().first())
+        env.get<AuthRepository>().apply { requestOtp("+92 300 1111111"); verify("+92 300 1111111", MockBackend.DEMO_OTP) }
+        val vm = env.vm<SettingsViewModel>(backgroundScope)
+
+        env.conditions.offline = true
+        val told = async(start = CoroutineStart.UNDISPATCHED) { env.get<MessageBus>().messages.first() }
+        vm.deleteAccount { error("must not report success") }
+        val msg = told.await()
+        assertEquals(UiMessage.Kind.Error, msg.kind); assertTrue("nothing was deleted" in msg.text)
+        assertEquals(1, env.get<SavedRepository>().saved.value.size, "the device was not wiped")
+        assertNotNull(env.get<AuthRepository>().session.value, "and they are still signed in")
+
+        env.conditions.offline = false
+        val done = CompletableDeferred<Unit>()
+        vm.deleteAccount { done.complete(Unit) }
+        done.await()
+        assertTrue(env.get<SavedRepository>().saved.value.isEmpty()); assertNull(env.get<AuthRepository>().session.value)
     }
 
     @Test fun merchantEditorValidatesLiveSubmitsAndAdminPublishes() = runTest(timeout = limit) {

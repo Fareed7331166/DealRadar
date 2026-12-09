@@ -16,8 +16,8 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (203 tests)
-./gradlew :server:test                      # the real backend (33 tests; 7 of them need the Firebase emulators and are skipped without them)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (217 tests)
+./gradlew :server:test                      # the real backend (42 tests; 8 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
@@ -160,7 +160,7 @@ pushed) has not been built by the authoring sandbox; check the current Android K
 
 The backend exists: set it up and deploy it by following [BACKEND.md](BACKEND.md), then build the apps with the backend address (Android `-Pdealradar.backendUrl=…`, iOS
 `DealRadarBackendURL`) and the Firebase config files. The `INTERNET` permission is already in the Android manifest. What is still to do: move the session token to the
-Keystore / Keychain, account deletion on the server, App Check, and server-side alerts and push. See `docs/API.md` for the contract each endpoint must honour. Notification
+Keystore / Keychain, a web page for deletion requests, App Check, and server-side alerts and push. See `docs/API.md` for the contract each endpoint must honour. Notification
 delivery, QR scanning and analytics are not implemented.
 
 ## Troubleshooting

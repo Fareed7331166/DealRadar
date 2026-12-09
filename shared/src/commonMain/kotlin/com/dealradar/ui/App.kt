@@ -78,6 +78,7 @@ import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.screens.AboutScreen
 import com.dealradar.ui.screens.AdminQueueScreen
 import com.dealradar.ui.screens.AdminRevenueScreen
+import com.dealradar.ui.screens.AdminAuditScreen
 import com.dealradar.ui.screens.AdminMerchantsScreen
 import com.dealradar.ui.screens.AdminEditProductScreen
 import com.dealradar.ui.screens.AdminMerchantDetailScreen
@@ -198,6 +199,7 @@ private fun RouteContent(route: Route) {
         Route.AdminMerchants -> AdminMerchantsScreen()
         Route.AdminNewMerchant -> AdminNewMerchantScreen()
         Route.AdminProducts -> AdminProductsScreen()
+        Route.AdminAudit -> AdminAuditScreen()
         Route.AdminNewProduct -> AdminNewProductScreen()
         is Route.AdminMerchantDetail -> AdminMerchantDetailScreen(route.merchantId)
         is Route.AdminProductEdit -> AdminEditProductScreen(route.productId)

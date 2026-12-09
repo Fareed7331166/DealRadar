@@ -79,6 +79,8 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 | `POST /v1/admin/review/{id}` | `{decision: Approve\|Reject\|RequestChanges, note}` → `Offer` |
 | `GET /v1/admin/revenue` | → `RevenueReport{cashCollected, adRevenue, heldForMerchants, impressions, clicks, activeCampaigns, days[14], merchants[]}` |
 | `POST /v1/admin/wallet/credits` | `AdminCreditRequest{merchantId, amount, method, reference}` → `WalletView` (that merchant's wallet). Records a payment DealRadar **actually received**. Idempotent on `reference`: repeating it credits nothing more. 404 `not_found` (no such merchant), 422 `bad_amount` (Rs 500 to 200,000) / `bad_request` (no reference) |
+| `GET /v1/admin/audit?limit=&before=` | → `AuditPage{entries[AuditEntry{id, seq, at, actor, action, target, summary}], hasMore}`, newest first. `limit` 1 to 500 (default 100); pass the last entry's `seq` as `before` for the next page. See "The activity log" below |
+| `DELETE /v1/me` | any signed-in role → `AccountErasure{codesRemoved, usedCodesUnlinked, reportsRemoved, merchantSuspended?}`. Erases what the server holds about the caller; the real server then also deletes their Firebase user. 401 `unauthenticated`; on the real server also 502 `erase_incomplete` (see "Deleting an account" below). Safe to repeat |
 | `GET /v1/admin/merchants` | → `[AdminMerchant{merchant, branches[], ownerPhones[], offers, liveOffers}]`, sorted by name. `ownerPhones` are private: only this endpoint returns them |
 | `POST /v1/admin/merchants` | `MerchantInput{name, category, tagline, contactPhone?, ownerPhone, verified, branch: BranchInput{name, area, address, lat, lon, hours}}` → `AdminMerchant`. Creates the merchant, its first branch, and the owner's sign-in. 422 `validation_failed` (the message lists every problem), 409 `duplicate_merchant`, 409 `owner_in_use` (the number already owns a merchant, or is a demo or admin number) |
 | `PUT /v1/admin/merchants/{id}` | `MerchantUpdate{name, category, tagline, contactPhone?, ownerPhone, verified}` → `AdminMerchant`. A blank `ownerPhone` leaves the sign-in numbers as they are; a different number **replaces** every number the merchant had. 404 `not_found`, 422 `validation_failed`, 409 `duplicate_merchant`, 409 `owner_in_use` |
@@ -148,6 +150,18 @@ suspended and reinstated, and deleted only while nothing money- or customer-rela
 is edited as a whole (see `PUT /v1/admin/products/{id}`), so a later price update is just an edit with the new numbers. Every change is saved the same way as any
 other write: with the real backend, a failed Firestore write answers 503 and nothing changed, and deleted merchants, branches, offers and products are removed from Firestore too, so they don't come back after a restart.
 
+**Deleting an account.** `DELETE /v1/me` removes the caller's unused and expired redemption codes, the reports they filed, and the link between them and any code they already used at a shop (that
+record stays for the merchant, without a person attached). If the caller is the only sign-in number of a merchant, the number is removed and the merchant is **suspended** (so nothing stays live
+with nobody able to manage it); an admin can give it a new owner and reinstate it. In the admin activity log the caller's number is replaced by "former team member". What stays: the
+money records, ad statistics, and each offer's report count (an aggregate, not about anyone). The request is idempotent: calling it again finds nothing and succeeds. On the real server the engine's records are erased and saved first;
+only then are the `users/{phone}` role document and the Firebase user deleted. If the database can't save, the answer is **503** `storage_unavailable` and nothing at all has changed (the Firebase user is not touched); if removing the sign-in
+fails after the records are gone, the answer is **502** `erase_incomplete` and asking again finishes the job. The app calls this first when someone is signed in, and wipes the device only after it succeeds.
+
+**The activity log.** Every admin action that changes something is recorded by the server: creating, editing, suspending, reinstating and deleting merchants, adding, editing and removing branches,
+creating, editing and deleting products, review decisions (approve, reject, request changes) and recorded payments. Reads, refused requests, a repeated suspension and a repeated payment reference add nothing, and a change
+that failed to save leaves no entry either. An entry has the admin's number (or `system` for something the server did itself, such as suspending a merchant whose owner deleted their account), a machine-readable `action`
+(`merchant.suspend`, `product.update`, `offer.approve`, `wallet.credit`, ...), a `target` (`merchant:m_1`), and a one-sentence `summary` with names and never a phone number. The newest 5,000 entries are kept. It is a team record, not tamper-proof evidence: anyone who can edit the database can edit it.
+
 **Differences on the real backend.** Reports (`POST /v1/offers/{id}/report`) need a signed-in phone, count once per person per offer, and are limited to 3 a minute per
 person. Redemption codes and ids come from a cryptographic random source. Requests over 64 KB get 413 `too_large`. Responses carry `Cache-Control: no-store`.
 If a write to Firestore fails the server answers **503 `storage_unavailable`** and nothing has changed, so retrying is safe. Ad views and taps are saved within about two
@@ -165,4 +179,4 @@ To write a **different** backend instead, keep to the contract above: the tests 
 1. Alert evaluation is on the device; move it server-side with push notifications (see [Architecture](ARCHITECTURE.md)).
 2. The session token is stored in the app database; move it to the Keystore/Keychain.
 3. Ad events from anonymous devices are trusted by `deviceId`; add App Check or signed delivery and invalid-traffic detection (see [MONETIZATION.md](MONETIZATION.md) §5 and §7).
-4. Real payment collection and a way to delete an account on the server (see [BACKEND.md](BACKEND.md), "Limits and not built yet").
+4. Real payment collection (see [BACKEND.md](BACKEND.md), "Limits and not built yet").

@@ -255,7 +255,18 @@ class AccountRepository(
     private val wallet: WalletRepository,
     private val search: SearchRepository,
     private val deck: DeckRepository,
+    private val api: DealRadarApi,
 ) {
+    /**
+     * Deletes the account. Signed in, the server is asked first, so if that fails nothing has been deleted anywhere and the person can try
+     * again; then the device is wiped. Signed out there is nothing on the server to delete. Returns what the server removed, or null.
+     */
+    suspend fun deleteAccount(): com.dealradar.domain.model.AccountErasure? {
+        val erased = if (auth.session.value != null) api.deleteMyAccount() else null
+        deleteAllData()
+        return erased
+    }
+
     fun deleteAllData() {
         store.wipeUserData()
         auth.signOut()

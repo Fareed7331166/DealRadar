@@ -118,6 +118,8 @@ object ApiRouter {
             get && p.size == 3 && p[0] == "admin" && p[1] == "products" -> ok(b.adminProduct(who, p[2]))
             put && p.size == 3 && p[0] == "admin" && p[1] == "products" -> ok(b.adminUpdateProduct(who, p[2], AppJson.decodeFromString<ProductInput>(c.body)))
             delete && p.size == 3 && p[0] == "admin" && p[1] == "products" -> { b.adminDeleteProduct(who, p[2]); none }
+            get && p == listOf("admin", "audit") -> ok(b.adminAudit(who, q["limit"]?.toIntOrNull() ?: 100, q["before"]?.toLongOrNull()))
+            delete && p == listOf("me") -> ok(b.deleteAccount(who))
             post && p == listOf("admin", "wallet", "credits") -> ok(b.adminCredit(who, AppJson.decodeFromString<AdminCreditRequest>(c.body)))
             else -> null
         }

@@ -1,6 +1,8 @@
 package com.dealradar.server
 
 import com.dealradar.data.remote.Principal
+import com.google.cloud.firestore.Firestore
+import com.google.firebase.auth.AuthErrorCode
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +28,31 @@ class FirebaseTokenVerifier(private val auth: FirebaseAuth) : TokenVerifier {
         } catch (e: IllegalArgumentException) {
             null
         }
+    }
+}
+
+/**
+ * Removes what the host itself keeps about a person, once the engine has erased its own records: their Firebase sign-in and their
+ * `users/{phone}` role document. Must be safe to repeat: if it failed halfway the app asks again.
+ */
+fun interface AccountEraser {
+    suspend fun erase(uid: String, phone: String)
+}
+
+class FirebaseAccountEraser(
+    private val auth: FirebaseAuth,
+    private val db: Firestore,
+    /** Told after the person is gone, so a cached role for that phone is dropped at once. */
+    private val onErased: (phone: String) -> Unit = {},
+) : AccountEraser {
+    override suspend fun erase(uid: String, phone: String) = withContext(Dispatchers.IO) {
+        db.collection("users").document(phone).delete().get()
+        try {
+            auth.deleteUser(uid)
+        } catch (e: FirebaseAuthException) {
+            if (e.authErrorCode != AuthErrorCode.USER_NOT_FOUND) throw e   // already gone (an earlier try got this far): fine
+        }
+        onErased(phone)
     }
 }
 

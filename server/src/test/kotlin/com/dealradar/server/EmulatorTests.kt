@@ -10,6 +10,7 @@ import com.dealradar.domain.model.BidModel
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.PayMethod
+import com.google.firebase.auth.FirebaseAuthException
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,6 +18,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -80,6 +82,41 @@ class EmulatorTests {
         assertEquals("consumer", client.api(SHOPPER).createSession().role, "no users document: just a shopper")
         assertEquals("consumer", client.api(SHOPPER_2).createSession().role, "a merchant id that names no merchant grants nothing")
         assertEquals("admin", client.api(ADMIN).createSession().role)
+        h.stop()
+    }
+
+    @Test fun deletingAnAccountRemovesTheFirebaseUserTheRoleDocumentAndTheRecordsInFirestore() = testApplication {
+        Emulators.require()
+        val app = Emulators.app(); val db = Emulators.firestore(app); val auth = Emulators.auth(app)
+        val phone = "+923005550104"
+        db.collection("users").document(phone).set(mapOf("role" to "consumer")).get()   // a role document: it names the person, so it must go too
+        val h = Harness(FirestoreDocStore(db)).also { it.start(); it.verifier = FirebaseTokenVerifier(auth) }
+        val users = ResolvedUsers(FirestoreUserDirectory(db), setOf("+923005550199"), { true })
+        application { dealRadarModule(ServerDeps(h.persistent, h.verifier, users, FirebaseAccountEraser(auth, db) { users.forget(it) })) }
+
+        val phoneAuth = EmulatorPhoneAuth()
+        val api = LiveDealRadarApi(KtorDealRadarApi(client, token = { phoneAuth.idToken() }), phoneAuth)
+        api.requestOtp(phone); api.verifyOtp(phone, phoneAuth.smsCodeFor(phone))
+        val code = api.requestRedemption("o_brew_bogo", null)
+        val uid = auth.getUserByPhoneNumber(phone).uid
+        assertTrue(FirestoreDocStore(db).loadAll().any { phone in it.value }, "her number is in Firestore before")
+
+        val erased = api.deleteMyAccount()
+        assertEquals(1, erased.codesRemoved)
+        assertFailsWith<FirebaseAuthException> { auth.getUser(uid) }
+        assertFalse(db.collection("users").document(phone).get().get().exists(), "the role document is deleted")
+        val stored = FirestoreDocStore(db).loadAll()
+        assertTrue(stored.none { phone in it.key || phone in it.value }, "no stored document mentions her number")
+        assertTrue(stored.keys.none { code.code in it }, "and her code's document is deleted from Firestore itself")
+
+        // erasing again, as a retry would if the person's token still verified, finds the Firebase user already gone and counts that as done
+        FirebaseAccountEraser(auth, db).erase(uid, phone)
+
+        // the same number can join again as a brand new person
+        val again = EmulatorPhoneAuth()
+        val api2 = LiveDealRadarApi(KtorDealRadarApi(client, token = { again.idToken() }), again)
+        api2.requestOtp(phone)
+        assertEquals("consumer", api2.verifyOtp(phone, again.smsCodeFor(phone)).role)
         h.stop()
     }
 

@@ -73,6 +73,7 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
     suspend fun adminProduct(id: String): AdminProductDetail = api.adminProduct(id)
     suspend fun updateProduct(id: String, input: ProductInput): AdminProduct = api.adminUpdateProduct(id, input)
     suspend fun deleteProduct(id: String) = api.adminDeleteProduct(id)
+    suspend fun adminAudit(limit: Int, before: Long? = null): com.dealradar.domain.model.AuditPage = api.adminAudit(limit, before)
 
     suspend fun adminQueue(): List<Offer> = api.adminQueue()
     suspend fun review(id: String, decision: ReviewDecision, note: String): Offer = api.adminReview(id, decision, note)

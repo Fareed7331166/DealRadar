@@ -39,6 +39,7 @@ fun presentationModule(startOnboarding: Boolean): Module = module {
     factory { (s: CoroutineScope) -> AdminMerchantsViewModel(s, get(), get()) }
     factory { (s: CoroutineScope) -> AdminMerchantFormViewModel(s, get(), get(), get()) }
     factory { (s: CoroutineScope) -> AdminProductsViewModel(s, get(), get()) }
+    factory { (s: CoroutineScope) -> AdminAuditViewModel(s, get(), get()) }
     factory { (s: CoroutineScope, id: String?) -> AdminProductFormViewModel(s, id, get(), get(), get()) }
     factory { (s: CoroutineScope, id: String) -> AdminMerchantViewModel(s, id, get(), get(), get()) }
 }

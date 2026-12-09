@@ -80,6 +80,6 @@ fun coreModule(): Module = module {
     single { MerchantRepository(get(), get(), get()) }
     single { AdsRepository(get(), get(), get(), get()) }
     single { DeckRepository(get()) }
-    single { AccountRepository(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { AccountRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 }

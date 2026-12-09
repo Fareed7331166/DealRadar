@@ -104,6 +104,8 @@ radius, interests, notification switches (price drops, new deals nearby, ending 
 (System / Light / Dark), language (English / اردو, with right-to-left layout), *How DealRadar works*, **Delete my data**, and the demo
 tools and merchant/admin entries.
 
+**Delete my data** deletes your account. Signed in, it first asks DealRadar's server to erase your unused codes and the reports you filed, to unlink codes you already used at a shop (the shop keeps its own record, without your name), and to remove your sign-in; then it clears your saved deals, watchlist, alerts and settings from the phone. If the phone can't reach DealRadar, **nothing is deleted** and you're told to try again. Signed out, it only clears the phone. If you are a merchant's only sign-in number, your business stays on DealRadar but is suspended until the team gives it a new owner. It can't be undone.
+
 ## Merchant tools (demo)
 
 **Me → Run a business?** (use *Try the demo merchant*, or sign in with `+92 300 0000001`, code `123456`).
@@ -142,6 +144,10 @@ real counting rules so the numbers move.
 Every problem is listed in plain words at once; nothing is saved until the form is valid, and a name that already exists is refused. After saving, the screen tells you who signs in and what happens next: in the demo the code is always `123456`; live, Firebase texts the owner a one-time code (if they were already signed in on their phone they need to sign out and in again). The owner can then create offers, and you approve each one in the *Admin review queue*.
 
 **Me → DealRadar team → Products → Add a product** takes a name, brand and category, then **variants** (for example "256 GB, Black", up to 8). Each variant has spec lines (one `Name: value` per line, up to 8) and **seller prices** (up to 10): the seller, its kind (online store, local shop or marketplace), the price in rupees, optional delivery and fees, the condition (new, refurbished or used), the warranty and a link. The product then shows up in Compare, and its first price-history point is recorded.
+
+### The activity log
+
+**Me → DealRadar team → Activity log** lists what the team has changed, newest first: merchants, branches, products, review decisions and recorded payments, each with who did it and when (**Show older** loads more). Reads and refused changes aren't listed. A team member who later deletes their account shows as *Former team member*; something DealRadar did by itself, such as suspending a merchant whose owner deleted their account, shows as *DealRadar (automatic)*. It keeps the newest 5,000 entries.
 
 ### Changing a merchant
 
