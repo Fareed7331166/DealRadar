@@ -1,0 +1,209 @@
+# Monetization: ads, and how to collect the revenue
+
+DealRadar earns money by selling **Boosts**: a merchant pays to promote one of their live offers in clearly labelled
+"Ad" spots on Home and in search. This document covers what is built, how the money is meant to flow in real life, and
+what you have to do (outside the code) before a single rupee can be collected.
+
+> **Read this first.** Everything in the app runs against the built-in mock server. **No real money moves, no real
+> invoice is issued, and no payment provider is connected.** The ad engine, wallet ledger and revenue report are real
+> code with tests; the payment step is a stand-in. Sections 5 to 7 are a plan, not something the code does yet. Prices
+> are placeholders, tax and legal points are pointers for your accountant and lawyer, not advice.
+
+## 1. What is built
+
+| Piece | Where | State |
+|---|---|---|
+| Ad model, selection, pricing and billing rules | `core/.../domain/logic/AdEngine.kt`, `domain/model/Ads.kt` | Built, unit-tested |
+| Ad server (campaigns, delivery, metering, wallet, revenue report) | `core/.../data/remote/AdServer.kt` (behind `MockBackend`) | Built and tested **as a mock**; a real backend must re-implement it (see section 7) |
+| Device side (ads for a screen, hide, daily cap, offline event queue) | `core/.../data/repo/AdsRepository.kt` | Built, tested |
+| View-models | `core/.../presentation/AdsViewModels.kt` | Built, tested |
+| UI: ad card, "why this ad", Boost form, ad balance, merchant boosts, admin revenue | `shared/.../ui/common/AdViews.kt`, `ui/screens/AdsScreens.kt` | **Compiles on desktop; never run** (see README status) |
+| Payment collection | `AdWalletViewModel.topUp` → mock `POST /v1/merchant/wallet/topups` | **Mock: every method "succeeds" instantly** |
+| Third-party ad networks (AdMob etc.) | not built | See section 6 |
+
+## 2. The product
+
+**What a merchant buys.** Promotion of **one live offer**. There is no free-form ad creative: the ad is the offer's own title,
+discount, art and end time, so every claim in an ad is one that already passed review. If the offer stops being live (ended,
+rejected, suspended) the boost ends and unspent budget goes back to the merchant's balance. An offer that is only paused or in
+re-review simply stops showing until it is live again.
+
+**Where it appears.** Home (at most 2 ads: one after "Hot for you", one before "Near you") and search results (at most 2: after
+the 3rd and the 11th organic result; never first; none if there are fewer than 3 results). Each ad shows an **Ad** label and
+"Sponsored by {merchant}", has a ⋮ menu (*Why this ad?* and *Hide this ad*), and shows the same Radar Score every deal gets.
+
+**What ads never do.** They never change organic order or any Radar Score; an offer already listed organically on the same screen
+is not also shown as an ad; there is at most one ad per merchant per response; nobody is billed for their own traffic.
+
+**Targeting is contextual only:** the city, the words typed into search, and the category filter. No name, contacts, history or
+precise location. The only identifier is a random per-install number used for frequency and abuse limits. (If you add a
+third-party network, this stops being true; see section 6.)
+
+**How it is priced.** The merchant chooses one of:
+
+| Model | Pays | Placeholder limits (default) |
+|---|---|---|
+| CPM | per 1,000 counted views | Rs 100 to 1,000 (250) |
+| CPC | per counted tap | Rs 5 to 100 (15) |
+
+plus a **total budget** (Rs 500 to 100,000), a **daily limit** (at least Rs 100, at most the budget), a **duration** (1 to 30 days,
+never beyond the offer's end) and at most **3 running boosts** per merchant. Funds come from a prepaid **ad balance** (top-ups Rs 500
+to 200,000). Starting a boost reserves the budget; spend is metered in **milli-paisa** so a Rs 250 CPM view (25 paisa) is exact.
+All of these numbers live in `AdPricing` and are **launch placeholders to tune from real data**.
+
+**Who wins a slot.** Candidates are ordered by *expected revenue per view*, so CPM and CPC bids compete fairly (a CPC bid is
+turned into a per-view figure with a smoothed tap-rate estimate that starts at 2 taps in 100 views), then multiplied by a
+quality factor from the offer's Radar Score (0.6 to 1.0, so a weak deal earns less than its bid) and a pacing factor (down to 0.25
+once most of the daily limit is spent). Ties break by campaign id.
+
+**What is counted and billed.** A *view* counts after the ad has been on screen for 1 second (`AdPolicy.VIEW_DWELL_MS`); a *tap*
+counts only on an ad that was already counted as viewed. Billing is by **decision token**: each ad the server returns carries a
+token valid 30 minutes; the first impression and the first tap per token are billable, repeats are not. Server-side caps per
+device per campaign per day: 6 views, 3 taps (the app itself stops after 3 views). The merchant's own views and taps never
+bill. Events queue on the device while offline and are sent later; a token that expired by then is ignored.
+
+## 3. Where the money is, in accounting terms
+
+Money a merchant adds is **not revenue yet**. It is a **balance you owe them in service** until their ads are delivered:
+
+```
+cash collected  =  ad balance (free)  +  budget reserved for running boosts, unspent  +  spend (earned revenue)
+```
+
+This identity holds after every operation and is a tested invariant. The admin **Ad revenue** screen shows *earned*, *cash
+collected* and *held for merchants* separately for exactly this reason. Revenue is recognised as ads are delivered; unspent
+money is refundable (decide and publish your refund policy, section 5.6). Ask your accountant how this is reported.
+
+Rounding: any sub-paisa remainder when a boost ends stays with the platform, so spend + released budget always equals the
+reserved budget.
+
+## 4. What it could earn (arithmetic, not a forecast)
+
+The real limit is **demand** (merchants willing to pay), not slots. The sums below only show how the placeholder prices behave.
+
+- One counted view at the default CPM costs Rs 0.25. One counted tap at the default CPC costs Rs 15; at a 2 % tap rate that is Rs 0.30
+  per view, about Rs 300 per 1,000 views.
+- 10,000 daily users who each see 3 counted ad views = 30,000 views a day. If *every* one were sold at Rs 250 CPM that is Rs 7,500 a
+  day. Selling half of them is half of that. A new marketplace in one city will start far below this.
+- A merchant spending the default Rs 2,000 budget over 7 days buys about 8,000 views at Rs 250 CPM.
+
+What to track from day one: fill rate (slots served vs. empty), views, tap rate, revenue per 1,000 views (shown on the admin screen),
+merchant repeat rate, and merchant ROI (redemptions of boosted offers vs. before). Pricing should follow those numbers, not the
+placeholders.
+
+## 5. How to collect the revenue
+
+### 5.1 Before you can invoice anyone (outside the code)
+
+Check each item with an accountant or lawyer; requirements and rates change.
+
+1. **A business that can legally receive money**: a registered entity or sole proprietorship, a National Tax Number (NTN) and a
+   business bank account with an **IBAN** (Raast settles to an IBAN/alias).
+2. **Tax registration for services.** Advertising is a service, and services are taxed by the provinces. For a Lahore business that is the
+   Punjab Revenue Authority (PRA) under the Punjab Sales Tax on Services Act, 2012. The standard provincial services rate for Punjab is
+   reported as 16 %, but **the rate for advertising services and whether withholding applies to you must be confirmed in the current
+   Second Schedule and PRA notifications**; the sources found (2012 to 2026, mixed) did not give one clear current figure. Merchants
+   registered for sales tax may also be required to withhold. Issue proper tax invoices.
+3. **Terms** merchants accept: ad policy (what may be promoted), refund policy for unspent balance, invalid-traffic policy, data use. The
+   in-app copy in *About → Ads* describes the consumer side; the merchant terms are yours to write.
+4. **Privacy policy** and the store questionnaires (Google Play *Data safety*, Apple *App Privacy*) that match what the app really does.
+
+### 5.2 Ways to take the money (Pakistan)
+
+| Method | How it works | Notes |
+|---|---|---|
+| **Raast P2M** (QR, alias, IBAN, Request to Pay) | The State Bank's merchant-payment scheme: businesses accept payments by QR code, Raast alias, IBAN or Request to Pay; settlement goes to the business's account. Your bank or wallet issues the Raast QR. | Fits a small team best: no gateway contract needed for a manual or semi-manual start. Banks have described **0 % merchant fee** and quick settlement, but an SBP circular records that this rested on a government subsidy for 1 Sep 2025 to 30 Jun 2026. **That window has passed unless it was extended: confirm the current fee and settlement time with your bank.** |
+| **Wallets** (JazzCash, Easypaisa) | Each offers a merchant account and a payment gateway / API; merchants pay from their wallet. | Reach is wide; each needs its own merchant onboarding, integration and reconciliation. Some aggregators wrap several wallets and cards behind one API. |
+| **Cards** via a licensed payment gateway (PayFast, Safepay, Paymob and others) | Hosted checkout or API; the gateway settles to your bank minus its fee. | Onboarding can take time and paperwork. Fees and settlement terms are in each provider's contract: **not verified here**. |
+| **Bank transfer / invoice** | The merchant pays into your IBAN against an invoice; you credit their balance after you see the money. | Zero integration. This is the right **first** step. |
+
+Vendor blogs in the search results gave positioning, not authoritative terms. Get each provider's current documentation, fee
+schedule and sandbox before choosing.
+
+### 5.3 A sensible order
+
+1. **Manual (no payment code).** Merchants ask to boost; you send an invoice; they pay by Raast/bank transfer; an admin credits their
+   ad balance after the money lands. This needs one thing the demo does not have: an **admin "credit balance" action** on the real
+   backend that writes the same `TopUp` ledger entry (with the bank reference as its key). Use this to learn pricing with a few merchants.
+2. **Hosted checkout.** The merchant is sent to the provider's page to pay; the provider calls your **webhook**; you credit the ledger.
+3. **Self-serve in the app/portal** once volume justifies the integration and support load.
+
+### 5.4 The rule for crediting a balance
+
+The app already follows the right shape: a top-up carries an **idempotency key** (`TopUpRequest.idempotencyKey`) that stays the same
+across retries and changes when the amount or method changes, so a dropped connection can never credit twice.
+
+In the real backend:
+
+- **Credit the ledger only when the provider confirms the payment**, from a **verified server-to-server webhook** (check the
+  signature; never trust the app saying "paid"). Use the provider's payment reference as the idempotency key.
+- Store the provider reference, amount, status and timestamps; **reconcile daily** against the provider's report and your bank statement.
+- Treat a late, duplicated or out-of-order webhook as normal: re-applying the same reference must do nothing.
+- Never credit more than was actually received; handle chargebacks and refunds as ledger entries, not edits.
+
+### 5.5 Where merchants should pay: do not assume in-app is allowed
+
+Google Play requires its own billing for many in-app purchases, with listed exceptions (for example physical goods and services,
+and apps where purchases cannot be made in the app), and bars steering users to other payment methods. Apple has its own rules and
+exceptions, and developer reports show App Review treating business-account sign-up and outside payments strictly. **I could not
+find an official statement that covers a business buying advertising inside a consumer app, so do not assume an exception.**
+The safest design until you have confirmed it with Google and Apple (or asked App Review) is to **take merchant payments
+outside the consumer app**: invoice, bank/Raast payment, or a web merchant portal, and keep the in-app Boost screen to showing
+balance and managing campaigns. Read the current policies before submitting.
+
+### 5.6 Refunds, disputes and records
+
+- Publish when unspent balance is refundable and how (original method, minus any fees), and how long it takes.
+- Keep: invoices, the ledger, provider references, webhook logs, and the delivery log behind every billed view or tap. A merchant
+  who disputes a charge should be answerable from those records. The `LedgerEntry` list shown on the ad balance screen is the
+  merchant-facing view of the same data.
+- Invalid or suspicious traffic should be credited back, not argued about.
+
+## 6. Other revenue (not built)
+
+- **Third-party ad networks (e.g. AdMob).** Not added: its SDKs come from Google's Maven repository, which this sandbox could not
+  reach, so any code would have been unchecked. To add it: the Android SDK and app ID in the manifest, Google's iOS SDK, a consent
+  flow where required, and a small `expect`/`actual` ad composable in an ad slot. Two warnings. **It breaks the privacy promise in
+  *About → Ads***: networks use advertising identifiers, so the About text, privacy policy and store data-safety forms must change
+  first. And its ads are not Boosts: they would need their own, clearly separate, label. Google's help describes monthly payments
+  once earnings pass a threshold that depends on the reporting currency, with electronic funds transfer, wire transfer, cheque and
+  other methods varying by country: check the *Payments* page of your own AdMob account for what is available to you (third-party
+  guides state different Pakistan thresholds; none came from Google).
+- **Affiliate links.** The data model already has an *affiliate listing* source type. Click tracking, network contracts and
+  disclosure are not built.
+- **Merchant subscriptions** (a paid plan with analytics or more boosts) are not built.
+
+## 7. Going from this demo to real money
+
+1. **Build the real ad server.** `AdServer.kt` is a specification: the endpoints are in [API.md](API.md), the behaviour is pinned by
+   `AdTests.kt` (32 tests). A real service needs a database with atomic ledger writes, per-merchant locking around reserve/release,
+   signed or authenticated event delivery (the mock trusts the client-supplied `deviceId`), and **invalid-traffic detection** beyond
+   the simple per-device caps. Billing must be reproducible from stored events.
+2. **Connect payments** (5.2 to 5.4) and remove the mock "everything succeeds" top-up.
+3. **Add an admin ad-review step if you want one:** boosts reuse reviewed offers, so there is no creative to review, but you may want
+   to block categories or merchants.
+4. **Remove demo-only pieces from release builds:** `POST /v1/dev/ad-traffic`, the *Simulate some traffic* button, and the seeded
+   campaigns.
+5. **Fix the placeholders** in `AdPricing` from real data; review the tax, terms and privacy items in 5.1.
+6. **Run the UI.** The Boost, ad balance and revenue screens compile but have never been rendered; follow the first-run checklist in
+   [TESTING.md](TESTING.md) on a real device.
+
+## 8. Sources and what is unverified
+
+Used for section 5 (accessed Dec 2026; confirm before relying on any of it):
+
+- State Bank of Pakistan, [Raast P2M](https://www.sbp.org.pk/dfs/Raast-P2M.html) and
+  [PSPOD circular 03 of 2025](https://www.sbp.org.pk/circulars/pspod-circular-no-03-of-2025) (the fee subsidy window)
+- Bank Alfalah, [Raast P2M QR](https://bankalfalah.com/business-banking/retail-payment-solution/raast-p2m-qr/) (bank marketing page)
+- Payoneer, [guide to payment gateways in Pakistan](https://www.payoneer.com/resources/business/guide-to-payment-gateways-in-pakistan/) (vendor blog)
+- Punjab Revenue Authority, [rules and schedules](https://reg.pra.punjab.gov.pk/);
+  EY, [Punjab services tax notification, Oct 2023](https://taxnews.ey.com/news/2023-1638)
+- Google, [AdMob payments help](https://support.google.com/admob/answer/2772208)
+- Google Play, [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738);
+  Apple, [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+
+**Not verified:** gateway fees and settlement times; the current advertising sales-tax rate; whether withholding applies to
+you; the AdMob threshold and payment methods for Pakistan; whether either app store allows merchants to buy ads inside the app;
+anything about running this as a company (registration, FBR obligations, SBP rules for holding customer prepayments). The
+last one matters: **holding merchants' prepaid balances may carry regulatory obligations; ask a lawyer before taking real money
+into a balance.**

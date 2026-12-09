@@ -1,31 +1,35 @@
-# Publishing this repository to GitHub
+# Getting these changes into your GitHub repository
 
-The project was committed locally (branch `main`) but could not be pushed from the authoring session, because the session had no
-working GitHub credentials. To put it on your GitHub account, run one of these from the project root.
+The repository already lives at `Fareed7331166/DealRadar`. The ads / monetization work was made on top of your latest commit (`2c51eed`,
+"misc") on a branch called `claude/ads-monetization`, but it could not be pushed from the authoring session: the Claude GitHub App is not
+installed on that repository, so the push was refused. Pick one of these.
 
-## With the GitHub CLI
+## A. Apply the patch (keeps history)
 
-```bash
-gh auth login                                   # once, if you aren't signed in
-gh repo create DealRadar --private --source=. --remote=origin --push
-```
-
-## With plain git
-
-1. Create an empty repository named `DealRadar` on github.com (no README, no .gitignore, no licence).
-2. Then:
+From your clone, on `main` at `2c51eed`:
 
 ```bash
-git remote add origin https://github.com/<your-username>/DealRadar.git     # or the SSH URL
-git push -u origin main
+git checkout -b claude/ads-monetization
+git am path/to/0001-ads-monetization.patch      # applies the commit as it was made
+git push -u origin claude/ads-monetization
 ```
 
-## If you start from the zip instead
+If `git am` complains (for example about line endings on Windows), use `git apply --3way` and commit yourself:
 
 ```bash
-unzip DealRadar-source.zip && cd DealRadar
-git init -b main && git add -A && git commit -m "Initial commit"
-# then either of the two flows above
+git config core.autocrlf false                  # or keep yours, but then expect "CRLF will be replaced" warnings
+git apply --3way path/to/0001-ads-monetization.patch
+git add -A && git commit -m "Add ads (Boost), ad balance, revenue report and monetization docs"
 ```
+
+## B. Copy the files from the zip
+
+Unzip `DealRadar-ads-source.zip` over your working copy (it contains the whole project, without build output or `.git`), review with
+`git status` / `git diff`, then commit.
+
+## C. Let Claude push next time
+
+Install the Claude GitHub App on the repository (GitHub → Settings → Applications, or the install link Claude gives you) and start a new
+session with this repository attached.
 
 Pick a licence before making the repository public; none is included.

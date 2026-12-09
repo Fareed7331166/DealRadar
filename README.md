@@ -7,7 +7,7 @@ It runs entirely against a **built-in mock server** (a contract-first `/v1` API 
 so every flow works with no backend, and every state can be demonstrated from the in-app developer tools.
 
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
-> and tested (99 tests passing); the Compose UI is type-checked but has **never been run**; the Android and iOS projects
+> and tested (142 tests passing); the Compose UI is type-checked but has **never been run**; the Android and iOS projects
 > are written but have **never been built**.
 
 ---
@@ -19,14 +19,16 @@ SDK or macOS. That decides what could be checked:
 
 | Part | State | Evidence |
 |---|---|---|
-| `:core` (domain, data, repos, view-models, DI, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 99 tests, 0 failures |
+| `:core` (domain, data, repos, view-models, DI, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 142 tests, 0 failures |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
 | `RenderSmokeTest` (offscreen screenshots of every screen) | **Written and compiles; never executed** | Opt-in: `./gradlew :shared:desktopTest -Pdealradar.render=true`. Expect to tune its settle times. |
-| Android (`androidApp`, `core/androidMain`, `shared/androidMain`) | **Unverified: never compiled** | No Android SDK / Google Maven. AGP, `androidx.activity` and the `com.android.kotlin.multiplatform.library` DSL are from memory. |
+| Android (`androidApp`, `core/androidMain`, `shared/androidMain`) | **Unverified: never compiled** | No Android SDK / Google Maven. AGP and `androidx.activity` versions are from memory. `android-target.gradle` now uses `com.android.library` + `androidTarget()` (as in the repository you pushed); I have not built it. |
+| Ads UI (Boost form, ad balance, revenue, sponsored cards) | **Compiles on desktop; never run** | Same limitation as the rest of `:shared`. The ad rules, ledger and view-models behind it are tested (43 tests). |
+| Payments (ads) | **Mock only: no real money moves** | See [docs/MONETIZATION.md](docs/MONETIZATION.md) for what real collection needs |
 | iOS (`iosApp`, `core/iosMain`, `shared/iosMain`) | **Unverified: never compiled** | No macOS. The CoreLocation / UIKit / UserNotifications interop in particular will probably need small fixes. |
 | Gradle wrapper | Generated (8.14.3); its download was not exercised | |
-| Urdu translation | **First pass, no native-speaker review** | ~440 strings; 13 long paragraphs are left in English |
+| Urdu translation | **First pass, no native-speaker review** | ~510 strings; 31 strings (mostly long explanatory paragraphs and developer-tool text) are left in English |
 
 **Version choice:** Kotlin 2.1.21 and Compose Multiplatform 1.8.2 are the newest versions that could be resolved from
 Maven Central alone. On a normal machine you can bump them (see `gradle/libs.versions.toml`; keep Kotlin, the Compose
@@ -82,6 +84,11 @@ Added on top:
   with a suggested alert target.
 - **Transparent Radar Score** with its five components shown (discount depth, verification, freshness, closeness, popularity), and *honest-discount* rules (a headline "% off" is shown only when it can
   be derived honestly; sponsored listings are labelled and never boosted).
+- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots on Home and in search, from a
+  prepaid ad balance (CPM or CPC, budget, daily limit, pause/stop with unused budget returned). Ads are contextual only (city,
+  search words, category), never change ranking or the Radar Score, and can be hidden. An admin revenue screen separates
+  earned revenue from cash held for merchants. **Payments are mocked**; [docs/MONETIZATION.md](docs/MONETIZATION.md) explains how to
+  collect real revenue.
 - **Alerts inbox** with a 4-pushes-a-day cap, quiet hours and an optional daily digest.
 - **Wallet / pass**: real scannable QR codes (built-in encoder), single-use codes (`DR-XXXX-XXXX`), live redeemed state.
 - Reminders before a deal ends, report-a-problem flow, share text, undo on removals, fuzzy search with suggestions and
@@ -99,6 +106,7 @@ Added on top:
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
 | [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, moving to a real backend |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
+| [docs/MONETIZATION.md](docs/MONETIZATION.md) | The ads product, how money flows, **how to collect revenue** (payments, tax, app-store rules), what is mock, what to build next |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colour tokens with measured contrast, type, spacing, motion, components, i18n/RTL, accessibility gaps |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, commands, layout, conventions, recipes, troubleshooting |
 | [docs/TESTING.md](docs/TESTING.md) | Test inventory, harness, patterns, what is *not* covered, first-run QA checklist |
@@ -130,11 +138,11 @@ androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host
 
 ### Tests (all in `:core`)
 
-73 tests in `commonTest` (pure logic): offer visibility and honest-discount rules, Radar Score, search and product matching,
+105 tests in `commonTest` (pure logic; 32 of them cover the ad rules and the ad API): offer visibility and honest-discount rules, Radar Score, search and product matching,
 alert evaluator, price insight, offer validation, QR encoder, and the `/v1` API contract (rate limits, merchant lifecycle,
-single-use codes, OTP). 26 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
+single-use codes, OTP). 37 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
 expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,
-sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem) and app startup.
+sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report) and app startup.
 
 ---
 
@@ -149,6 +157,7 @@ sign-in, onboarding, account deletion, merchant editor → admin approval, cashi
 1. **Build and run it** on an emulator/device and a Mac: the UI and the Android/iOS code have never executed.
 2. **Session token storage.** The mock stage keeps the session token in the app database. Move it to the Android Keystore /
    iOS Keychain (see the note on `AuthRepository`).
-3. **Real backend.** Replace the mock engine; the OTP is a fixed demo value.
+3. **Real backend.** Replace the mock engine; the OTP is a fixed demo value. The ad server and wallet ledger must be re-implemented
+   there too, with real payment collection ([docs/MONETIZATION.md](docs/MONETIZATION.md) §5 and §7).
 4. **Urdu review** by a native speaker, and translate the remaining long paragraphs.
 5. Release signing and minification for Android; app icon and launch assets for iOS.

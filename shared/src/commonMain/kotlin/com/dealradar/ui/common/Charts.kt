@@ -142,14 +142,19 @@ fun Sparkline(values: List<Long>, modifier: Modifier = Modifier, color: Color = 
 
 /** Grouped daily bars for the merchant dashboard (views / saves / redemptions share one chart; one series at a time). */
 @Composable
-fun BarChart(days: List<DailyStat>, series: (DailyStat) -> Int, color: Color, modifier: Modifier = Modifier.fillMaxWidth().height(140.dp)) {
+fun BarChart(days: List<DailyStat>, series: (DailyStat) -> Int, color: Color, modifier: Modifier = Modifier.fillMaxWidth().height(140.dp)) =
+    DayBars(days.map { series(it).toLong() }, color, modifier)
+
+/** Same chart for any daily series, oldest first, the last bar being today. */
+@Composable
+fun DayBars(values: List<Long>, color: Color, modifier: Modifier = Modifier.fillMaxWidth().height(140.dp)) {
     val measurer = rememberTextMeasurer()
     val dim = Dr.c.textFaint
     val grid = Dr.c.border
     val today = tr("Today")
     Canvas(modifier) {
-        if (days.isEmpty()) return@Canvas
-        val values = days.map(series)
+        if (values.isEmpty()) return@Canvas
+        val days = values
         val max = values.max().coerceAtLeast(1)
         val bottom = size.height - 18.dp.toPx(); val top = 6.dp.toPx()
         drawLine(grid, Offset(0f, bottom), Offset(size.width, bottom), 1f)

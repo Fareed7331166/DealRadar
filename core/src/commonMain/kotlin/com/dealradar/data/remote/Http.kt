@@ -2,7 +2,16 @@ package com.dealradar.data.remote
 
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdEventBatch
+import com.dealradar.domain.model.AdEventResult
+import com.dealradar.domain.model.AdRequest
+import com.dealradar.domain.model.AdResponse
+import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.RevenueReport
+import com.dealradar.domain.model.TopUpRequest
+import com.dealradar.domain.model.WalletView
 import com.dealradar.domain.model.MerchantStats
 import com.dealradar.domain.model.Offer
 import com.dealradar.domain.model.OfferDraftInput
@@ -96,6 +105,15 @@ fun mockHttpEngine(backend: MockBackend, conditions: NetworkConditions): HttpCli
                 "resume" -> ok<Offer>(AppJson.encodeToString(backend.setPaused(principal, path[2], false)))
                 else -> throw BackendError(404, "not_found", "Unknown action.")
             }
+            // ads
+            method == HttpMethod.Post && path == listOf("ads", "decide") -> ok<AdResponse>(AppJson.encodeToString(backend.decideAds(AppJson.decodeFromString<AdRequest>(bodyText))))
+            method == HttpMethod.Post && path == listOf("ads", "events") -> ok<AdEventResult>(AppJson.encodeToString(backend.recordAdEvents(principal, AppJson.decodeFromString<AdEventBatch>(bodyText))))
+            method == HttpMethod.Get && path == listOf("merchant", "wallet") -> ok<WalletView>(AppJson.encodeToString(backend.merchantWallet(principal)))
+            method == HttpMethod.Post && path == listOf("merchant", "wallet", "topups") -> ok<WalletView>(AppJson.encodeToString(backend.topUp(principal, AppJson.decodeFromString<TopUpRequest>(bodyText))))
+            method == HttpMethod.Get && path == listOf("merchant", "campaigns") -> ok<List<AdCampaign>>(AppJson.encodeToString(backend.merchantCampaigns(principal)))
+            method == HttpMethod.Post && path == listOf("merchant", "campaigns") -> ok<AdCampaign>(AppJson.encodeToString(backend.createCampaign(principal, AppJson.decodeFromString<CampaignInput>(bodyText))))
+            method == HttpMethod.Post && path.size == 4 && path[0] == "merchant" && path[1] == "campaigns" -> ok<AdCampaign>(AppJson.encodeToString(backend.campaignAction(principal, path[2], path[3])))
+            method == HttpMethod.Get && path == listOf("admin", "revenue") -> ok<RevenueReport>(AppJson.encodeToString(backend.adminRevenue(principal)))
             method == HttpMethod.Post && path == listOf("merchant", "redeem") -> ok<Redemption>(AppJson.encodeToString(backend.merchantRedeem(principal, AppJson.decodeFromString<CodeRequest>(bodyText).code)))
             // admin
             method == HttpMethod.Get && path == listOf("admin", "review-queue") -> ok<List<Offer>>(AppJson.encodeToString(backend.adminQueue(principal)))
@@ -104,6 +122,7 @@ fun mockHttpEngine(backend: MockBackend, conditions: NetworkConditions): HttpCli
                 ok<Offer>(AppJson.encodeToString(backend.adminReview(principal, path[2], r.decision, r.note)))
             }
             method == HttpMethod.Post && path == listOf("dev", "tick") -> { backend.devTick(); none() }
+            method == HttpMethod.Post && path == listOf("dev", "ad-traffic") -> { backend.devAdTraffic(); none() }
             else -> throw BackendError(404, "not_found", "No such endpoint: ${method.value} /${seg.joinToString("/")}")
         }
     } catch (e: BackendError) {
@@ -175,5 +194,16 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: () -> 
     override suspend fun adminQueue(): List<Offer> = get("admin/review-queue")
     override suspend fun adminReview(id: String, decision: ReviewDecision, note: String): Offer = send(HttpMethod.Post, "admin/review/$id", ReviewRequest(decision, note))
 
+    override suspend fun decideAds(req: AdRequest): AdResponse = send(HttpMethod.Post, "ads/decide", req)
+    override suspend fun recordAdEvents(batch: AdEventBatch): AdEventResult = send(HttpMethod.Post, "ads/events", batch)
+    override suspend fun merchantWallet(): WalletView = get("merchant/wallet")
+    override suspend fun topUp(req: TopUpRequest): WalletView = send(HttpMethod.Post, "merchant/wallet/topups", req)
+    override suspend fun merchantCampaigns(): List<AdCampaign> = get("merchant/campaigns")
+    override suspend fun createCampaign(input: CampaignInput): AdCampaign = send(HttpMethod.Post, "merchant/campaigns", input)
+    override suspend fun campaignAction(id: String, action: String): AdCampaign =
+        AppJson.decodeFromString(exec(HttpMethod.Post, "merchant/campaigns/$id/$action", body = "{}").bodyAsText())
+    override suspend fun adminRevenue(): RevenueReport = get("admin/revenue")
+
     override suspend fun devTick() { exec(HttpMethod.Post, "dev/tick", body = "{}") }
+    override suspend fun devAdTraffic() { exec(HttpMethod.Post, "dev/ad-traffic", body = "{}") }
 }

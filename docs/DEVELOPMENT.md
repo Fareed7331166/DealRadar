@@ -15,7 +15,7 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (99 tests)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (142 tests)
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
 DEALRADAR_DB=:memory: ./gradlew :shared:desktopRun   # same, with a throwaway database
@@ -40,12 +40,12 @@ If you work on Android, put `sdk.dir=/path/to/Android/sdk` in `local.properties`
 ```
 core/                       Compose-free Kotlin Multiplatform library (JVM "desktop", Android, iOS)
   commonMain/kotlin/com/dealradar/
-    domain/model/           Models.kt (Offer, Merchant, Product, Redemption, …), Draft.kt (merchant input)
+    domain/model/           Models.kt (Offer, Merchant, Product, Redemption, …), Draft.kt (merchant input), Ads.kt (campaigns, wallet, revenue)
     domain/logic/           pure rules: OfferRules, DealScore, SearchEngine, ProductMatcher, AlertEvaluator, PriceInsights,
-                            OfferValidator, Nearby, GeoAndFormat, QrCode
-    data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), MockBackend.kt, SeedData.kt
+                            OfferValidator, Nearby, GeoAndFormat, QrCode, AdEngine (AdPolicy, AdPricing, AdBilling, AdEngine)
+    data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), MockBackend.kt, AdServer.kt, SeedData.kt
     data/local/             LocalStore.kt over the SQLDelight schema in commonMain/sqldelight/.../DealRadarDb.sq
-    data/repo/              Catalog / User / Merchant repositories (cache-first StateFlows)
+    data/repo/              Catalog / User / Merchant / Ads repositories (cache-first StateFlows)
     presentation/           view-models, Navigator and Route
     platform/               Platform.kt: interfaces + expect declarations
     di/                     CoreModule, PresentationModule, AppStart (createAppKoin)
@@ -106,6 +106,11 @@ nothing breaks if you skip it.
 3. Update `docs/API.md`, and add a test in `ApiTests.kt`.
 4. Call it from a repository, not directly from a screen.
 
+### Change ad prices, limits or placement
+
+All the numbers are in `AdPolicy` (placement, caps, view dwell) and `AdPricing` (bid, budget, top-up and duration limits) in `domain/logic/AdEngine.kt`. Change them
+there, update `AdTests.kt`, and keep [docs/PRODUCT_RULES.md](PRODUCT_RULES.md) §10 and [docs/MONETIZATION.md](MONETIZATION.md) in step.
+
 ### Change a product rule
 
 Edit the rule in `domain/logic`, update or add the test in `LogicTests.kt`, and update `docs/PRODUCT_RULES.md` and any user-facing explanation (About
@@ -126,8 +131,8 @@ default is safe.
 
 All versions are in `gradle/libs.versions.toml`. Keep Kotlin, the Compose compiler plugin (same version as Kotlin) and Compose Multiplatform aligned, then run
 `:core:desktopTest` and `:shared:compileKotlinDesktop`. The AGP and `androidx.activity` versions were never resolved in the authoring environment; if sync
-complains, bump them. The Android library DSL in `core/android-target.gradle` and `shared/android-target.gradle` is also unverified; check the current
-Android KMP plugin docs if it fails.
+complains, bump them. The Android library DSL in `core/android-target.gradle` and `shared/android-target.gradle` (`com.android.library` + `androidTarget()`, as in the repository you
+pushed) has not been built by the authoring sandbox; check the current Android KMP plugin docs if sync fails.
 
 ### Go to a real backend
 

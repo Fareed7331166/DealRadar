@@ -10,7 +10,9 @@ import com.dealradar.domain.logic.FieldError
 import com.dealradar.domain.logic.OfferRules
 import com.dealradar.domain.logic.OfferValidator
 import com.dealradar.domain.logic.Pkt
+import com.dealradar.domain.model.AdCampaign
 import com.dealradar.domain.model.Branch
+import com.dealradar.domain.model.CampaignState
 import com.dealradar.domain.model.Discount
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.MerchantStats
@@ -49,7 +51,15 @@ data class MerchantState(
     val offers: List<Offer> = emptyList(),
     val stats: MerchantStats? = null,
     val busyId: String? = null,
+    val campaigns: List<AdCampaign> = emptyList(),
+    /** Free ad balance; null until it has loaded. */
+    val adBalance: Money? = null,
 ) {
+    val runningBoosts get() = campaigns.filter { it.state != CampaignState.Ended }
+    val endedBoosts get() = campaigns.filter { it.state == CampaignState.Ended }
+    /** Live offers that don't already have a running boost. */
+    val boostable get() = live.filter { o -> runningBoosts.none { it.offerId == o.id } }
+
     val needsAction get() = offers.filter { it.state == OfferState.ChangesRequested || it.state == OfferState.Rejected }
     val live get() = offers.filter { it.state == OfferState.Active || it.state == OfferState.Approved }
     val drafts get() = offers.filter { it.state == OfferState.Draft }
@@ -75,7 +85,9 @@ class MerchantViewModel(
             data.update { it.copy(loading = true, error = null) }
             try {
                 val offers = repo.offers(); val stats = repo.stats()
-                data.update { it.copy(loading = false, offers = offers.sortedByDescending { o -> o.createdAt }, stats = stats) }
+                val campaigns = runCatching { repo.campaigns() }.getOrDefault(emptyList())
+                val balance = runCatching { repo.wallet().balance }.getOrNull()
+                data.update { it.copy(loading = false, offers = offers.sortedByDescending { o -> o.createdAt }, stats = stats, campaigns = campaigns, adBalance = balance) }
             } catch (e: Exception) { data.update { it.copy(loading = false, error = e.userMessage()) } }
         }
     }
@@ -94,6 +106,18 @@ class MerchantViewModel(
         scope.launch {
             data.update { it.copy(busyId = id) }
             try { block(); bus.show(ok, UiMessage.Kind.Success); reload() } catch (e: Exception) { bus.show(e.userMessage(), UiMessage.Kind.Error) }
+            data.update { it.copy(busyId = null) }
+        }
+    }
+
+    fun boostAction(c: AdCampaign, action: String) {
+        scope.launch {
+            data.update { it.copy(busyId = c.id) }
+            try {
+                repo.campaignAction(c.id, action)
+                bus.show(when (action) { "pause" -> "Boost paused"; "resume" -> "Boost resumed"; else -> "Boost stopped. Unused budget is back in your ad balance." }, UiMessage.Kind.Success)
+                reload()
+            } catch (e: Exception) { bus.show(e.userMessage(), UiMessage.Kind.Error) }
             data.update { it.copy(busyId = null) }
         }
     }

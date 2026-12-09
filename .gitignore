@@ -14,3 +14,6 @@ xcuserdata/
 .DS_Store
 # Source zips produced for sharing
 dist/
+
+# JVM crash logs
+hs_err_pid*.log

@@ -6,7 +6,16 @@ import com.dealradar.domain.logic.SearchDoc
 import com.dealradar.domain.logic.SearchEngine
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdEventBatch
+import com.dealradar.domain.model.AdEventResult
+import com.dealradar.domain.model.AdRequest
+import com.dealradar.domain.model.AdResponse
+import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.RevenueReport
+import com.dealradar.domain.model.TopUpRequest
+import com.dealradar.domain.model.WalletView
 import com.dealradar.domain.model.Discount
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.ItemCondition
@@ -54,6 +63,7 @@ class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.b
     private val rnd = Random(2026)
     private var idCounter = 1000
     private var tickCount = 0
+    private val ads = AdServer(clock, s, ::nextId)
 
     private fun now() = clock()
     private fun nextId(prefix: String) = "${prefix}_${++idCounter}"
@@ -265,6 +275,33 @@ class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.b
         }
         return o.copy(state = next).also { s.offers[i] = it }
     }
+
+    // ---- ads -----------------------------------------------------------------------------------------------------
+
+    fun decideAds(req: AdRequest): AdResponse = ads.decide(req)
+
+    /** Anonymous callers may report events; a signed-in merchant's own traffic is never billed. */
+    fun recordAdEvents(p: Principal, batch: AdEventBatch): AdEventResult =
+        ads.record(batch, if (p.role == Principal.Role.Merchant) p.merchantId else null)
+
+    fun merchantWallet(p: Principal): WalletView = ads.wallet(mine(p))
+    fun topUp(p: Principal, req: TopUpRequest): WalletView = ads.topUp(mine(p), req)
+    fun merchantCampaigns(p: Principal): List<AdCampaign> = ads.campaignsOf(mine(p))
+    fun createCampaign(p: Principal, input: CampaignInput): AdCampaign = ads.create(mine(p), input)
+
+    fun campaignAction(p: Principal, id: String, action: String): AdCampaign {
+        val mid = mine(p)
+        return when (action) {
+            "pause" -> ads.setPaused(mid, id, true)
+            "resume" -> ads.setPaused(mid, id, false)
+            "stop" -> ads.stop(mid, id)
+            else -> throw BackendError(404, "not_found", "Unknown action.")
+        }
+    }
+
+    fun adminRevenue(p: Principal): RevenueReport { require(p, Principal.Role.Admin); return ads.report() }
+
+    fun devAdTraffic() = ads.simulateTraffic()
 
     // ---- admin ---------------------------------------------------------------------------------------------------
 

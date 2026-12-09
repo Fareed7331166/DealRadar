@@ -2,7 +2,16 @@ package com.dealradar.data.remote
 
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdEventBatch
+import com.dealradar.domain.model.AdEventResult
+import com.dealradar.domain.model.AdRequest
+import com.dealradar.domain.model.AdResponse
 import com.dealradar.domain.model.Branch
+import com.dealradar.domain.model.CampaignInput
+import com.dealradar.domain.model.RevenueReport
+import com.dealradar.domain.model.TopUpRequest
+import com.dealradar.domain.model.WalletView
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.OfferDraftInput
 import com.dealradar.domain.model.Merchant
@@ -38,7 +47,17 @@ import kotlinx.serialization.Serializable
  *   POST /v1/merchant/redeem   {code}                -> Redemption
  *   admin (role=admin):
  *   GET  /v1/admin/review-queue | POST /v1/admin/review/{id} {decision,note}
+ *   GET  /v1/admin/revenue                           -> RevenueReport
+ *   ads (consumer, anonymous allowed, contextual only):
+ *   POST /v1/ads/decide        AdRequest             -> AdResponse
+ *   POST /v1/ads/events        AdEventBatch          -> AdEventResult   (impressions and taps; this is what is billed)
+ *   merchant ads (role=merchant):
+ *   GET  /v1/merchant/wallet                         -> WalletView
+ *   POST /v1/merchant/wallet/topups  TopUpRequest    -> WalletView      (idempotent on idempotencyKey; 402 never, 422 on bad amount)
+ *   GET  /v1/merchant/campaigns | POST /v1/merchant/campaigns CampaignInput -> AdCampaign  (402 insufficient_funds)
+ *   POST /v1/merchant/campaigns/{id}/pause | /resume | /stop
  *   dev: POST /v1/dev/tick   (mock only: simulates market price movement)
+ *        POST /v1/dev/ad-traffic (mock only: simulated impressions and taps through the real metering path)
  */
 interface DealRadarApi {
     suspend fun feed(city: String, category: Category?, cursor: String?, limit: Int): FeedPage
@@ -62,7 +81,18 @@ interface DealRadarApi {
     suspend fun adminQueue(): List<Offer>
     suspend fun adminReview(id: String, decision: ReviewDecision, note: String): Offer
 
+    // ---- ads ----
+    suspend fun decideAds(req: AdRequest): AdResponse
+    suspend fun recordAdEvents(batch: AdEventBatch): AdEventResult
+    suspend fun merchantWallet(): WalletView
+    suspend fun topUp(req: TopUpRequest): WalletView
+    suspend fun merchantCampaigns(): List<AdCampaign>
+    suspend fun createCampaign(input: CampaignInput): AdCampaign
+    suspend fun campaignAction(id: String, action: String): AdCampaign
+    suspend fun adminRevenue(): RevenueReport
+
     suspend fun devTick()
+    suspend fun devAdTraffic()
 }
 
 @Serializable data class FeedPage(val offers: List<Offer>, val nextCursor: String?, val serverTime: Instant)

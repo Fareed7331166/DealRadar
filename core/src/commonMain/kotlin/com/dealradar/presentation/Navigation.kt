@@ -24,6 +24,10 @@ sealed interface Route {
     data class MerchantEditor(val offerId: String?) : Route
     data object MerchantRedeem : Route
     data object AdminQueue : Route
+    data class Boost(val offerId: String) : Route
+    /** [suggestedRupees] pre-fills the amount, e.g. the shortfall for a boost that needs more funds. */
+    data class Wallet(val suggestedRupees: Long? = null) : Route
+    data object AdminRevenue : Route
 }
 
 /**

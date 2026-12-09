@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -150,8 +151,9 @@ fun MerchantScreen() {
                         }
                     }
                 }
+                BoostsSection(s.adBalance, s.runningBoosts, s.endedBoosts, onAddFunds = { nav.push(Route.Wallet()) }, onAction = vm::boostAction, busyId = s.busyId)
                 Group(tr("Needs your attention"), s.needsAction, s.busyId, nav, vm, attention = true)
-                Group(tr("Live"), s.live, s.busyId, nav, vm)
+                Group(tr("Live"), s.live, s.busyId, nav, vm, boostable = s.boostable.map { it.id }.toSet())
                 Group(tr("In review"), s.inReview, s.busyId, nav, vm)
                 Group(tr("Drafts"), s.drafts, s.busyId, nav, vm)
                 Group(tr("Paused"), s.paused, s.busyId, nav, vm)
@@ -177,11 +179,11 @@ private fun Stat(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
 }
 
 @Composable
-private fun Group(title: String, offers: List<Offer>, busyId: String?, nav: Navigator, vm: MerchantViewModel, attention: Boolean = false) {
+private fun Group(title: String, offers: List<Offer>, busyId: String?, nav: Navigator, vm: MerchantViewModel, attention: Boolean = false, boostable: Set<String> = emptySet()) {
     if (offers.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader(title, subtitle = null)
-        offers.forEach { o -> MerchantOfferRow(o, busyId == o.id, attention, onEdit = { nav.push(Route.MerchantEditor(o.id)) }, onSubmit = { vm.submit(o) }, onPause = { vm.setPaused(o, it) }) }
+        offers.forEach { o -> MerchantOfferRow(o, busyId == o.id, attention, onEdit = { nav.push(Route.MerchantEditor(o.id)) }, onSubmit = { vm.submit(o) }, onPause = { vm.setPaused(o, it) }, onBoost = if (o.id in boostable) ({ nav.push(Route.Boost(o.id)) }) else null) }
     }
 }
 
@@ -202,7 +204,7 @@ private fun stateColor(s: OfferState) = when (s) {
 }
 
 @Composable
-private fun MerchantOfferRow(o: Offer, busy: Boolean, attention: Boolean, onEdit: () -> Unit, onSubmit: () -> Unit, onPause: (Boolean) -> Unit) {
+private fun MerchantOfferRow(o: Offer, busy: Boolean, attention: Boolean, onEdit: () -> Unit, onSubmit: () -> Unit, onPause: (Boolean) -> Unit, onBoost: (() -> Unit)? = null) {
     val c = stateColor(o.state)
     DrCard(Modifier.fillMaxWidth(), border = if (attention) Dr.c.warn else Dr.c.border, padding = PaddingValues(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -229,6 +231,7 @@ private fun MerchantOfferRow(o: Offer, busy: Boolean, attention: Boolean, onEdit
                     else -> {}
                 }
             }
+            if (onBoost != null) SecondaryButton(tr("Boost this offer"), onBoost, Modifier.fillMaxWidth().height(44.dp), icon = Icons.Rounded.Campaign, tint = Dr.c.violet)
         }
     }
 }

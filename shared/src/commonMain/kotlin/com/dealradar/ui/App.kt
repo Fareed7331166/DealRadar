@@ -77,7 +77,9 @@ import com.dealradar.ui.i18n.LanguageProvider
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.screens.AboutScreen
 import com.dealradar.ui.screens.AdminQueueScreen
+import com.dealradar.ui.screens.AdminRevenueScreen
 import com.dealradar.ui.screens.AlertsScreen
+import com.dealradar.ui.screens.BoostScreen
 import com.dealradar.ui.screens.CityPickerScreen
 import com.dealradar.ui.screens.CompareScreen
 import com.dealradar.ui.screens.DeckScreen
@@ -94,6 +96,7 @@ import com.dealradar.ui.screens.PassScreen
 import com.dealradar.ui.screens.RadarScreen
 import com.dealradar.ui.screens.SavedScreen
 import com.dealradar.ui.screens.SignInScreen
+import com.dealradar.ui.screens.WalletScreen
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.DealRadarTheme
 import kotlinx.coroutines.delay
@@ -183,6 +186,9 @@ private fun RouteContent(route: Route) {
         is Route.MerchantEditor -> MerchantEditorScreen(route.offerId)
         Route.MerchantRedeem -> MerchantRedeemScreen()
         Route.AdminQueue -> AdminQueueScreen()
+        is Route.Boost -> BoostScreen(route.offerId)
+        is Route.Wallet -> WalletScreen(route.suggestedRupees)
+        Route.AdminRevenue -> AdminRevenueScreen()
     }
 }
 
