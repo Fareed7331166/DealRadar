@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "977978576953",
+    "project_id": "dealradar-891f6",
+    "storage_bucket": "dealradar-891f6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977978576953:android:bfcaa60d031a6be1ba7de8",
+        "android_client_info": {
+          "package_name": "com.dealradar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCl2sqpY4gV8Wqy5bTKibMz4GETa6lUsvc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
