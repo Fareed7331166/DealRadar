@@ -9,13 +9,16 @@
 |---|---|
 | Everything | JDK 17+ (the Kotlin JVM target is 17). The Gradle wrapper (8.14.3) downloads Gradle itself on first use |
 | Desktop app and tests | nothing else |
+| The real backend (`:server`) | JDK 17+. To run it locally with no Google account: Node.js and `firebase-tools` for the Auth and Firestore emulators. To deploy: a Firebase project on Blaze, `gcloud` and `firebase-tools` (see [BACKEND.md](BACKEND.md)) |
 | Android | Android Studio or the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`), platform 36 |
 | iOS | macOS with Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) |
 
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (145 tests)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (161 tests)
+./gradlew :server:test                      # the real backend (23 tests; 5 of them need the Firebase emulators and are skipped without them)
+./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
 DEALRADAR_DB=:memory: ./gradlew :shared:desktopRun   # same, with a throwaway database
@@ -24,6 +27,17 @@ DEALRADAR_DB=:memory: ./gradlew :shared:desktopRun   # same, with a throwaway da
 ./gradlew :shared:packageDistributionForCurrentOS      # desktop installer (dmg / msi / deb); standard Compose task, not run here
 
 cd iosApp && xcodegen && open iosApp.xcodeproj         # iOS: then Run in Xcode
+```
+
+If `./gradlew` says "Permission denied" (the wrapper script may not be executable after a checkout), run `bash ./gradlew …` or `chmod +x gradlew`.
+
+Running the real backend on your machine (emulators in one terminal, the server in another) and building the apps against a backend are in [BACKEND.md](BACKEND.md):
+
+```bash
+firebase emulators:start --only auth,firestore --project demo-dealradar
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-dealradar \
+  ADMIN_PHONES=+923009990000 SEED_DEMO_DATA=true PORT=8081 ./gradlew :server:run
+./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app   # needs androidApp/google-services.json
 ```
 
 The desktop database lives in `~/.dealradar/dealradar.db`; delete it, or set `DEALRADAR_DB=:memory:`, for a clean start. Me → Developer tools →
@@ -43,7 +57,8 @@ core/                       Compose-free Kotlin Multiplatform library (JVM "desk
     domain/model/           Models.kt (Offer, Merchant, Product, Redemption, …), Draft.kt (merchant input), Ads.kt (campaigns, wallet, revenue)
     domain/logic/           pure rules: OfferRules, DealScore, SearchEngine, ProductMatcher, AlertEvaluator, PriceInsights,
                             OfferValidator, Nearby, GeoAndFormat, QrCode, AdEngine (AdPolicy, AdPricing, AdBilling, AdEngine)
-    data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), MockBackend.kt, AdServer.kt, SeedData.kt
+    data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), ApiRouter.kt (the URL table), BackendEngine.kt (the rules),
+                            AdServer.kt, EngineSnapshot.kt (state <-> documents), Live.kt (real-backend wiring, PhoneAuth), SeedData.kt
     data/local/             LocalStore.kt over the SQLDelight schema in commonMain/sqldelight/.../DealRadarDb.sq
     data/repo/              Catalog / User / Merchant / Ads repositories (cache-first StateFlows)
     presentation/           view-models, Navigator and Route
@@ -63,13 +78,19 @@ shared/                     Compose Multiplatform UI
   androidMain/ iosMain/     back handler; iOS MainViewController
   desktopTest/              RenderSmokeTest (opt-in)
 
-androidApp/                 Application + MainActivity, manifest, resources
-iosApp/                     project.yml (XcodeGen) + SwiftUI host that embeds the Compose view controller
+server/                     The real backend (JVM): Ktor + Netty, Firebase Admin SDK, Firestore
+  src/main/kotlin/com/dealradar/server/    App.kt (routes), Auth.kt (token check, roles), Persistence.kt (PersistentEngine, DocStore),
+                                           FirestoreStores.kt, Main.kt (wiring, seeding, shutdown), ServerConfig.kt, Ids.kt
+  src/test/kotlin/com/dealradar/server/    contract, persistence, real-HTTP, production-mode and emulator tests
+
+androidApp/                 Application + MainActivity, manifest, resources, FirebasePhoneAuth.kt (never compiled)
+iosApp/                     project.yml (XcodeGen) + SwiftUI host that embeds the Compose view controller, FirebasePhoneAuthBridge.swift (never compiled)
+Dockerfile, firebase.json, .firebaserc, firebase/    deployment: Cloud Run image, Hosting rewrite, Firestore rules (see BACKEND.md)
 docs/                       the documents listed in the README
 ```
 
-Dependency direction: `androidApp` / `iosApp` / desktop `main` → `:shared` → `:core`. `:core` never depends on Compose, so all rules and view-models are testable on
-the JVM without a UI.
+Dependency direction: `androidApp` / `iosApp` / desktop `main` → `:shared` → `:core`, and `:server` → `:core`. `:core` never depends on Compose, so all rules and view-models are testable on
+the JVM without a UI, and the server reuses the same rules.
 
 ## Conventions
 
@@ -102,9 +123,10 @@ nothing breaks if you skip it.
 ### Add an API endpoint
 
 1. Add the method to `DealRadarApi` and document the route in its header comment (`data/remote/Api.kt`).
-2. Implement it in `MockBackend` (including its error cases) and route it in `mockHttpEngine` (`Http.kt`), then add the client call in `KtorDealRadarApi`.
-3. Update `docs/API.md`, and add a test in `ApiTests.kt`.
-4. Call it from a repository, not directly from a screen.
+2. Implement it in `BackendEngine` (including its error cases) and route it once in `ApiRouter.kt`; the demo's `MockEngine` and the real server both use that router. Then add the client call in `KtorDealRadarApi` and delegate it in `LiveDealRadarApi` (`Live.kt`).
+3. If the endpoint changes anything that must outlive a restart, make sure `EngineSnapshot` covers it (and keep money, accounts, offers and codes in the "saved before the reply" group in `PersistentEngine`).
+4. Update `docs/API.md`, and add a test in `ApiTests.kt` (and in `server/.../ContractTests.kt` if its behaviour differs on the real server).
+5. Call it from a repository, not directly from a screen.
 
 ### Change ad prices, limits or placement
 
@@ -136,9 +158,10 @@ pushed) has not been built by the authoring sandbox; check the current Android K
 
 ### Go to a real backend
 
-Replace the `MockEngine` with a real Ktor engine and base URL (`data/remote/Http.kt`), add the `INTERNET` permission to the Android manifest, move the session
-token to the Keystore / Keychain, and replace the fixed OTP. See `docs/API.md` for the contract each endpoint must honour. Notification delivery, QR
-scanning and analytics are not implemented.
+The backend exists: set it up and deploy it by following [BACKEND.md](BACKEND.md), then build the apps with the backend address (Android `-Pdealradar.backendUrl=…`, iOS
+`DealRadarBackendURL`) and the Firebase config files. The `INTERNET` permission is already in the Android manifest. What is still to do: move the session token to the
+Keystore / Keychain, account deletion on the server, App Check, and server-side alerts and push. See `docs/API.md` for the contract each endpoint must honour. Notification
+delivery, QR scanning and analytics are not implemented.
 
 ## Troubleshooting
 

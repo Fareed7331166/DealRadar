@@ -5,17 +5,31 @@ options:
   bundleIdPrefix: com.dealradar
   deploymentTarget:
     iOS: "15.0"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.0.0   # bump to the latest major when you set up
 targets:
   iosApp:
     type: application
     platform: iOS
     sources: [iosApp]
+    dependencies:
+      - package: Firebase
+        product: FirebaseAuth
     info:
       path: iosApp/Info.plist
       properties:
         CFBundleDisplayName: DealRadar
         UILaunchScreen: {}
         UIUserInterfaceStyle: Automatic
+        # Real backend: the address of your Firebase Hosting site, e.g. https://your-project.web.app  (empty = built-in demo server)
+        DealRadarBackendURL: ""
+        # Firebase phone sign-in falls back to a reCAPTCHA page that returns through this URL scheme. Set it to the REVERSED_CLIENT_ID
+        # value from GoogleService-Info.plist.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: ["REPLACE_WITH_REVERSED_CLIENT_ID"]
+        UIBackgroundModes: [remote-notification]
         NSLocationWhenInUseUsageDescription: DealRadar uses your location to show exact distances to nearby deals. It stays on your device.
     settings:
       base:

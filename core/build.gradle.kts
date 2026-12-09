@@ -38,14 +38,17 @@ kotlin {
             dependencies {
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.sqldelight.driver.sqlite)
+                implementation(libs.ktor.client.cio)
             }
         }
         findByName("androidMain")?.dependencies {
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.sqldelight.driver.android)
+            implementation(libs.ktor.client.okhttp)
         }
         findByName("iosMain")?.dependencies {
             implementation(libs.sqldelight.driver.native)
+            implementation(libs.ktor.client.darwin)
         }
     }
 }

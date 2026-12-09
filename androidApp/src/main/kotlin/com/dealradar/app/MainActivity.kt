@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.dealradar.platform.AndroidHost
 import com.dealradar.ui.DealRadarApp
 import kotlinx.coroutines.CompletableDeferred
+import java.lang.ref.WeakReference
 
 class MainActivity : ComponentActivity() {
     private var pending: CompletableDeferred<Boolean>? = null
@@ -27,11 +28,13 @@ class MainActivity : ComponentActivity() {
             permissions.launch(wanted)
             answer.await()
         }
+        FirebasePhoneAuth.currentActivity = WeakReference(this)
         val koin = (application as DealRadarApplication).koin
         setContent { DealRadarApp(koin) }
     }
 
     override fun onDestroy() {
+        if (FirebasePhoneAuth.currentActivity?.get() === this) FirebasePhoneAuth.currentActivity = null
         AndroidHost.permissionRequester = null
         super.onDestroy()
     }

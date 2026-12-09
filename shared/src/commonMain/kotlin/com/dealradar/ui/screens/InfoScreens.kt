@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.dealradar.domain.model.Cities
 import com.dealradar.domain.model.City
+import com.dealradar.data.remote.AppMode
 import com.dealradar.presentation.DevToolsViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.SettingsViewModel
@@ -146,7 +147,8 @@ fun AboutScreen() {
             Fact(Icons.Rounded.Campaign, tr("Ads"), tr("Merchants can pay to promote a live offer. These appear in their own spots (cards on Home and in search, and a small strip on some other screens), marked “Ad”, with the name of the merchant who paid. Ads never change how other deals are ranked, and they never change a Radar Score. To choose them we use only your city, the words you search and the categories you filter by, plus a random number made for this install that limits how often you see the same ad. We don't use your name, contacts, browsing history or precise location. Tap ⋮ on an ad to see why you're seeing it or to hide it."))
             Fact(Icons.Rounded.Visibility, tr("Comparing products"), tr("We only match listings we're confident are the same product and variant. Totals include delivery, so the cheapest sticker price isn't always the cheapest buy."))
             Fact(Icons.Rounded.Shield, tr("Your privacy"), tr("Location is optional and stays on your device. You can browse without an account. Everything the app stores about you can be deleted from Me → Delete my data."))
-            Fact(Icons.Rounded.Storage, tr("About this build"), tr("This is a demonstration build running against a built-in mock server with sample Lahore data. No real merchants, prices or SMS messages are involved."))
+            if (koinGet<AppMode>().demo) Fact(Icons.Rounded.Storage, tr("About this build"), tr("This is a demonstration build running against a built-in mock server with sample Lahore data. No real merchants, prices or SMS messages are involved."))
+            else Fact(Icons.Rounded.Storage, tr("Your account"), tr("You sign in with your mobile number: we text you a one-time code. Your number is used to recognise you and to keep your redemption codes yours."))
         }
     }
 }

@@ -51,24 +51,91 @@ data class Principal(val role: Role, val phone: String? = null, val merchantId: 
 }
 
 /**
- * In-memory stand-in for the real backend. It enforces the rules the product spec demands of the server, so the
- * client can't cheat its way around them in demos: unapproved offers are never public, merchants only touch their
- * own offers, reports are rate limited, redemption codes are single-use, and edits to a live offer re-enter review.
+ * What differs between the in-app demo server and the real one. The rules themselves (visibility, ownership, review,
+ * single-use codes, ad billing) are identical: they are the same code.
+ *
+ * @param selfServeTopUp merchants may credit their own wallet. Demo only: on a real server this would be free money, so
+ *   money enters the wallet only when an admin records a payment that was actually received ([BackendEngine.adminCredit]).
+ * @param seedDemoCampaigns create four funded demo boosts (with made-up wallet money) at start.
+ * @param reportsNeedSignIn anonymous callers can't report an offer.
  */
-class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.build(clock())) {
+data class EngineConfig(
+    val selfServeTopUp: Boolean = true,
+    val seedDemoCampaigns: Boolean = true,
+    /** Reports can hide an offer (see FLAG_SUSPEND_THRESHOLD), so on a real server only signed-in phones may file them. */
+    val reportsNeedSignIn: Boolean = false,
+) {
+    companion object {
+        /** Settings for a real deployment: no free money, no fake campaigns, no anonymous reports. */
+        val Production = EngineConfig(selfServeTopUp = false, seedDemoCampaigns = false, reportsNeedSignIn = true)
+    }
+}
+
+/**
+ * The backend's rules and state, in memory. Two things host it:
+ *  - the app itself, behind a Ktor MockEngine ([MockBackend], the demo / offline mode), and
+ *  - the `:server` module, behind real HTTP, which persists [snapshot]s to Firestore.
+ *
+ * It enforces the rules the product spec demands of the server: unapproved offers are never public, merchants only touch
+ * their own offers, reports are rate limited, redemption codes are single-use, and edits to a live offer re-enter review.
+ * It is NOT thread-safe: the host must serialize calls.
+ */
+class BackendEngine(
+    private val clock: () -> Instant,
+    seed: SeedState = SeedData.build(clock()),
+    val config: EngineConfig = EngineConfig(),
+    private val idGen: ((String) -> String)? = null,
+    /** Source of redemption codes. A real server must pass a cryptographically secure one; the default is a fixed seed for repeatable tests. */
+    private val rnd: Random = Random(2026),
+) {
     private val s = seed
     private val redemptions = mutableMapOf<String, Redemption>()
     private val redemptionOwner = mutableMapOf<String, String>()
-    private val reportTimes = ArrayDeque<Instant>()
-    private val rnd = Random(2026)
+    private val reportTimes = mutableMapOf<String, ArrayDeque<Instant>>()
+    /** "offerId|reporter": one report per person per offer (real server only), so a single phone can't suspend an offer on its own. */
+    private val reporters = mutableSetOf<String>()
     private var idCounter = 1000
     private var tickCount = 0
-    private val ads = AdServer(clock, s, ::nextId)
+    private val ads = AdServer(clock, s, ::nextId, config)
 
     private fun now() = clock()
-    private fun nextId(prefix: String) = "${prefix}_${++idCounter}"
+    private fun nextId(prefix: String) = idGen?.invoke(prefix) ?: "${prefix}_${++idCounter}"
 
-    // ---- auth ------------------------------------------------------------------------------------------------
+    // ---- persistence -------------------------------------------------------------------------------------------
+
+    fun snapshot(): EngineSnapshot {
+        val ad = ads.exportState()
+        return EngineSnapshot(
+            merchants = s.merchants, branches = s.branches, products = s.products, offers = s.offers.toList(), sellerPrices = s.sellerPrices.toList(),
+            history = s.history.map { (v, pts) -> StoredHistory(v, pts.toList()) },
+            redemptions = redemptions.values.map { StoredRedemption(redemptionOwner[it.code].orEmpty(), it) },
+            campaigns = ad.campaigns,
+            // seq = position counted from the oldest, so the exact order (newest first) comes back even when two entries share a millisecond.
+            ledger = ad.ledger.flatMap { (mid, entries) -> entries.mapIndexed { i, e -> StoredLedger(mid, e, seq = entries.size - 1 - i) } },
+            topUpKeys = ad.topUpKeys.map { (k, id) -> StoredTopUpKey(k, id) },
+            days = ad.days.map { (d, t) -> StoredDay(d, t.first, t.second, t.third) },
+            reports = reporters.map { StoredReport(it.substringBefore('|'), it.substringAfter('|')) },
+        )
+    }
+
+    /** Replaces everything with [snap]. Used at start-up, and to roll back after a write to the database failed. */
+    fun restore(snap: EngineSnapshot) {
+        s.merchants = snap.merchants; s.branches = snap.branches; s.products = snap.products
+        s.offers.clear(); s.offers.addAll(snap.offers.sortedByDescending { it.createdAt })
+        s.sellerPrices.clear(); s.sellerPrices.addAll(snap.sellerPrices)
+        s.history.clear(); snap.history.forEach { s.history[it.variantId] = it.points.sortedBy { p -> p.at }.toMutableList() }
+        reporters.clear(); snap.reports.forEach { reporters.add("${it.offerId}|${it.reporter}") }
+        redemptions.clear(); redemptionOwner.clear()
+        snap.redemptions.forEach { redemptions[it.redemption.code] = it.redemption; redemptionOwner[it.redemption.code] = it.owner }
+        ads.importState(AdServer.State(
+            campaigns = snap.campaigns,
+            ledger = snap.ledger.sortedByDescending { it.seq }.groupBy({ it.merchantId }, { it.entry }),
+            topUpKeys = snap.topUpKeys.associate { it.key to it.entryId },
+            days = snap.days.associate { it.day to Triple(it.milli, it.views, it.taps) },
+        ))
+    }
+
+    // ---- auth (demo server only: a real deployment signs in with Firebase, see :server) --------------------------
 
     fun requestOtp(phone: String) {
         if (phone.filter { it.isDigit() }.length < 10) throw BackendError(422, "invalid_phone", "Enter a valid mobile number.")
@@ -139,13 +206,19 @@ class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.b
         )
     }
 
-    fun report(r: OfferReport) {
+    /** [callerKey] identifies who is reporting (phone, or network address when anonymous) so one person can't lock everyone out. */
+    fun report(p: Principal, r: OfferReport, callerKey: String = "") {
+        if (config.reportsNeedSignIn && p.role == Principal.Role.Anonymous) throw BackendError(401, "unauthenticated", "Please sign in to report an offer.")
+        val who = p.phone ?: callerKey
         val t = now()
-        while (reportTimes.isNotEmpty() && t - reportTimes.first() > 1.minutes) reportTimes.removeFirst()
-        if (reportTimes.size >= 3) throw BackendError(429, "rate_limited", "You're reporting too fast. Please wait a minute.")
-        reportTimes.addLast(t)
+        reportTimes.values.removeAll { q -> while (q.isNotEmpty() && t - q.first() > 1.minutes) q.removeFirst(); q.isEmpty() }
+        val times = reportTimes.getOrPut(who) { ArrayDeque() }
+        if (times.size >= 3) throw BackendError(429, "rate_limited", "You're reporting too fast. Please wait a minute.")
+        times.addLast(t)
         val i = s.offers.indexOfFirst { it.id == r.offerId }
         if (i < 0) throw BackendError(404, "not_found", "We couldn't find that offer.")
+        // Real server: one report per person per offer. (The demo has one anonymous "person", and its tests pull an offer by reporting it three times.)
+        if (config.reportsNeedSignIn && !reporters.add("${r.offerId}|$who")) return
         s.offers[i] = s.offers[i].copy(flagCount = s.offers[i].flagCount + 1)
     }
 
@@ -157,7 +230,8 @@ class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.b
         val existing = redemptions.values.firstOrNull { it.offerId == offerId && redemptionOwner[it.code] == p.phone && it.status == RedemptionStatus.Active }
         if (existing != null) return existing
         val branch = s.branches.firstOrNull { it.id == branchId } ?: s.branches.firstOrNull { it.id in offer.branchIds }
-        val code = "DR-" + randomCode(4) + "-" + randomCode(4)
+        var code: String
+        do { code = "DR-" + randomCode(4) + "-" + randomCode(4) } while (code in redemptions)
         val merchant = s.merchants.first { it.id == offer.merchantId }
         val red = Redemption(
             id = nextId("red"), offerId = offer.id, offerTitle = offer.title, merchantName = merchant.name, branchName = branch?.name,
@@ -285,7 +359,24 @@ class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.b
         ads.record(batch, if (p.role == Principal.Role.Merchant) p.merchantId else null)
 
     fun merchantWallet(p: Principal): WalletView = ads.wallet(mine(p))
-    fun topUp(p: Principal, req: TopUpRequest): WalletView = ads.topUp(mine(p), req)
+    fun topUp(p: Principal, req: TopUpRequest): WalletView {
+        val mid = mine(p)
+        if (!config.selfServeTopUp) throw BackendError(
+            403, "payments_manual",
+            "To add ad balance, pay DealRadar by bank transfer, Raast, JazzCash or Easypaisa and send us the reference. We add it to your balance once the payment is confirmed.",
+        )
+        return ads.topUp(mid, req)
+    }
+
+    /**
+     * Records money DealRadar actually received (bank transfer, Raast, a wallet app...) against a merchant's ad balance.
+     * [reference] is the payment's own reference; repeating it credits nothing more, so a double click or a retry is safe.
+     */
+    fun adminCredit(p: Principal, req: AdminCreditRequest): WalletView {
+        require(p, Principal.Role.Admin)
+        if (s.merchants.none { it.id == req.merchantId }) throw BackendError(404, "not_found", "No merchant with that id.")
+        return ads.topUp(req.merchantId, TopUpRequest(req.amount, req.method, req.reference.trim()), note = "Payment received (${req.reference.trim()})")
+    }
     fun merchantCampaigns(p: Principal): List<AdCampaign> = ads.campaignsOf(mine(p))
     fun createCampaign(p: Principal, input: CampaignInput): AdCampaign = ads.create(mine(p), input)
 
@@ -384,3 +475,6 @@ class MockBackend(private val clock: () -> Instant, seed: SeedState = SeedData.b
         private const val DEMO_ADMIN_DIGITS = "923000000000"
     }
 }
+
+/** The in-app demo server: the same engine with demo settings (fixed OTP, self-serve top-ups, fake campaigns). */
+typealias MockBackend = BackendEngine

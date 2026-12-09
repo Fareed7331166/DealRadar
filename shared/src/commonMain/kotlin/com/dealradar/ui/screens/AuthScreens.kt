@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.dealradar.data.remote.AppMode
 import com.dealradar.data.remote.MockBackend
 import com.dealradar.presentation.AuthStep
 import com.dealradar.presentation.AuthViewModel
@@ -79,7 +80,7 @@ fun SignInScreen(reason: String?) {
                     else GhostButton(tr("Resend code"), vm::sendCode)
                 }
             }
-            Banner(
+            if (koinGet<AppMode>().demo) Banner(
                 tr("Demo build: no SMS is sent. Use code {code}. Merchant demo number: {m}.", "code" to MockBackend.DEMO_OTP, "m" to MockBackend.DEMO_MERCHANT_PHONE),
                 tone = Tone.Info,
             )

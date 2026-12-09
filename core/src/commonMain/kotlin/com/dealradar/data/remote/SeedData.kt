@@ -27,15 +27,18 @@ import kotlin.time.Duration.Companion.minutes
 
 /** Everything the mock backend serves. All merchants/products are fictional; times are relative to `now`. */
 class SeedState(
-    val merchants: List<Merchant>,
-    val branches: List<Branch>,
+    var merchants: List<Merchant>,
+    var branches: List<Branch>,
     val offers: MutableList<Offer>,
-    val products: List<Product>,
+    var products: List<Product>,
     val sellerPrices: MutableList<SellerPrice>,
     val history: MutableMap<String, MutableList<PriceObservation>>,
 )
 
 object SeedData {
+    /** A state with nothing in it: a real server starts from this and loads what its database holds. */
+    fun empty() = SeedState(emptyList(), emptyList(), mutableListOf(), emptyList(), mutableListOf(), mutableMapOf())
+
     /** The demo merchant account used by "Merchant portal (demo)". */
     const val DEMO_MERCHANT_ID = "m_karahi"
 

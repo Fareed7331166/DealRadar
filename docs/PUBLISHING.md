@@ -1,5 +1,8 @@
 # Getting these changes into your GitHub repository
 
+> **Status:** this page is historical. The ads work reached `main` through pull requests #1 and #2 on `Fareed7331166/DealRadar`, and the Firebase backend work is
+> on the branch `claude/firebase-backend`. The patch-and-zip steps below are only needed if a session cannot push (for example, the Claude GitHub App is not installed on the repository).
+
 The repository already lives at `Fareed7331166/DealRadar`. The ads / monetization work was made on top of your latest commit (`2c51eed`,
 "misc") on a branch called `claude/ads-monetization`, but it could not be pushed from the authoring session: the Claude GitHub App is not
 installed on that repository, so the push was refused. Pick one of these.

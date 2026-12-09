@@ -1,0 +1,110 @@
+package com.dealradar.server
+
+import com.dealradar.data.remote.ApiCall
+import com.dealradar.data.remote.ApiError
+import com.dealradar.data.remote.ApiReply
+import com.dealradar.data.remote.AppJson
+import com.dealradar.data.remote.Principal
+import com.dealradar.data.remote.Session
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.log
+import io.ktor.server.plugins.origin
+import io.ktor.server.request.header
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.receiveChannel
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.CancellationException
+import kotlinx.io.readByteArray
+import kotlinx.serialization.encodeToString
+
+class ServerDeps(val engine: PersistentEngine, val verifier: TokenVerifier, val users: UserDirectory)
+
+private const val MAX_BODY_BYTES = 64 * 1024L
+
+/** The `/v1` HTTP API: the same URL table the app's demo mode uses, plus `/v1/auth/session` and a health check. */
+fun Application.dealRadarModule(deps: ServerDeps) {
+    routing {
+        get("/healthz") { call.respondText("ok") }
+
+        route("/v1") {
+            post("/auth/session") {
+                val token = bearer(call) ?: return@post call.reply(error(401, "unauthenticated", "Please sign in."))
+                val user = deps.verifier.verify(token) ?: return@post call.reply(error(401, "unauthenticated", "Please sign in again."))
+                val phone = user.phone ?: return@post call.reply(error(401, "phone_required", "Sign in with a phone number."))
+                val rec = deps.users.lookup(phone)
+                val role = when (rec.role) { Principal.Role.Admin -> "admin"; Principal.Role.Merchant -> "merchant"; else -> "consumer" }
+                call.reply(ApiReply(200, AppJson.encodeToString(Session(token, role, rec.merchantId))))
+            }
+
+            route("{path...}") {
+                handle {
+                    try {
+                        val body = readBody(call) ?: return@handle call.reply(error(413, "too_large", "That request is too large."))
+                        val principal = principalOf(call, deps)
+                        val apiCall = ApiCall(
+                            method = call.request.httpMethod.value,
+                            path = call.parameters.getAll("path").orEmpty().filter { it.isNotEmpty() },
+                            query = call.request.queryParameters.entries().associate { it.key to it.value.first() },
+                            body = body,
+                            principal = principal,
+                            callerKey = clientAddress(call),
+                        )
+                        call.reply(deps.engine.handle(apiCall) ?: error(404, "not_found", "No such endpoint: ${apiCall.method} /v1/${apiCall.path.joinToString("/")}"))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        call.application.log.error("Unhandled error", e)
+                        call.reply(error(500, "internal", "Something went wrong on our side. Please try again."))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun error(status: Int, code: String, message: String) = ApiReply(status, AppJson.encodeToString(ApiError(code, message)))
+
+private suspend fun ApplicationCall.reply(r: ApiReply) {
+    // Responses can hold personal data (codes, wallets), so nothing is cached by browsers or a CDN in front.
+    response.header(HttpHeaders.CacheControl, "no-store")
+    if (r.body == null) respond(HttpStatusCode.fromValue(r.status))
+    else respondText(r.body!!, ContentType.Application.Json, HttpStatusCode.fromValue(r.status))
+}
+
+private fun bearer(call: ApplicationCall): String? =
+    call.request.header(HttpHeaders.Authorization)?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()?.takeIf { it.isNotEmpty() }
+
+/**
+ * Who is calling. A missing, forged or expired token is simply anonymous: public endpoints still work and protected ones answer 401.
+ * A verified token without a phone number (some other Firebase sign-in method) is also anonymous: only phone-verified people get accounts.
+ */
+private suspend fun principalOf(call: ApplicationCall, deps: ServerDeps): Principal {
+    val token = bearer(call) ?: return Principal.ANON
+    val user = deps.verifier.verify(token) ?: return Principal.ANON
+    val phone = user.phone ?: return Principal.ANON
+    val rec = deps.users.lookup(phone)
+    return Principal(rec.role, phone, rec.merchantId)
+}
+
+/** The address of the caller as the front end saw it (used only to rate-limit anonymous callers). */
+private fun clientAddress(call: ApplicationCall): String =
+    call.request.header("X-Forwarded-For")?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: call.request.origin.remoteHost
+
+/** The request body as text, or null when it is bigger than [MAX_BODY_BYTES]. */
+private suspend fun readBody(call: ApplicationCall): String? {
+    val declared = call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
+    if (declared != null && declared > MAX_BODY_BYTES) return null
+    val bytes = call.receiveChannel().readRemaining(MAX_BODY_BYTES + 1).readByteArray()
+    return if (bytes.size > MAX_BODY_BYTES) null else bytes.decodeToString()
+}

@@ -61,5 +61,8 @@ class DevClock(private val system: () -> Instant = { Clock.System.now() }) {
     fun now(): Instant = system() + skew
 }
 
+/** The HTTP engine for talking to the real backend: OkHttp on Android, Darwin on iOS, CIO on desktop. */
+expect fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine
+
 /** Platform bindings: SqlDriver, LocationProvider, PlatformActions, LocalNotifier. One actual per target. */
 expect fun platformModule(): Module

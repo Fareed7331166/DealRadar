@@ -71,60 +71,22 @@ fun mockHttpEngine(backend: MockBackend, conditions: NetworkConditions): HttpCli
     val q = req.url.parameters
     val bodyText = if (method == HttpMethod.Get) "" else runCatching { req.body.toByteArray().decodeToString() }.getOrDefault("")
 
-    fun <T> ok(json: String) = respond(json, HttpStatusCode.OK, JSON_HEADERS)
-    fun none() = respond("", HttpStatusCode.NoContent)
-
     try {
         require(seg.firstOrNull() == "v1") { "unknown version" }
         val path = seg.drop(1)
-        when {
-            method == HttpMethod.Get && path == listOf("feed") ->
-                ok<FeedPage>(AppJson.encodeToString(backend.feed(q["city"] ?: "lahore", q["category"]?.let { Category.valueOf(it) }, q["cursor"], q["limit"]?.toIntOrNull() ?: 20)))
-            method == HttpMethod.Get && path == listOf("directory") -> ok<Directory>(AppJson.encodeToString(backend.directory(q["city"] ?: "lahore")))
-            method == HttpMethod.Post && path == listOf("search") -> ok<SearchPage>(AppJson.encodeToString(backend.search(AppJson.decodeFromString<SearchRequest>(bodyText))))
-            method == HttpMethod.Get && path.size == 2 && path[0] == "offers" -> ok<Offer>(AppJson.encodeToString(backend.offer(path[1])))
-            method == HttpMethod.Get && path.size == 2 && path[0] == "compare" -> ok<ProductComparison>(AppJson.encodeToString(backend.compare(path[1], q["variant"])))
-            method == HttpMethod.Post && path == listOf("reports") -> { backend.report(AppJson.decodeFromString<OfferReport>(bodyText)); none() }
-            method == HttpMethod.Post && path == listOf("redemptions") -> {
-                val r = AppJson.decodeFromString<RedemptionRequest>(bodyText)
-                ok<Redemption>(AppJson.encodeToString(backend.requestRedemption(principal, r.offerId, r.branchId)))
-            }
-            method == HttpMethod.Get && path.size == 2 && path[0] == "redemptions" -> ok<Redemption>(AppJson.encodeToString(backend.redemptionStatus(path[1])))
-            method == HttpMethod.Post && path == listOf("auth", "otp") -> { backend.requestOtp(AppJson.decodeFromString<OtpRequest>(bodyText).phone); none() }
+        // Sign-in and the simulation hooks belong to the demo server only; everything else is the shared URL table.
+        val reply: ApiReply = when {
+            method == HttpMethod.Post && path == listOf("auth", "otp") -> { backend.requestOtp(AppJson.decodeFromString<OtpRequest>(bodyText).phone); ApiReply(204, null) }
             method == HttpMethod.Post && path == listOf("auth", "verify") -> {
                 val r = AppJson.decodeFromString<OtpVerify>(bodyText)
-                ok<Session>(AppJson.encodeToString(backend.verifyOtp(r.phone, r.code)))
+                ApiReply(200, AppJson.encodeToString(backend.verifyOtp(r.phone, r.code)))
             }
-            // merchant
-            method == HttpMethod.Get && path == listOf("merchant", "offers") -> ok<List<Offer>>(AppJson.encodeToString(backend.merchantOffers(principal)))
-            method == HttpMethod.Get && path == listOf("merchant", "stats") -> ok<MerchantStats>(AppJson.encodeToString(backend.merchantStats(principal)))
-            method == HttpMethod.Put && path == listOf("merchant", "offers") -> ok<Offer>(AppJson.encodeToString(backend.saveDraft(principal, AppJson.decodeFromString<OfferDraftInput>(bodyText))))
-            method == HttpMethod.Post && path.size == 4 && path[0] == "merchant" && path[1] == "offers" -> when (path[3]) {
-                "submit" -> ok<Offer>(AppJson.encodeToString(backend.submitOffer(principal, path[2])))
-                "pause" -> ok<Offer>(AppJson.encodeToString(backend.setPaused(principal, path[2], true)))
-                "resume" -> ok<Offer>(AppJson.encodeToString(backend.setPaused(principal, path[2], false)))
-                else -> throw BackendError(404, "not_found", "Unknown action.")
-            }
-            // ads
-            method == HttpMethod.Post && path == listOf("ads", "decide") -> ok<AdResponse>(AppJson.encodeToString(backend.decideAds(AppJson.decodeFromString<AdRequest>(bodyText))))
-            method == HttpMethod.Post && path == listOf("ads", "events") -> ok<AdEventResult>(AppJson.encodeToString(backend.recordAdEvents(principal, AppJson.decodeFromString<AdEventBatch>(bodyText))))
-            method == HttpMethod.Get && path == listOf("merchant", "wallet") -> ok<WalletView>(AppJson.encodeToString(backend.merchantWallet(principal)))
-            method == HttpMethod.Post && path == listOf("merchant", "wallet", "topups") -> ok<WalletView>(AppJson.encodeToString(backend.topUp(principal, AppJson.decodeFromString<TopUpRequest>(bodyText))))
-            method == HttpMethod.Get && path == listOf("merchant", "campaigns") -> ok<List<AdCampaign>>(AppJson.encodeToString(backend.merchantCampaigns(principal)))
-            method == HttpMethod.Post && path == listOf("merchant", "campaigns") -> ok<AdCampaign>(AppJson.encodeToString(backend.createCampaign(principal, AppJson.decodeFromString<CampaignInput>(bodyText))))
-            method == HttpMethod.Post && path.size == 4 && path[0] == "merchant" && path[1] == "campaigns" -> ok<AdCampaign>(AppJson.encodeToString(backend.campaignAction(principal, path[2], path[3])))
-            method == HttpMethod.Get && path == listOf("admin", "revenue") -> ok<RevenueReport>(AppJson.encodeToString(backend.adminRevenue(principal)))
-            method == HttpMethod.Post && path == listOf("merchant", "redeem") -> ok<Redemption>(AppJson.encodeToString(backend.merchantRedeem(principal, AppJson.decodeFromString<CodeRequest>(bodyText).code)))
-            // admin
-            method == HttpMethod.Get && path == listOf("admin", "review-queue") -> ok<List<Offer>>(AppJson.encodeToString(backend.adminQueue(principal)))
-            method == HttpMethod.Post && path.size == 3 && path[0] == "admin" && path[1] == "review" -> {
-                val r = AppJson.decodeFromString<ReviewRequest>(bodyText)
-                ok<Offer>(AppJson.encodeToString(backend.adminReview(principal, path[2], r.decision, r.note)))
-            }
-            method == HttpMethod.Post && path == listOf("dev", "tick") -> { backend.devTick(); none() }
-            method == HttpMethod.Post && path == listOf("dev", "ad-traffic") -> { backend.devAdTraffic(); none() }
-            else -> throw BackendError(404, "not_found", "No such endpoint: ${method.value} /${seg.joinToString("/")}")
+            method == HttpMethod.Post && path == listOf("dev", "tick") -> { backend.devTick(); ApiReply(204, null) }
+            method == HttpMethod.Post && path == listOf("dev", "ad-traffic") -> { backend.devAdTraffic(); ApiReply(204, null) }
+            else -> ApiRouter.route(backend, ApiCall(method.value, path, q.entries().associate { it.key to it.value.first() }, bodyText, principal, "demo"))
+                ?: throw BackendError(404, "not_found", "No such endpoint: ${method.value} /${seg.joinToString("/")}")
         }
+        if (reply.body == null) respond("", HttpStatusCode.fromValue(reply.status)) else respond(reply.body, HttpStatusCode.fromValue(reply.status), JSON_HEADERS)
     } catch (e: BackendError) {
         respond(AppJson.encodeToString(ApiError(e.code, e.message ?: "Error")), HttpStatusCode.fromValue(e.status), JSON_HEADERS)
     }
@@ -137,7 +99,11 @@ fun mockHttpClient(backend: MockBackend, conditions: NetworkConditions): HttpCli
     }
 
 /** Typed client for the contract in [DealRadarApi]. Works unchanged against a real server. */
-class KtorDealRadarApi(private val client: HttpClient, private val token: () -> String?) : DealRadarApi {
+class KtorDealRadarApi(private val client: HttpClient, private val token: suspend () -> String?) : DealRadarApi {
+
+    /** Real server only: asks who the signed-in Firebase user is (role, merchant) once the app holds an ID token. */
+    suspend fun createSession(): Session = AppJson.decodeFromString(exec(HttpMethod.Post, "auth/session", body = "{}").bodyAsText())
+
 
     private suspend fun exec(method: HttpMethod, path: String, query: Map<String, String?> = emptyMap(), body: String? = null): HttpResponse {
         val resp = try {
@@ -203,6 +169,7 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: () -> 
     override suspend fun campaignAction(id: String, action: String): AdCampaign =
         AppJson.decodeFromString(exec(HttpMethod.Post, "merchant/campaigns/$id/$action", body = "{}").bodyAsText())
     override suspend fun adminRevenue(): RevenueReport = get("admin/revenue")
+    override suspend fun adminCredit(req: AdminCreditRequest): WalletView = send(HttpMethod.Post, "admin/wallet/credits", req)
 
     override suspend fun devTick() { exec(HttpMethod.Post, "dev/tick", body = "{}") }
     override suspend fun devAdTraffic() { exec(HttpMethod.Post, "dev/ad-traffic", body = "{}") }

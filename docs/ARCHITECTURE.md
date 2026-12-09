@@ -2,10 +2,10 @@
 
 How DealRadar is put together, and why. Companion docs: [API](API.md), [Product rules](PRODUCT_RULES.md),
 [Development](DEVELOPMENT.md), [Testing](TESTING.md), [Design system](DESIGN_SYSTEM.md), [User guide](USER_GUIDE.md),
-[Monetization](MONETIZATION.md).
+[Monetization](MONETIZATION.md), [Backend](BACKEND.md).
 
-> Status reminder: `:core` is built and tested; the Compose UI in `:shared` compiles but has never been run; the Android and
-> iOS projects have never been built. See the README's status table.
+> Status reminder: `:core` and `:server` are built and tested (the server on the Firebase emulators only); the Compose UI in `:shared`
+> compiles but has never been run; the Android and iOS projects have never been built. See the README's status table.
 
 ## 1. Shape of the project
 
@@ -14,13 +14,14 @@ DealRadar/
 ├── core/            Compose-free Kotlin Multiplatform library: everything except pixels
 │   └── src/
 │       ├── commonMain     domain, data, presentation (view-models), DI, platform interfaces
-│       ├── commonTest     pure-logic + API-contract tests (107)
+│       ├── commonTest     pure-logic + API-contract + live-API/snapshot tests (118)
 │       ├── desktopMain    JVM actuals: SQLite file DB, simulated GPS, desktop actions
-│       ├── desktopTest    repository + view-model + startup tests on JVM (38)
+│       ├── desktopTest    repository + view-model + startup + live-mode tests on JVM (43)
 │       ├── androidMain    Android actuals (UNVERIFIED, never compiled)
 │       └── iosMain        iOS actuals (UNVERIFIED, never compiled)
 ├── shared/          Compose Multiplatform UI: theme, components, screens, navigation host, i18n
 │   └── src/{commonMain, desktopMain, desktopTest, androidMain, iosMain}
+├── server/          The real backend (JVM only): Ktor + Netty, Firebase Admin SDK, Firestore persistence (see section 11)
 ├── androidApp/      Android host: Application + Activity (UNVERIFIED)
 └── iosApp/          SwiftUI host + XcodeGen spec (UNVERIFIED)
 ```
@@ -33,7 +34,7 @@ in seconds. `:shared` is only UI and depends on `:core`. A different UI toolkit 
 ```
 presentation/   view-models + Navigator          (what a screen needs, as StateFlows)
 data/repo/      repositories                     (cache-first; own the StateFlows the UI observes)
-data/remote/    DealRadarApi, Ktor client, MockBackend, SeedData
+data/remote/    DealRadarApi, Ktor client, BackendEngine (the rules), ApiRouter (the URL table), AdServer, EngineSnapshot, Live (real-backend wiring), SeedData
 data/local/     LocalStore (SQLDelight wrapper)
 domain/model/   serialisable models              (Offer, Product, Redemption, UserPrefs, …)
 domain/logic/   pure rules                       (visibility, score, search, alerts, validator, QR, …)
@@ -52,7 +53,8 @@ Composable ──collects──▶ ViewModel.state ◀──combine── Reposi
      └─ user action ─▶ ViewModel fun ─▶ Repository ──────────┤ write-through cache
                                               │              │
                                               ▼              │
-                                        DealRadarApi ── Ktor MockEngine ── MockBackend (in memory)
+                                        DealRadarApi ─┬─ demo:  Ktor MockEngine ─ ApiRouter ─ BackendEngine (in memory)
+                                                      └─ live:  Ktor client ── HTTPS ──▶ :server (section 11) ─ same ApiRouter + BackendEngine
 ```
 
 - **Cache-first.** Repositories load the last good data from SQLite immediately, then refresh from the API in the background.
@@ -61,7 +63,8 @@ Composable ──collects──▶ ViewModel.state ◀──combine── Reposi
 - **Sync.** `SyncCoordinator.syncAll()` refreshes the catalogue, re-snapshots saved offers, refreshes watched prices and then runs
   the alert rules. It runs at start-up, every 60 s from `AppViewModel`, on manual refresh, and after dev-tool actions.
 - **Alerts on the client are a mock-stage shortcut.** Real alerts must fire while the app is closed, so in production
-  `AlertEvaluator` belongs on the server; the client would only register a device token and preferences.
+  `AlertEvaluator` belongs on the server; the client would only register a device token and preferences. This is **still true against the real
+  backend**: it is not built.
 
 ## 3. State and view-models
 
@@ -96,7 +99,7 @@ Ads follow the same layering as everything else, and the rules are pure so they 
 ```
 AdPolicy / AdPricing / AdBilling / AdEngine   domain/logic/AdEngine.kt   placement, limits, billing units, ranking (pure)
 AdServer                                      data/remote/AdServer.kt    campaigns, delivery, metering, wallet ledger, report
-                                                                          (inside MockBackend; a real backend replaces it)
+                                                                          (inside BackendEngine; the :server module hosts the same code)
 AdsRepository                                 data/repo/AdsRepository    device side: hide, daily cap, offline event queue
 MerchantRepository (wallet, campaigns)        data/repo/                 merchant side
 AdsViewModel / BoostViewModel / AdWalletViewModel / AdminRevenueViewModel   presentation/AdsViewModels.kt
@@ -162,7 +165,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 
 | Decision | Why | Cost |
 |---|---|---|
-| In-process mock server behind a real `/v1` contract | Whole app works with no backend; contract can be tested; swap is one line | The mock is not a model of production scale or failure modes (only latency and an offline switch) |
+| One rules engine (`BackendEngine`) hosted two ways: in-process for the demo, behind real HTTP in `:server` | Whole app works with no backend; the demo and the real server cannot drift apart; the contract is tested against both | The server inherits the engine's shape: in-memory working copy, one writer (see section 11) |
 | Logic in a Compose-free module | Fast, deterministic JVM tests of nearly everything | Two modules to wire |
 | Plain-Kotlin view-models and navigator | Same code on three platforms, trivially testable | No Android `SavedStateHandle`/process-death restore; the back stack is not persisted |
 | JSON blobs in SQLite | Flexible while models change | No SQL over blob fields; migrations still needed |
@@ -173,7 +176,32 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 
 - The session token is stored in the app database. Move it to Android Keystore / iOS Keychain before production.
 - No process-death restoration of navigation state.
-- No migrations, no real backend, fixed demo OTP.
-- Ads: the ad server is a mock. No real payments, no authenticated event delivery (the client-supplied `deviceId` is trusted) and no
-  invalid-traffic detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
-- UI never executed; Android/iOS never built (see README).
+- No local database migrations.
+- The real backend exists but has run only against the Firebase emulators (see [BACKEND.md](BACKEND.md)): no live Firebase project, no deploy, no Docker build.
+  Still missing on it: an admin way to create merchants, branches and products; server-side account deletion; server-side alerts and push; scaling beyond one instance;
+  a real payment provider (an admin records payments by hand).
+- Ads: no authenticated event delivery on the server either (the client-supplied `deviceId` is trusted; add App Check) and no invalid-traffic
+  detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
+- UI never executed; Android/iOS never built, including their Firebase phone-sign-in code (see README).
+
+## 11. The real backend (`:server`)
+
+`:server` is a JVM-only module (Ktor + Netty) that hosts the same `ApiRouter` and `BackendEngine` as the demo, so the contract and the rules are shared, not copied. It adds three things:
+
+- **Identity.** `FirebaseTokenVerifier` checks each Bearer token with the Firebase Admin SDK; `UserDirectory` (Firestore `users/{phone}` plus the `ADMIN_PHONES` variable, cached for a minute)
+  turns the verified phone number into a role. An invalid token, or one without a phone number, is anonymous. On the device, the platform's Firebase SDK sends and checks the SMS code behind the
+  common `PhoneAuth` interface (`sendCode`, `confirmCode`, `idToken`, `signOut`); `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in.
+- **Persistence.** `PersistentEngine` is a single-writer, write-through wrapper. The engine's state lives in memory behind one mutex; `EngineSnapshot` splits it into one document per entity
+  (`{json, updatedAt}` at `collection/id`). A change to money, accounts, offers or codes is written to the database in one atomic batch (at most 450 writes) **before** the reply; if the write fails,
+  memory rolls back to the last committed documents and the caller gets 503. Ad events and reports are flushed in the background every 2 seconds and on shutdown. Each start loads every document.
+  `DocStore` is the seam: `FirestoreDocStore` in production, `InMemoryDocStore` in tests.
+- **Production rules.** `EngineConfig.Production` turns off self-serve top-ups, demo campaigns and anonymous reports, and the demo endpoints are not routed.
+
+```
+:server ──depends on──▶ :core (domain, ApiRouter, BackendEngine, AdServer, EngineSnapshot)
+   App.kt (Ktor routes, body limit, /healthz, /v1/auth/session)   Auth.kt (token + roles)
+   Persistence.kt (PersistentEngine, DocStore)                    FirestoreStores.kt (Firestore adapters)   Main.kt (wiring, seeding, shutdown hook)
+```
+
+Consequences to keep in mind: exactly one instance may run, because two would each hold their own copy and overwrite the other's changes; scaling out means moving each rule onto Firestore transactions.
+The ledger and ad history grow without bound and are all loaded at start. Hosting, deployment and operations are in [BACKEND.md](BACKEND.md).

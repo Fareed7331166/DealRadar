@@ -78,7 +78,14 @@ class MerchantViewModel(
 
     val state: StateFlow<MerchantState> = combine(data, auth.session) { d, s -> d.copy(signedIn = s?.role == "merchant") }.asState(MerchantState())
 
-    init { if (auth.session.value?.role == "merchant") reload() else data.update { it.copy(loading = false) } }
+    init {
+        if (auth.session.value?.role == "merchant") reload() else data.update { it.copy(loading = false) }
+        // Signing in with a phone number happens on another screen; load the dashboard when it completes.
+        scope.launch {
+            var was = auth.session.value?.role == "merchant"
+            auth.session.collect { sess -> val now = sess?.role == "merchant"; if (now && !was) reload(); was = now }
+        }
+    }
 
     fun reload() {
         scope.launch {
@@ -255,6 +262,8 @@ class MerchantRedeemViewModel(scope: CoroutineScope, private val repo: MerchantR
     private val _state = MutableStateFlow(RedeemState(signedIn = auth.session.value?.role == "merchant"))
     val state: StateFlow<RedeemState> = _state.asStateFlow()
 
+    init { scope.launch { auth.session.collect { sess -> _state.update { it.copy(signedIn = sess?.role == "merchant") } } } }
+
     fun onCode(raw: String) = _state.update { it.copy(code = format(raw), error = null, result = null) }
 
     fun signInDemo() { scope.launch { try { repo.signInDemoMerchant(); _state.update { it.copy(signedIn = true) } } catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } } } }
@@ -305,7 +314,16 @@ class AdminViewModel(scope: CoroutineScope, private val repo: MerchantRepository
     private val _state = MutableStateFlow(AdminState(signedIn = auth.session.value?.role == "admin"))
     val state: StateFlow<AdminState> = _state.asStateFlow()
 
-    init { if (_state.value.signedIn) reload() else _state.update { it.copy(loading = false) } }
+    init {
+        if (_state.value.signedIn) reload() else _state.update { it.copy(loading = false) }
+        scope.launch {
+            var was = _state.value.signedIn
+            auth.session.collect { sess ->
+                val now = sess?.role == "admin"
+                if (now != was) { was = now; _state.update { it.copy(signedIn = now) }; if (now) reload() }
+            }
+        }
+    }
 
     fun signInDemo() { scope.launch { try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) }; reload() } catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } } } }
 

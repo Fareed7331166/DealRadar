@@ -39,7 +39,8 @@ import kotlinx.serialization.Serializable
  *   POST /v1/redemptions       RedemptionRequest     -> Redemption      (auth)
  *   GET  /v1/redemptions/{code}                      -> Redemption      (auth)
  *   POST /v1/auth/otp          OtpRequest            -> 204
- *   POST /v1/auth/verify       OtpVerify             -> Session
+ *   POST /v1/auth/verify       OtpVerify             -> Session          (demo server only)
+ *   POST /v1/auth/session      (Bearer Firebase ID token) -> Session     (real server: the app signs in with Firebase Auth, then asks who it is)
  *   merchant (role=merchant):
  *   GET  /v1/merchant/offers | GET /v1/merchant/stats
  *   PUT  /v1/merchant/offers   OfferDraftInput       -> Offer
@@ -48,6 +49,7 @@ import kotlinx.serialization.Serializable
  *   admin (role=admin):
  *   GET  /v1/admin/review-queue | POST /v1/admin/review/{id} {decision,note}
  *   GET  /v1/admin/revenue                           -> RevenueReport
+ *   POST /v1/admin/wallet/credits  AdminCreditRequest -> WalletView     (a received payment; idempotent on reference)
  *   ads (consumer, anonymous allowed, contextual only):
  *   POST /v1/ads/decide        AdRequest             -> AdResponse
  *   POST /v1/ads/events        AdEventBatch          -> AdEventResult   (impressions and taps; this is what is billed)
@@ -90,6 +92,7 @@ interface DealRadarApi {
     suspend fun createCampaign(input: CampaignInput): AdCampaign
     suspend fun campaignAction(id: String, action: String): AdCampaign
     suspend fun adminRevenue(): RevenueReport
+    suspend fun adminCredit(req: AdminCreditRequest): WalletView
 
     suspend fun devTick()
     suspend fun devAdTraffic()
@@ -103,6 +106,8 @@ interface DealRadarApi {
 @Serializable data class Session(val token: String, val role: String, val merchantId: String? = null)
 @Serializable data class ReviewRequest(val decision: ReviewDecision, val note: String = "")
 @Serializable data class CodeRequest(val code: String)
+/** Admin records a payment DealRadar actually received. [reference] is the bank/Raast/wallet reference; repeating it credits nothing more. */
+@Serializable data class AdminCreditRequest(val merchantId: String, val amount: com.dealradar.domain.model.Money, val method: com.dealradar.domain.model.PayMethod = com.dealradar.domain.model.PayMethod.BankTransfer, val reference: String)
 @Serializable data class ApiError(val code: String, val message: String)
 
 /** Typed API failures so the UI can distinguish "offline" from "your request was invalid". */

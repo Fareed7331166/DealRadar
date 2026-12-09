@@ -77,3 +77,5 @@ actual fun platformModule(): Module = module {
     single<PlatformActions> { DesktopPlatformActions() }
     single<LocalNotifier> { LogNotifier() }
 }
+
+actual fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine = io.ktor.client.engine.cio.CIO.create()

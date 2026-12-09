@@ -1,0 +1,255 @@
+# The real backend: Firebase Hosting, Cloud Run, Firestore and phone sign-in
+
+The app can run in two modes:
+
+| | Demo mode (default) | Real backend |
+|---|---|---|
+| API | built-in mock server, inside the app | `server/` (Kotlin, Ktor) on Cloud Run, fronted by Firebase Hosting |
+| Database | the app's own SQLite cache only | Firestore (the server's copy of the truth) |
+| Sign-in | fixed code `123456`, no SMS | Firebase Authentication: a real SMS code to the person's phone |
+| Money | top-ups "succeed" instantly | no self-serve top-up; an admin records payments that really arrived |
+| Platforms | Android, iOS, desktop | Android and iOS (desktop stays demo-only: Firebase's phone check needs a phone) |
+
+The server is not a second implementation. It runs the **same rules** as the demo (`BackendEngine` in `:core`: offer
+visibility, review, ownership, single-use codes, ad billing) behind real HTTP. The `/v1` URL table is written once
+(`ApiRouter`) and used by both, so they cannot drift apart.
+
+## How it fits together
+
+```
+ phone app ── Firebase Auth SDK ──► Firebase Authentication   (sends the SMS, checks the code, issues an ID token)
+     │
+     │  HTTPS  https://<project>.web.app/v1/...   Authorization: Bearer <Firebase ID token>
+     ▼
+ Firebase Hosting ──rewrite /v1/**──► Cloud Run: dealradar-api (server/)
+                                          │  verifies the token with the Firebase Admin SDK
+                                          │  looks up the role in Firestore users/{phone}
+                                          │  runs the rules in memory, writes changes to Firestore
+                                          ▼
+                                      Firestore  (merchants, offers, redemptions, campaigns, ledger, users, ...)
+```
+
+**Sign-in flow.** The app asks Firebase to text a code (`PhoneAuth.sendCode`), the person types it
+(`PhoneAuth.confirmCode`), Firebase signs them in on the device, and the app then calls `POST /v1/auth/session`. The
+server checks the Firebase ID token, looks up what that phone number is allowed to do, and answers with the role
+(`consumer`, `merchant` or `admin`). Every later request carries a fresh ID token (the Firebase SDK refreshes it; the
+server checks it every time). The server never sends or checks SMS codes itself: Firebase does, and it proves the
+app is genuine (Play Integrity on Android; silent push or reCAPTCHA on iOS) before it sends anything.
+
+**Roles.** Sign-in proves a phone number. What it may do comes from the server only:
+
+- **admin**: any number listed in the `ADMIN_PHONES` environment variable (comma separated, `+923001234567` form), or a
+  Firestore document `users/+923001234567` with `{ role: "admin" }`.
+- **merchant**: a document `users/+923001234567` with `{ role: "merchant", merchantId: "m_karahi" }`, where
+  `merchants/m_karahi` exists. A `merchantId` that names no merchant grants nothing.
+- everyone else who signs in is a **consumer**. Anonymous visitors can browse.
+
+Firestore rules deny every direct read and write from apps, so nobody can promote themselves. Role changes take effect
+within about a minute, and the app shows the new role after the person signs out and in again.
+
+## What you need to provide
+
+I could not create any of these for you: they live in your Google account.
+
+1. A **Firebase project** on the **Blaze** (pay as you go) plan. Cloud Run, Cloud Build and Firebase phone sign-in all need it. SMS
+   codes are billed per message and Firebase limits how many can be sent; check the current numbers on
+   [Firebase's limits page](https://firebase.google.com/docs/auth/limits) and [pricing page](https://firebase.google.com/pricing).
+2. `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) from that project.
+3. For iOS: an Apple developer account (APNs key, signing). For Android: your app's SHA-1 and SHA-256 fingerprints.
+4. The phone numbers of the people who should be admins.
+
+## Setup, step by step
+
+### 1. Firebase console
+
+1. Create the project; upgrade to **Blaze**.
+2. **Build → Authentication → Sign-in method → Phone → Enable.** Optionally add **phone numbers for testing** (a fake
+   number with a fixed code, no SMS sent): useful for store review and for your own testing.
+3. **Build → Firestore Database → Create database** in **production mode**. The location **cannot be changed later**. For
+   Lahore, `asia-south1` (Mumbai) is the nearest I know of; check it is available to you.
+4. **Project settings → Your apps**: add an Android app (`com.dealradar.app`) with your SHA-1 and SHA-256, and an iOS app
+   (`com.dealradar.app`). Download `google-services.json` into `androidApp/` and `GoogleService-Info.plist` into
+   `iosApp/iosApp/` (add it to the Xcode target). Neither file is a secret, but keep them out of public repos if you prefer.
+5. Follow Firebase's phone-auth pages for each platform for the parts only the console can do: on Android enable the
+   **Play Integrity API** for the project; on iOS upload an **APNs authentication key** (Project settings → Cloud
+   Messaging) and add the `REVERSED_CLIENT_ID` from the plist as a URL scheme (`iosApp/project.yml`).
+
+### 2. Deploy the server (Cloud Run)
+
+You need the [`gcloud` CLI](https://cloud.google.com/sdk/docs/install) signed in as someone who owns the project.
+
+```bash
+gcloud config set project YOUR_PROJECT_ID
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com
+
+gcloud run deploy dealradar-api --source . --region asia-south1 \
+  --allow-unauthenticated \
+  --min-instances 1 --max-instances 1 --no-cpu-throttling --memory 1Gi \
+  --set-env-vars FIREBASE_PROJECT_ID=YOUR_PROJECT_ID,ADMIN_PHONES=+923001234567
+```
+
+Why those flags:
+
+- `--allow-unauthenticated`: the app calls the service directly; the server does its own sign-in checks.
+- `--max-instances 1`: the server keeps its working copy in memory and writes changes to Firestore, so **exactly one
+  instance must run** (see "Limits" below). `--min-instances 1` keeps it warm and avoids reloading the database on every cold start.
+- `--no-cpu-throttling`: the server writes ad-metering changes in the background every couple of seconds, and flushes
+  on shutdown. Cloud Run would otherwise pause the CPU between requests.
+- It uses the service's default account to reach Firestore. For a tighter setup, create a service account with only
+  `roles/datastore.user` and pass `--service-account`.
+
+The build uses the `Dockerfile` in the repo root (Gradle builds `:server:installDist`, then a slim Java 17 image runs it).
+I could not run Docker here; I ran the same `installDist` output directly (see "What was verified").
+
+### 3. Deploy Hosting and the Firestore rules
+
+```bash
+npm install -g firebase-tools && firebase login
+# edit .firebaserc: put your project id in place of "your-firebase-project-id"
+firebase deploy --only hosting,firestore
+```
+
+`firebase.json` sends `/v1/**` (and `/healthz`) on your site to the `dealradar-api` Cloud Run service in `asia-south1`.
+Two things to check on first deploy, because I could not test them:
+
+- **Region.** Hosting only rewrites to Cloud Run services in certain regions. Check
+  [the current list](https://firebase.google.com/docs/hosting/full-config) for `asia-south1`; if it is missing, deploy the service
+  in a listed region and change `region` in `firebase.json`.
+- **The `Authorization` header** must reach the server through the rewrite. Test it (step 5). If it does not, point the
+  app straight at the Cloud Run URL instead: use that URL as the backend address below. Nothing else changes.
+
+### 4. Point the apps at it
+
+- **Android:** put `google-services.json` in `androidApp/`, then build with
+  `./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app` (or put the property in
+  `~/.gradle/gradle.properties`). Without that property the app stays in demo mode.
+- **iOS:** set `DealRadarBackendURL` in `iosApp/project.yml`, add `GoogleService-Info.plist` to the target, regenerate
+  with XcodeGen. Without the plist and URL the app stays in demo mode.
+
+### 5. Check it works
+
+```bash
+curl https://YOUR_PROJECT_ID.web.app/healthz                       # ok
+curl "https://YOUR_PROJECT_ID.web.app/v1/feed?city=lahore"          # JSON (empty until you add data)
+curl -i https://YOUR_PROJECT_ID.web.app/v1/merchant/wallet          # 401 unauthenticated
+```
+
+Then sign in from the app with your admin number (a real SMS arrives; or a Firebase test number). **Me → DealRadar team**
+should appear.
+
+## Putting data in
+
+The server starts with whatever Firestore holds. A new project is empty, and **there is no screen yet for adding merchants,
+branches or products** (see "Not built yet"). Two ways in:
+
+- **Try it with sample data:** deploy once with `SEED_DEMO_DATA=true`. If, and only if, the database is empty, the server
+  imports the made-up Lahore data (merchants, offers, products). **Never use this on the real project:** the offers carry
+  dates relative to the first start and will expire within days. It never creates campaigns or wallet money.
+- **Real merchants, by hand:** in the Firestore console add documents. Each entity is one document whose `json` field holds the
+  entity as JSON text (the server also keeps an `updatedAt`). Example `merchants/m_example`, field `json` (string):
+
+  ```json
+  {"id":"m_example","name":"Example Café","category":"Cafe","tagline":"Fresh coffee","verified":false,"palette":2,"phone":"+923001234567"}
+  ```
+
+  and `users/+923001234567` with fields `role` = `merchant`, `merchantId` = `m_example`. After that the merchant signs in,
+  creates offers in the app, and your admin approves them in **Me → DealRadar team → Admin review queue**. A change typed
+  into Firestore by hand is picked up at the server's next start (redeploy or restart). A malformed document stops the
+  server at start with a message naming it, rather than serving wrong data.
+
+Collections: `merchants`, `branches`, `products`, `offers`, `sellerPrices`, `priceHistory`, `redemptions`, `campaigns`,
+`ledger`, `topUpKeys`, `adDays`, `offerReports`, and `users`.
+
+## Taking money for ads
+
+Against the real server, merchants **cannot** credit their own balance: that would be free money. The app tells them to pay by
+bank transfer, Raast, JazzCash or Easypaisa and send the reference. When the money has actually arrived, an admin opens
+**Me → DealRadar team → Ad revenue → Record a payment**, enters the merchant id, the amount and the bank's reference, and the
+balance is credited. Entering the same reference twice credits once, so a double click or a retry is safe. That is the
+manual first step recommended in [MONETIZATION.md](MONETIZATION.md); a payment provider's webhook would call the same
+credit path later. Add your support contact where the app says "DealRadar support" before you ship.
+
+## Running it on your machine (no Google account needed)
+
+The Firebase emulators run Firestore and Authentication locally, including the phone sign-in with codes you can read:
+
+```bash
+npm install -g firebase-tools
+firebase emulators:start --only auth,firestore --project demo-dealradar
+
+# in another terminal:
+export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+export FIREBASE_PROJECT_ID=demo-dealradar ADMIN_PHONES=+923009990000 SEED_DEMO_DATA=true PORT=8081
+./gradlew :server:run            # or: ./gradlew :server:installDist && server/build/install/dealradar-server/bin/dealradar-server
+```
+
+Environment variables: `FIREBASE_PROJECT_ID` (required), `PORT` (8080), `ADMIN_PHONES`, `SEED_DEMO_DATA` (false),
+`FLUSH_INTERVAL_MS` (2000). Credentials come from the platform (Application Default Credentials); there are no secrets in the repo.
+
+## What the server guarantees, and what it does not
+
+- **Saved before answered.** A change to money, accounts, offers or codes is written to Firestore, in one transaction,
+  *before* the reply. If that write fails, memory is rolled back to what the database holds and the caller gets `503`
+  ("nothing was changed"), so what a person was told always matches what is stored. Retrying is safe: payments are idempotent
+  by reference, and a redemption returns the existing code.
+- **Ad metering is written within about two seconds**, not per request. A crash can lose the last couple of seconds of
+  views and taps. That under-bills; it never over-charges and never loses a balance.
+- **No demo shortcuts.** The fixed code, the demo accounts, the simulation endpoints (`/v1/dev/*`), self-serve top-ups and
+  the pretend campaigns do not exist on the server.
+- **Reports can hide an offer, so they need a signed-in phone, and one phone counts once per offer.** Reporting is also rate
+  limited per person (3 a minute).
+- **Redemption codes are random** from a cryptographic source, and a new code can never overwrite an existing one.
+- Request bodies over 64 KB are refused. Responses carry `Cache-Control: no-store`.
+
+## Limits and not built yet
+
+Read these before you launch.
+
+- **One instance only.** The working copy lives in the server's memory. Two instances would each hold their own copy and
+  overwrite one another's changes. To scale out, move each rule onto Firestore transactions (wallet and campaign changes first); the `DocStore`
+  seam and the `BackendEngine` rules are where to start. One instance handles a city's traffic comfortably because everything is in memory.
+- **Not tested against real Google services:** everything below was tested on the Firebase emulators and against Google's
+  published token rules, not against a live project. Your first deploy is the first real test (steps 5 and 6 of "Before you launch").
+- **Admin catalogue tools do not exist.** No screen or endpoint creates merchants, branches or products, or maintains price data for product comparison.
+  Offers are created by merchants in the app; everything else is typed into Firestore (above). Price data for comparison needs
+  an ingestion job: the demo's market simulator is not on the server.
+- **Alerts are still evaluated on the device** (watchlist and price drops). Server-side evaluation and push notifications are not built.
+- **No account deletion on the server.** "Delete my data" clears the phone. Redemption records, reports and (for merchants)
+  ledger entries stay on the server, and the Firebase user is not deleted. Google Play and the App Store require an in-app way to delete an account and its data
+  when an app creates accounts: add `DELETE /v1/me` and a web page before you publish.
+- **Anonymous ad events are trusted by `deviceId`**, which anyone can change. Use [Firebase App Check](https://firebase.google.com/docs/app-check)
+  and invalid-traffic checks before ad spend matters (see [MONETIZATION.md](MONETIZATION.md) §7).
+- **Rate limits are in memory** and reset on restart; there is no per-IP limit on reading.
+- **Revoked users:** a Firebase user you disable keeps working until their ID token expires (up to an hour); the server does not check revocation on each request (that costs a network call).
+- **Session token storage** on the device is still the app database, not Keystore/Keychain.
+- Hosting serves a placeholder page (`firebase/public/index.html`). Replace it with your landing page and privacy policy.
+
+## What was verified (and what was not)
+
+Verified here, by running it:
+
+- **23 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 18 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+  self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
+  garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
+  documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
+- **5 of the 23 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+  **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 22 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+- The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
+  tokens, wrote to Firestore, and came back after a restart with the same wallet.
+- **161 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules).
+
+**Not verified:** the Dockerfile and Cloud Run deploy; Firebase Hosting's rewrite and header pass-through; Firestore and Auth on a live project
+(and token revocation); **the Android and iOS Firebase code** (`FirebasePhoneAuth.kt`, `FirebasePhoneAuthBridge.swift`, `iOSApp.swift`, the Gradle
+and Xcode changes) which has never been compiled or run, since there was no Android SDK, Mac or device; the Compose UI changes (compile on desktop only).
+The emulator relaxes signature checks, so "forged token refused" is proven by the real-mode test, not by the emulator tests. Run both ways: `./gradlew :server:test` and the same with the emulator variables set.
+
+## Before you launch
+
+1. Do steps 1 to 5 above on a staging project first, with a Firebase test phone number.
+2. Build the Android app against it and sign in. Expect small fixes in `FirebasePhoneAuth.kt` (it has never compiled).
+3. Check `Authorization` survives the Hosting rewrite (or use the Cloud Run URL).
+4. Add one merchant and one admin; approve an offer; redeem a code; record a payment; start a boost; confirm the balance moves.
+5. Restart the Cloud Run revision and confirm the wallet and boost are still there.
+6. Set a budget alert on the project; SMS and Cloud Run both bill.
+7. Add account deletion, a privacy policy, and App Check, then use a real project.

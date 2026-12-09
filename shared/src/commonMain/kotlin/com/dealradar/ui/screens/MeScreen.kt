@@ -93,6 +93,7 @@ fun MeScreen() {
     val unread = koinGet<com.dealradar.data.repo.AlertsRepository>().events.collectAsState().value.count { !it.read }
     var locationDialog by remember { mutableStateOf(false) }
     var deleteDialog by remember { mutableStateOf(false) }
+    val demoMode = koinGet<com.dealradar.data.remote.AppMode>().demo
     val p = s.prefs
     val locationOn = p.locationConsent == LocationConsent.Granted && s.locationPermission == LocationPermission.Granted
 
@@ -189,12 +190,15 @@ fun MeScreen() {
             SettingRow(tr("Delete my data"), subtitle = tr("Saved deals, watchlist, codes and settings on this device"), icon = Icons.Rounded.Delete, onClick = { deleteDialog = true }) {}
         } }
 
-        item { SettingsCard(tr("Demo tools")) {
-            SettingRow(tr("Developer tools"), subtitle = tr("Go offline, move the clock, simulate price changes"), icon = Icons.Rounded.Build, onClick = { nav.push(Route.DevTools) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
-            Divider()
+        // Against a real backend this is the team's corner: nobody else is shown admin screens, and there are no demo controls.
+        if (demoMode || s.role == "admin") item { SettingsCard(if (demoMode) tr("Demo tools") else tr("DealRadar team")) {
+            if (demoMode) {
+                SettingRow(tr("Developer tools"), subtitle = tr("Go offline, move the clock, simulate price changes"), icon = Icons.Rounded.Build, onClick = { nav.push(Route.DevTools) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+                Divider()
+            }
             SettingRow(tr("Admin review queue"), subtitle = tr("Approve or reject submitted offers"), icon = Icons.Rounded.AdminPanelSettings, onClick = { nav.push(Route.AdminQueue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
-            SettingRow(tr("Ad revenue"), subtitle = tr("Money earned from boosted offers"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            SettingRow(tr("Ad revenue"), subtitle = if (demoMode) tr("Money earned from boosted offers") else tr("Money earned from boosted offers, and recording payments"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
         } }
     }
 

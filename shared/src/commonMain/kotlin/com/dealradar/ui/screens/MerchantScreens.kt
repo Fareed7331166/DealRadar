@@ -66,6 +66,7 @@ import com.dealradar.domain.model.Offer
 import com.dealradar.domain.model.OfferArt
 import com.dealradar.domain.model.OfferState
 import com.dealradar.domain.model.ReviewDecision
+import com.dealradar.data.remote.AppMode
 import com.dealradar.presentation.AdminViewModel
 import com.dealradar.presentation.MerchantEditorViewModel
 import com.dealradar.presentation.MerchantRedeemViewModel
@@ -238,14 +239,19 @@ private fun MerchantOfferRow(o: Offer, busy: Boolean, attention: Boolean, onEdit
 
 @Composable
 private fun Gate(title: String, body: String, busy: Boolean, error: String?, onDemo: () -> Unit, onPhone: (() -> Unit)?) {
+    val demo = koinGet<AppMode>().demo
     Column(Modifier.fillMaxSize().padding(Sp.l), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         IconBubble(Icons.Rounded.Storefront, Dr.c.violet, size = 88.dp)
         Text(title, style = MaterialTheme.typography.headlineMedium, color = Dr.c.text, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (error != null) Banner(error, tone = Tone.Error)
-        PrimaryButton(tr("Try the demo merchant"), onDemo, Modifier.fillMaxWidth(), loading = busy)
-        if (onPhone != null) SecondaryButton(tr("Sign in with phone"), onPhone, Modifier.fillMaxWidth())
-        Text(tr("The demo account belongs to a made-up café. Nothing you do affects real data."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (demo) PrimaryButton(tr("Try the demo merchant"), onDemo, Modifier.fillMaxWidth(), loading = busy)
+        if (onPhone != null) {
+            if (demo) SecondaryButton(tr("Sign in with phone"), onPhone, Modifier.fillMaxWidth())
+            else PrimaryButton(tr("Sign in with phone"), onPhone, Modifier.fillMaxWidth(), loading = busy)
+        }
+        if (demo) Text(tr("The demo account belongs to a made-up café. Nothing you do affects real data."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        else Text(tr("Merchant accounts are set up by DealRadar. If your number isn't recognised yet, contact us."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -403,7 +409,8 @@ fun MerchantRedeemScreen() {
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(tr("Redeem a code"), { nav.back() })
         if (!s.signedIn) {
-            Gate(tr("Sign in as a merchant"), tr("Only signed-in merchants can redeem customer codes."), false, s.error, vm::signInDemo, null)
+            val reason = tr("Merchants sign in with their registered mobile number.")
+            Gate(tr("Sign in as a merchant"), tr("Only signed-in merchants can redeem customer codes."), false, s.error, vm::signInDemo, { nav.push(Route.SignIn(reason)) })
             return
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Sp.l), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -455,7 +462,8 @@ fun AdminQueueScreen() {
                 Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
                 Text(tr("Offers submitted by merchants are reviewed here before anyone sees them."), style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
                 s.error?.let { Banner(it, tone = Tone.Error) }
-                PrimaryButton(tr("Use the demo admin"), vm::signInDemo, Modifier.fillMaxWidth())
+                if (koinGet<AppMode>().demo) PrimaryButton(tr("Use the demo admin"), vm::signInDemo, Modifier.fillMaxWidth())
+                else { val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth()) }
             }
             s.loading && s.queue.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) { Skeleton(Modifier.fillMaxWidth().height(60.dp)); Skeleton(Modifier.fillMaxWidth().height(260.dp)) }
             s.error != null && s.queue.isEmpty() -> ErrorState(s.error!!, vm::reload)
