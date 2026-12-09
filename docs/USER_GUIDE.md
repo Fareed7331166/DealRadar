@@ -43,6 +43,10 @@ with "Sponsored by {merchant}". They show the same Radar Score as any deal and n
 ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this device). Ads are chosen from your city, your search words and the
 category filters only. An ad that fails to load is simply absent.
 
+Offer detail, Radar, Saved (saved and watching), Alerts, Compare and Me also carry a **small one-line strip** with the same **Ad** label,
+the merchant's name and the same ⋮ menu. It never advertises the offer you are looking at, and there is none on the codes tab, the Deal
+Deck, your pass, sign-in, or any merchant or admin screen.
+
 ## Offer detail
 
 The deal's artwork, discount, price, the **Radar Score** with its five parts and a note on each, where it comes from, when it

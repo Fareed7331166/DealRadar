@@ -7,7 +7,7 @@ It runs entirely against a **built-in mock server** (a contract-first `/v1` API 
 so every flow works with no backend, and every state can be demonstrated from the in-app developer tools.
 
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
-> and tested (142 tests passing); the Compose UI is type-checked but has **never been run**; the Android and iOS projects
+> and tested (145 tests passing); the Compose UI is type-checked but has **never been run**; the Android and iOS projects
 > are written but have **never been built**.
 
 ---
@@ -19,12 +19,12 @@ SDK or macOS. That decides what could be checked:
 
 | Part | State | Evidence |
 |---|---|---|
-| `:core` (domain, data, repos, view-models, DI, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 142 tests, 0 failures |
+| `:core` (domain, data, repos, view-models, DI, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 145 tests, 0 failures |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
 | `RenderSmokeTest` (offscreen screenshots of every screen) | **Written and compiles; never executed** | Opt-in: `./gradlew :shared:desktopTest -Pdealradar.render=true`. Expect to tune its settle times. |
 | Android (`androidApp`, `core/androidMain`, `shared/androidMain`) | **Unverified: never compiled** | No Android SDK / Google Maven. AGP and `androidx.activity` versions are from memory. `android-target.gradle` now uses `com.android.library` + `androidTarget()` (as in the repository you pushed); I have not built it. |
-| Ads UI (Boost form, ad balance, revenue, sponsored cards) | **Compiles on desktop; never run** | Same limitation as the rest of `:shared`. The ad rules, ledger and view-models behind it are tested (43 tests). |
+| Ads UI (Boost form, ad balance, revenue, sponsored cards) | **Compiles on desktop; never run** | Same limitation as the rest of `:shared`. The ad rules, ledger and view-models behind it are tested (46 tests). |
 | Payments (ads) | **Mock only: no real money moves** | See [docs/MONETIZATION.md](docs/MONETIZATION.md) for what real collection needs |
 | iOS (`iosApp`, `core/iosMain`, `shared/iosMain`) | **Unverified: never compiled** | No macOS. The CoreLocation / UIKit / UserNotifications interop in particular will probably need small fixes. |
 | Gradle wrapper | Generated (8.14.3); its download was not exercised | |
@@ -84,7 +84,8 @@ Added on top:
   with a suggested alert target.
 - **Transparent Radar Score** with its five components shown (discount depth, verification, freshness, closeness, popularity), and *honest-discount* rules (a headline "% off" is shown only when it can
   be derived honestly; sponsored listings are labelled and never boosted).
-- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots on Home and in search, from a
+- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots (cards on Home and in search, plus a small one-line strip on
+  offer detail, Radar, Saved, Alerts, Compare and Me), from a
   prepaid ad balance (CPM or CPC, budget, daily limit, pause/stop with unused budget returned). Ads are contextual only (city,
   search words, category), never change ranking or the Radar Score, and can be hidden. An admin revenue screen separates
   earned revenue from cash held for merchants. **Payments are mocked**; [docs/MONETIZATION.md](docs/MONETIZATION.md) explains how to
@@ -138,9 +139,9 @@ androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host
 
 ### Tests (all in `:core`)
 
-105 tests in `commonTest` (pure logic; 32 of them cover the ad rules and the ad API): offer visibility and honest-discount rules, Radar Score, search and product matching,
+107 tests in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API): offer visibility and honest-discount rules, Radar Score, search and product matching,
 alert evaluator, price insight, offer validation, QR encoder, and the `/v1` API contract (rate limits, merchant lifecycle,
-single-use codes, OTP). 37 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
+single-use codes, OTP). 38 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
 expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,
 sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report) and app startup.
 

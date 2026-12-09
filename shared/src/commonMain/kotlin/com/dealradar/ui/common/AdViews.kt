@@ -93,6 +93,42 @@ fun AdCard(
     if (why) WhyThisAdSheet(ad, whyContext, onHide = { why = false; onHide() }, onHowAdsWork = { why = false; onHowAdsWork() }, onDismiss = { why = false })
 }
 
+/**
+ * The small one: a single labelled line for screens that have no room for a full [AdCard]. Same rules: always marked "Ad" with the
+ * merchant's name, counted only after [AdPolicy.VIEW_DWELL_MS] on screen, hideable, and it explains itself.
+ */
+@Composable
+fun AdBanner(
+    ad: AdDecision, whyContext: String,
+    onShown: () -> Unit, onTap: () -> Unit, onHide: () -> Unit, onHowAdsWork: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val o = ad.offer
+    var why by remember(ad.id) { mutableStateOf(false) }
+    LaunchedEffect(ad.id) { delay(AdPolicy.VIEW_DWELL_MS); onShown() }
+    DrCard(
+        modifier.fillMaxWidth(), onClick = onTap, shape = RoundedCornerShape(16.dp), border = Dr.c.violet.copy(alpha = 0.45f),
+        padding = PaddingValues(start = 8.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ArtBox(o.art, Modifier.size(44.dp), RoundedCornerShape(12.dp), glyphSize = 32.dp) {}
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pill(tr("Ad"), icon = Icons.Rounded.Campaign, bg = Dr.c.violet.copy(alpha = 0.16f), fg = Dr.c.violet, bold = true)
+                    Spacer(Modifier.width(6.dp))
+                    Text(ad.merchantName, style = MaterialTheme.typography.labelMedium, color = Dr.c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+                Text(o.title, style = MaterialTheme.typography.titleSmall, color = Dr.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(6.dp))
+            DiscountBadge(o)
+            CircleIconButton(Icons.Rounded.MoreVert, tr("Why this ad?"), { why = true }, tint = Dr.c.textDim, bg = Color.Transparent, size = 40.dp)
+        }
+    }
+    if (why) WhyThisAdSheet(ad, whyContext, onHide = { why = false; onHide() }, onHowAdsWork = { why = false; onHowAdsWork() }, onDismiss = { why = false })
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WhyThisAdSheet(ad: AdDecision, whyContext: String, onHide: () -> Unit, onHowAdsWork: () -> Unit, onDismiss: () -> Unit) {

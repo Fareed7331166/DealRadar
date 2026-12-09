@@ -15,7 +15,7 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (142 tests)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (145 tests)
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
 DEALRADAR_DB=:memory: ./gradlew :shared:desktopRun   # same, with a throwaway database

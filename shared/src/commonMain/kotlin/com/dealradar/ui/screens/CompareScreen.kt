@@ -89,6 +89,7 @@ fun CompareScreen(productId: String, variantId: String?) {
 
     Column(Modifier.fillMaxSize()) {
         DrTopBar(s.product?.name ?: tr("Compare prices"), { nav.back() })
+        if (s.product != null) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp))
         when {
             s.error != null && s.product == null -> ErrorState(s.error!!, vm::load)
             s.product == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -47,7 +47,7 @@ class AdsPresentationTests {
         assertTrue(ads.decide(AdPlacement.Home).any { it.campaignId == first[0].campaignId })
     }
 
-    @Test fun aCampaignIsCappedOnThisDeviceAfterThreeViewsAndResetsTomorrow() = runTest(timeout = limit) {
+    @Test fun aCampaignIsCappedOnThisDeviceAfterItsDailyViewsAndResetsTomorrow() = runTest(timeout = limit) {
         val env = Env(); val ads = env.get<AdsRepository>()
         val target = ads.decide(AdPlacement.Home).first().campaignId
         repeat(AdPolicy.DEVICE_VIEWS_PER_CAMPAIGN_PER_DAY) {
@@ -103,6 +103,21 @@ class AdsPresentationTests {
         vm.hide(s.ads.first())
         assertTrue(vm.state.value.ads.none { it.campaignId == s.ads.first().campaignId })
         assertTrue(s.ads.first().campaignId in env.get<AdsRepository>().hiddenIds())
+    }
+
+    @Test fun bannerAdsSkipTheOfferTheScreenAlreadyShows() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        val vm = env.vm<AdsViewModel>(backgroundScope, AdPlacement.Banner)
+        val s = vm.state.first { it.loaded && it.ads.isNotEmpty() }
+        assertEquals(AdPolicy.BANNER_MAX, s.ads.size, "two candidates, one is shown")
+        val onScreen = s.ads.first().offer.id        // e.g. the detail page of that very offer
+        val shown = s.visible(setOf(onScreen)).firstOrNull()
+        assertTrue(shown != null && shown.offer.id != onScreen, "the screen still gets an ad, just not a repeat")
+        vm.shown(shown!!)
+        vm.shown(shown)                              // reported once, however often the card recomposes
+        vm.tapped(shown)
+        vm.hide(shown)
+        assertTrue(shown.campaignId in env.get<AdsRepository>().hiddenIds())
     }
 
     @Test fun searchAdsFollowTheQuery() = runTest(timeout = limit) {

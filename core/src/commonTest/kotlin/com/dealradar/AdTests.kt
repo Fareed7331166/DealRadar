@@ -180,6 +180,16 @@ class AdRulesTests {
         assertEquals(AdPolicy.SEARCH_MAX, pick(cs, req(AdPlacement.Search, max = 9)).size, "max is capped by the placement")
     }
 
+    @Test fun aBannerOffersTwoCandidatesSoAScreenCanSkipARepeat() {
+        val cs = listOf(camp("brew", "m_brew", "o_brew_bogo"), camp("tech", "m_technest", "o_tech_pods"), camp("kulfa", "m_kulfa", "o_kulfa_falooda"))
+        assertEquals(AdPolicy.BANNER_MAX, pick(cs, req(AdPlacement.Banner, max = 9)).size, "max is capped by the placement")
+        assertEquals(1, pick(cs, req(AdPlacement.Banner, max = 1)).size)
+        val top = pick(cs, req(AdPlacement.Banner, max = 9))
+        val without = pick(cs, req(AdPlacement.Banner, max = 9, exclude = setOf(top.first())))
+        assertEquals(AdPolicy.BANNER_MAX, without.size, "an excluded campaign is replaced by the next best one")
+        assertTrue(top.first() !in without)
+    }
+
     @Test fun searchAdsMustBeRelevant() {
         val cs = listOf(camp("brew", "m_brew", "o_brew_bogo"), camp("tech", "m_technest", "o_tech_pods"))
         assertEquals(listOf("tech"), pick(cs, req(AdPlacement.Search), relevant = setOf("o_tech_pods")))
@@ -221,6 +231,19 @@ class AdApiTests {
         assertTrue(ads.all { OfferRules.isPublic(it.offer, NOW) })
         assertTrue(ads.all { it.id.isNotBlank() && it.campaignId.isNotBlank() })
         assertEquals(emptyList(), api.decideAds(AdRequest(AdPlacement.Home, city = "karachi")).ads, "no ads in unlaunched cities")
+    }
+
+    @Test fun bannerAdsAreContextFreeDistinctMerchantsAndBilledLikeAnyOther() = runTest {
+        asAdmin()
+        val before = api.adminRevenue()
+        val ads = api.decideAds(AdRequest(AdPlacement.Banner, max = 9)).ads
+        assertEquals(AdPolicy.BANNER_MAX, ads.size)
+        assertEquals(ads.size, ads.map { it.offer.merchantId }.toSet().size, "never two ads from one merchant")
+        assertTrue(ads.all { it.placement == AdPlacement.Banner && OfferRules.isPublic(it.offer, NOW) })
+        assertEquals(emptyList(), api.decideAds(AdRequest(AdPlacement.Banner, city = "karachi")).ads, "no ads in unlaunched cities")
+        val cpm = ads.firstOrNull { it.offer.id == "o_brew_bogo" || it.offer.id == "o_kulfa_falooda" } ?: error("expected a CPM campaign among the banner candidates")
+        assertEquals(1, api.recordAdEvents(events("dev-banner", cpm to AdEventType.Impression)).accepted)
+        assertEquals(before.impressions + 1, api.adminRevenue().impressions, "a banner view is metered by the same rules")
     }
 
     @Test fun searchAdsOnlyAppearWhenTheOfferMatchesTheSearch() = runTest {

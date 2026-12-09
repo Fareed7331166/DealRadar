@@ -239,6 +239,8 @@ private fun DetailContent(offer: Offer, s: DetailState, now: Instant, vm: OfferD
                     GhostButton(tr("Report a problem with this offer"), onReport, tint = Dr.c.textDim, icon = Icons.Rounded.Flag)
                 }
             }
+            // After the deal's own details and its report link, never above them or beside the "Get code" button. Never an ad for this very offer.
+            item(key = "banner-ad") { BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 12.dp), organic = setOf(offer.id)) }
         }
 
         // floating top controls

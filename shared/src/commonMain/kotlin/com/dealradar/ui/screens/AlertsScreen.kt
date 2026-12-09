@@ -88,6 +88,7 @@ fun AlertsScreen() {
                 DrChip(tr(t.label()), s.filter == t, { vm.setFilter(if (s.filter == t) null else t) }, badge = s.counts[t]?.toString())
             }
         }
+        BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 10.dp))
         if (s.events.isEmpty()) {
             EmptyState(Icons.Rounded.NotificationsNone, tr("No alerts yet"), tr("Watch a product's price or tap the bell on a deal. Alerts land here, and we cap pushes at 4 a day."))
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Sp.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {

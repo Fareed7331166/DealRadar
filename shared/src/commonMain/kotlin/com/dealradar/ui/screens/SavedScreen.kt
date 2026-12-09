@@ -112,6 +112,11 @@ fun SavedScreen() {
             Segmented(Hub.entries, hub, { tr(it.label) }, { hub = it })
         }
         Spacer(Modifier.height(10.dp))
+        // No ad on the codes tab: those are shown at a shop counter.
+        if (hub != Hub.Wallet) {
+            val savedIds = koinGet<com.dealradar.data.repo.SavedRepository>().saved.collectAsState().value.map { it.offer.id }.toSet()
+            BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 10.dp), organic = savedIds)
+        }
         when (hub) {
             Hub.Saved -> SavedList()
             Hub.Watching -> WatchList()
