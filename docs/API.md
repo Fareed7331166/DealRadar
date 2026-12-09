@@ -79,6 +79,10 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 | `POST /v1/admin/review/{id}` | `{decision: Approve\|Reject\|RequestChanges, note}` → `Offer` |
 | `GET /v1/admin/revenue` | → `RevenueReport{cashCollected, adRevenue, heldForMerchants, impressions, clicks, activeCampaigns, days[14], merchants[]}` |
 | `POST /v1/admin/wallet/credits` | `AdminCreditRequest{merchantId, amount, method, reference}` → `WalletView` (that merchant's wallet). Records a payment DealRadar **actually received**. Idempotent on `reference`: repeating it credits nothing more. 404 `not_found` (no such merchant), 422 `bad_amount` (Rs 500 to 200,000) / `bad_request` (no reference) |
+| `GET /v1/admin/merchants` | → `[AdminMerchant{merchant, branches[], ownerPhones[], offers, liveOffers}]`, sorted by name. `ownerPhones` are private: only this endpoint returns them |
+| `POST /v1/admin/merchants` | `MerchantInput{name, category, tagline, contactPhone?, ownerPhone, verified, branch: BranchInput{name, area, address, lat, lon, hours}}` → `AdminMerchant`. Creates the merchant, its first branch, and the owner's sign-in. 422 `validation_failed` (the message lists every problem), 409 `duplicate_merchant`, 409 `owner_in_use` (the number already owns a merchant, or is a demo or admin number) |
+| `GET /v1/admin/products` | → `[AdminProduct{product, sellerPrices}]`, sorted by brand then name |
+| `POST /v1/admin/products` | `ProductInput{name, brand, category, variants[VariantInput{label, specs{}, prices[SellerPriceInput{sellerName, kind, priceRupees, deliveryRupees?, feesRupees?, condition, warranty?, inStock, url?}]}]}` → `AdminProduct`. Up to 8 variants and 10 prices each; also records the first price-history point. 422 `validation_failed`, 409 `duplicate_product` |
 
 ### Real backend only
 
@@ -114,13 +118,20 @@ callers cannot create or redeem codes.
 **Ads and money.** Money is integer paisa everywhere, but ad **spend is metered in milli-paisa** (`MILLI = 1000`) so a per-view price is exact; a campaign's `spentMilli` is the source of truth and the `Money` fields are derived. The invariant `cash collected = free balance + unspent running budget + spend` holds after every operation. A campaign ends on its schedule, when its budget cannot cover one more billable event, when its offer ends or is removed, or when stopped; ending releases the whole unspent budget (a sub-paisa remainder stays with the platform). An offer that is merely paused or back in review only stops serving. Full rules: [Product rules §10](PRODUCT_RULES.md).
 
 **Auth, demo mode.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
-The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session; anything else is a `consumer`.
+The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session, and the owner phone of any merchant created through
+`POST /v1/admin/merchants` a `merchant` session for that merchant; anything else is a `consumer`.
 
 **Auth, real backend.** Firebase Authentication sends and checks the SMS code on the device and issues an ID token. The app sends that token as the
 Bearer token on every request (fetched fresh each time, so refreshes apply). The server verifies it with the Firebase Admin SDK on every request; a missing,
 forged, expired or wrong-project token is treated as **anonymous**, and so is a valid token with no `phone_number`. The role comes from the server only: a phone in
-the `ADMIN_PHONES` environment variable, or the Firestore document `users/{E.164 phone}` (`{role, merchantId}`), else `consumer`; a `merchantId` naming no merchant grants
+the `ADMIN_PHONES` environment variable, or the Firestore document `users/{E.164 phone}` (`{role, merchantId}`), or the owner phone an admin gave a merchant when creating it
+(the `merchantOwners` collection, checked on every lookup rather than cached), else `consumer`; a `merchantId` naming no merchant grants
 nothing. Lookups are cached for up to a minute, and the app caches the role in its session, so a role change shows after the person signs out and in again.
+
+**Creating merchants and products.** Only admins can (anyone else gets **401**/**403**). The same `CatalogValidator` rules run in the app for quick feedback
+and again on the server, which is the one that counts: the branch location must be within 60 km of a launched city, prices are whole rupees from 1 to 10,000,000,
+and there are limits on variants, prices and specs. Names are compared ignoring case and spacing. Each seller price is stored with source `Editorial` and
+`checkedAt` = the time of creation. Nothing in this API edits or deletes a merchant or product, or adds a branch to an existing merchant.
 
 **Differences on the real backend.** Reports (`POST /v1/offers/{id}/report`) need a signed-in phone, count once per person per offer, and are limited to 3 a minute per
 person. Redemption codes and ids come from a cryptographic random source. Requests over 64 KB get 413 `too_large`. Responses carry `Cache-Control: no-store`.

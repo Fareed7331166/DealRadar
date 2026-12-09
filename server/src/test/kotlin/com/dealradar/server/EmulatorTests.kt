@@ -129,6 +129,47 @@ class EmulatorTests {
         h.stop()
     }
 
+    @Test fun aMerchantAddedByTheTeamIsSavedInFirestoreAndItsOwnerSignsInWithARealCode() {
+        Emulators.require()
+        val app = Emulators.app(); val db = Emulators.firestore(app)
+        lateinit var made: com.dealradar.domain.model.AdminMerchant
+        lateinit var product: com.dealradar.domain.model.AdminProduct
+
+        // 1st server: the team adds a merchant and a product
+        testApplication {
+            val first = Harness(FirestoreDocStore(db)).also { it.start() }
+            application { dealRadarModule(first.deps) }
+            made = client.api(ADMIN).adminCreateMerchant(newMerchant("Emulator Cafe", owner = "0300 5550177"))
+            product = client.api(ADMIN).adminCreateProduct(newProduct("Emulator Phone"))
+            first.stop()
+        }
+
+        // 2nd server (a restart, nothing seeded): reads them back from Firestore, and the owner signs in with a one-time code Firebase issued
+        testApplication {
+            // the documents are really in Firestore, including the owner mapping that grants the merchant role
+            val stored = FirestoreDocStore(db).loadAll()
+            assertTrue(stored.keys.any { it.startsWith("merchants/${made.merchant.id}") })
+            assertTrue(stored.keys.any { it.startsWith("merchantOwners/") })
+            assertTrue(stored.keys.any { it.startsWith("products/${product.product.id}") })
+
+            val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+            second.verifier = FirebaseTokenVerifier(Emulators.auth(app))
+            assertEquals(EngineDocs.encode(second.persistent.read { it.snapshot() }), stored, "what was read back is exactly what was written")
+            val users = ResolvedUsers(
+                FirestoreUserDirectory(db), setOf(ADMIN), { id -> second.persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
+                ownerOf = { phone -> second.persistent.read { e -> e.merchantOwnedBy(phone) } },
+            )
+            application { dealRadarModule(ServerDeps(second.persistent, second.verifier, users)) }
+            val owner = EmulatorPhoneAuth()
+            val api = LiveDealRadarApi(KtorDealRadarApi(client, token = { owner.idToken() }), owner)
+            api.requestOtp("+923005550177")
+            val session = api.verifyOtp("+923005550177", owner.smsCodeFor("+923005550177"))
+            assertEquals("merchant", session.role); assertEquals(made.merchant.id, session.merchantId)
+            assertEquals(403, assertFailsWith<ApiException.Http> { api.adminMerchants() }.status, "owning a merchant doesn't make anyone an admin")
+            second.stop()
+        }
+    }
+
     @Test fun forgedAndForeignTokensAreRejectedByTheAdminSdk() = kotlinx.coroutines.runBlocking {
         Emulators.require()
         val phoneAuth = EmulatorPhoneAuth()

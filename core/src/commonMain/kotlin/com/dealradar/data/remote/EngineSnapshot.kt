@@ -21,6 +21,8 @@ import kotlinx.serialization.encodeToString
 @Serializable class StoredTopUpKey(val key: String, val entryId: String)
 @Serializable class StoredDay(val day: String, val milli: Long, val views: Int, val taps: Int)
 @Serializable class StoredReport(val offerId: String, val reporter: String)
+/** [phone] (+92 form) signs in as merchant [merchantId]. Private: only ever sent to an admin. */
+@Serializable class StoredOwner(val phone: String, val merchantId: String)
 
 /** Everything the backend must not lose across a restart, as plain lists. See [EngineDocs] for how it is laid out as documents. */
 class EngineSnapshot(
@@ -36,14 +38,16 @@ class EngineSnapshot(
     val topUpKeys: List<StoredTopUpKey>,
     val days: List<StoredDay>,
     val reports: List<StoredReport> = emptyList(),
+    val owners: List<StoredOwner> = emptyList(),
 ) {
     val isEmpty: Boolean get() = merchants.isEmpty() && offers.isEmpty() && products.isEmpty() && campaigns.isEmpty()
 }
 
 /**
  * The snapshot as one document per entity: path `collection/id` -> JSON. A document store (Firestore) keeps these as-is, and
- * comparing two such maps tells it exactly which documents to write or delete. Merchant onboarding can edit the `merchants` collection by
- * hand in the console; the server picks the change up at its next start.
+ * comparing two such maps tells it exactly which documents to write or delete. An admin adds merchants and products in the app (they land in
+ * `merchants`, `branches`, `merchantOwners`, `products`, ...); the collections can also be edited by hand in the console, and the server
+ * picks that change up at its next start.
  */
 object EngineDocs {
     const val MERCHANTS = "merchants"
@@ -58,8 +62,9 @@ object EngineDocs {
     const val TOPUP_KEYS = "topUpKeys"
     const val AD_DAYS = "adDays"
     const val REPORTS = "offerReports"
+    const val OWNERS = "merchantOwners"
 
-    val collections = listOf(MERCHANTS, BRANCHES, PRODUCTS, OFFERS, SELLER_PRICES, HISTORY, REDEMPTIONS, CAMPAIGNS, LEDGER, TOPUP_KEYS, AD_DAYS, REPORTS)
+    val collections = listOf(MERCHANTS, BRANCHES, PRODUCTS, OFFERS, SELLER_PRICES, HISTORY, REDEMPTIONS, CAMPAIGNS, LEDGER, TOPUP_KEYS, AD_DAYS, REPORTS, OWNERS)
 
     fun encode(s: EngineSnapshot): Map<String, String> = buildMap {
         s.merchants.forEach { put("$MERCHANTS/${safeId(it.id)}", AppJson.encodeToString(it)) }
@@ -74,6 +79,7 @@ object EngineDocs {
         s.topUpKeys.forEach { put("$TOPUP_KEYS/${safeId(it.key)}", AppJson.encodeToString(it)) }
         s.days.forEach { put("$AD_DAYS/${safeId(it.day)}", AppJson.encodeToString(it)) }
         s.reports.forEach { put("$REPORTS/${safeId(it.offerId + "|" + it.reporter)}", AppJson.encodeToString(it)) }
+        s.owners.forEach { put("$OWNERS/${safeId(it.phone.filter { c -> c.isDigit() })}", AppJson.encodeToString(it)) }
     }
 
     fun decode(docs: Map<String, String>): EngineSnapshot {
@@ -86,6 +92,7 @@ object EngineDocs {
             redemptions = of(REDEMPTIONS, StoredRedemption.serializer()), campaigns = of(CAMPAIGNS, AdCampaign.serializer()),
             ledger = of(LEDGER, StoredLedger.serializer()), topUpKeys = of(TOPUP_KEYS, StoredTopUpKey.serializer()),
             days = of(AD_DAYS, StoredDay.serializer()), reports = of(REPORTS, StoredReport.serializer()),
+            owners = of(OWNERS, StoredOwner.serializer()),
         )
     }
 

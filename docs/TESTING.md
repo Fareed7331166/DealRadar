@@ -4,13 +4,13 @@
 
 | Suite | Where | Count | Runs on | Verified |
 |---|---|---|---|---|
-| Pure logic and the `/v1` contract | `core/src/commonTest` | 118 | any target (run on JVM) | Yes, all pass |
-| Repositories, view-models, startup, live mode | `core/src/desktopTest` | 43 | JVM + in-memory SQLite + mock server | Yes, all pass |
-| The real backend | `server/src/test` | 23 (18 run anywhere, 5 need the Firebase emulators) | JVM; the 5 also need the Auth and Firestore emulators | Yes, all pass (see "Server tests") |
+| Pure logic and the `/v1` contract | `core/src/commonTest` | 134 | any target (run on JVM) | Yes, all pass |
+| Repositories, view-models, startup, live mode | `core/src/desktopTest` | 49 | JVM + in-memory SQLite + mock server | Yes, all pass |
+| The real backend | `server/src/test` | 29 (23 run anywhere, 6 need the Firebase emulators) | JVM; the 6 also need the Auth and Firestore emulators | Yes, all pass (see "Server tests") |
 | UI render smoke test | `shared/src/desktopTest/.../RenderSmokeTest.kt` | 1 | JVM, offscreen Skia | **Never executed** (opt-in) |
 | Android / iOS | none | 0 | - | - |
 
-Total executed: **161 core tests, 0 failures** (`./gradlew :core:desktopTest`) and **23 server tests, 0 failures** (`./gradlew :server:test`, with and without the emulators: see "Server tests").
+Total executed: **183 core tests, 0 failures** (`./gradlew :core:desktopTest`) and **29 server tests, 0 failures** (`./gradlew :server:test`: 23 run without the emulators, 28 with them; see "Server tests").
 
 ### `commonTest`
 
@@ -21,6 +21,7 @@ Total executed: **161 core tests, 0 failures** (`./gradlew :core:desktopTest`) a
 | `AdTests.kt` (34) | `AdRulesTests` (11, pure): search slot positions (never first, none in short lists), banner candidates (two offered, an excluded one is replaced), budget estimates, exact billing in milli-paisa, validation messages in order, CPM vs CPC ranking by expected revenue, weak deals earn less than their bid, pacing, things that must never serve, one ad per merchant and placement limits, search relevance. `AdApiTests` (23, through the real client): at most two distinct live ads on Home, banner requests (distinct merchants, billed like any other), hidden/capped campaigns not returned, one impression billed once, a tap needs a view and bills only on CPC, unknown/expired tokens never billed, one device can't inflate a bill, merchants never billed for their own traffic, top-ups idempotent and range-checked, merchant-only endpoints, reserve on create and refund on stop, underfunded boost refused, server-side boost rules, pause/resume, budget used ends a boost and the money adds up, daily limit, offer ended / in review / removed, **cash collected = balance + reserved + spend**, simulated traffic through the real metering, **ads never change organic results or Radar Scores** |
 | `InsightTests.kt` (7) | "good time to buy" verdicts and suggested targets |
 | `LiveAndSnapshotTests.kt` (11) | `LiveApiTests` (5): every Firebase phone failure becomes a message a person can act on; after Firebase confirms a code the server is asked for the role; the ID token is fetched per request (refreshed tokens are used, signed-out sends none); the base URL joins cleanly with or without a trailing slash; the demo simulation hooks do nothing against a real server. `SnapshotAndProductionRulesTests` (6): the whole engine survives a snapshot round trip with stable documents; a person who already reported still counts once after a restart; production has no free money, no fake campaigns and no anonymous reports; only an admin can record a payment and a repeated reference counts once; reports are rate limited per person, not for everyone; redemption codes never repeat after a restart |
+| `CatalogAdminTests.kt` (16) | adding merchants and products. `CatalogValidatorTests` (6, pure): every problem is reported at once with where it is, owner numbers are normalised, locations far from a launched city are refused, price and size limits, spec parsing. `CatalogAdminEngineTests` (9): only an admin can create; a new merchant can sign in immediately and publish an offer an admin approves; duplicate names, a taken or demo or operator admin number, and bad input are refused and change nothing; products get variants, prices, history and appear in Compare; documents round-trip through a restart, including who owns which merchant. `CatalogAdminApiTests` (1): the four routes through the real HTTP client |
 | `QrCodeTests.kt` (4) | QR matrices: structure, sizes, error handling. The decoding check against an independent decoder (`zxing-cpp`) was done once, outside the repo, during development |
 
 ### `desktopTest`
@@ -31,6 +32,7 @@ Total executed: **161 core tests, 0 failures** (`./gradlew :core:desktopTest`) a
 | `PresentationTests.kt` (15) | view-models: home (live only, ranked, offline note, interest boost), search (typos, paging, offline), offer detail (save/watch/claim/unknown/ended), compare (filters, sorts, alerts), watchlist, radar (radius/category), deck (save/skip/undo), saved (live vs ended, undo), sign-in, onboarding (unlaunched cities), account deletion, merchant editor → submit → admin approves, cashier redemption |
 | `AdsPresentationTests.kt` (12) | device side of ads (hide, 6-views-a-day cap that resets by Pakistan day, offline queue sent once, fails quietly offline, **Delete my data** clears ad state), Home / Search / Banner ad view-models (dedupe vs organic, context follows the query, a banner skips the offer already on screen), Boost form validation, boost needs funds → top-up → launch, wallet error and retry, admin revenue + demo traffic |
 | `LiveModeTests.kt` (5) | no backend config = demo mode; a config = the real API and manual payments; signing out also ends the Firebase session; an admin can record a payment from the dashboard; an unknown merchant is refused with a readable message |
+| `CatalogAdminPresentationTests.kt` (6) | the merchant and product forms and lists: nothing is sent while the form is invalid, every problem shows at once, a blank price is reported by the validator and non-numbers as a parse problem, creating works and the list refreshes, *add another* resets, non-admins see a locked screen, the demo admin sign-in |
 | `AppStartTest.kt` (1) | `createAppKoin()`: onboarding on first launch only |
 | `TestEnv.kt` | the harness (below) |
 
@@ -48,9 +50,9 @@ Reports: `core/build/reports/tests/desktopTest/index.html`.
 ## Server tests (`:server`)
 
 ```bash
-./gradlew :server:test        # 18 run, 5 skipped (they need the emulators), 0 failures
+./gradlew :server:test        # 23 run, 6 skipped (they need the emulators), 0 failures
 # With Google's emulators (npm i -g firebase-tools; firebase emulators:start --only auth,firestore --project demo-dealradar):
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 ./gradlew :server:test   # 22 run, 1 skipped, 0 failures
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 ./gradlew :server:test   # 28 run, 1 skipped, 0 failures
 ```
 
 The wrapper in this repository is not executable on every checkout: use `bash ./gradlew` if you get "Permission denied".
@@ -59,9 +61,10 @@ The wrapper in this repository is not executable on every checkout: use `bash ./
 |---|---|
 | `ContractTests.kt` (9) | public catalogue and `/healthz` need no sign-in; missing, forged and wrong-role callers get 401/403; `/v1/auth/session` reports the role the server grants; a `merchantId` naming no merchant grants nothing; the demo shortcuts (`/v1/auth/otp`, `/verify`, `/dev/*`) are 404; self-serve top-up is refused and admin credit is the only way in; a whole boost lifecycle accounts for every rupee; reports need sign-in and count once per person per offer; oversized and garbage requests are rejected cleanly |
 | `PersistenceTests.kt` (7) | changes are saved before the reply and survive a restart; a failed write rolls back and the caller is told nothing changed (503); ad metering is written in the background and on shutdown; an empty database without seeding starts empty and never invents money; redemption codes do not repeat across restarts; a corrupt document stops start-up with a clear message; document ids are safe for Firestore |
+| `CatalogAdminServerTests.kt` (5) | adding merchants and products on the real server: only admins can; the new owner's token is a merchant at once (and can publish an offer an admin approves) while refused requests change nothing; owner numbers appear nowhere public; a failed save leaves nothing half-made (503) and a retry works; the documents are saved before the reply and a restarted server still knows the owner; the operator's `ADMIN_PHONES` are reserved |
 | `RealHttpTests.kt` (1) | the app's own HTTP client talks to a real Netty server over TCP |
 | `ProductionModeTests.kt` (1) | with the emulators **off**, the Firebase Admin SDK in its real mode refuses tokens signed with anyone else's key (skipped when emulators are set, because emulator mode relaxes signature checks) |
-| `EmulatorTests.kt` (5, emulators only) | the real Firestore adapter round-trips and keeps batches atomic; a restart over Firestore keeps money, campaigns and codes; roles come from Firestore and cannot be self-granted; phone sign-in with a real one-time code works end to end (wrong code refused, right code accepted); forged and foreign-project tokens are rejected by the Admin SDK |
+| `EmulatorTests.kt` (6, emulators only) | the real Firestore adapter round-trips and keeps batches atomic; a restart over Firestore keeps money, campaigns and codes; roles come from Firestore and cannot be self-granted; phone sign-in with a real one-time code works end to end (wrong code refused, right code accepted); forged and foreign-project tokens are rejected by the Admin SDK; a merchant added by the team is saved in Firestore and, after a restart, its owner signs in with a real one-time code and gets the merchant role |
 
 `Harness.kt` and `EmulatorSupport.kt` hold the helpers, including a fake `TokenVerifier` and an `EmulatorPhoneAuth` that performs the real Firebase phone flow against the Auth emulator.
 

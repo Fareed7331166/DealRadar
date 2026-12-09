@@ -78,6 +78,10 @@ import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.screens.AboutScreen
 import com.dealradar.ui.screens.AdminQueueScreen
 import com.dealradar.ui.screens.AdminRevenueScreen
+import com.dealradar.ui.screens.AdminMerchantsScreen
+import com.dealradar.ui.screens.AdminNewMerchantScreen
+import com.dealradar.ui.screens.AdminNewProductScreen
+import com.dealradar.ui.screens.AdminProductsScreen
 import com.dealradar.ui.screens.AlertsScreen
 import com.dealradar.ui.screens.BoostScreen
 import com.dealradar.ui.screens.CityPickerScreen
@@ -189,6 +193,10 @@ private fun RouteContent(route: Route) {
         is Route.Boost -> BoostScreen(route.offerId)
         is Route.Wallet -> WalletScreen(route.suggestedRupees)
         Route.AdminRevenue -> AdminRevenueScreen()
+        Route.AdminMerchants -> AdminMerchantsScreen()
+        Route.AdminNewMerchant -> AdminNewMerchantScreen()
+        Route.AdminProducts -> AdminProductsScreen()
+        Route.AdminNewProduct -> AdminNewProductScreen()
     }
 }
 

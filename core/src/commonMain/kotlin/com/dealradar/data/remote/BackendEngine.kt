@@ -6,7 +6,12 @@ import com.dealradar.domain.logic.SearchDoc
 import com.dealradar.domain.logic.SearchEngine
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdEventResult
 import com.dealradar.domain.model.AdRequest
@@ -58,12 +63,16 @@ data class Principal(val role: Role, val phone: String? = null, val merchantId: 
  *   money enters the wallet only when an admin records a payment that was actually received ([BackendEngine.adminCredit]).
  * @param seedDemoCampaigns create four funded demo boosts (with made-up wallet money) at start.
  * @param reportsNeedSignIn anonymous callers can't report an offer.
+ * @param reservedOwnerPhones phone numbers (digits only, with the country code) that already mean something else, such as the
+ *   operator's own admin numbers. An admin can't make one of them a new merchant's sign-in: the admin role would win and the
+ *   merchant could never sign in.
  */
 data class EngineConfig(
     val selfServeTopUp: Boolean = true,
     val seedDemoCampaigns: Boolean = true,
     /** Reports can hide an offer (see FLAG_SUSPEND_THRESHOLD), so on a real server only signed-in phones may file them. */
     val reportsNeedSignIn: Boolean = false,
+    val reservedOwnerPhones: Set<String> = emptySet(),
 ) {
     companion object {
         /** Settings for a real deployment: no free money, no fake campaigns, no anonymous reports. */
@@ -94,9 +103,12 @@ class BackendEngine(
     private val reportTimes = mutableMapOf<String, ArrayDeque<Instant>>()
     /** "offerId|reporter": one report per person per offer (real server only), so a single phone can't suspend an offer on its own. */
     private val reporters = mutableSetOf<String>()
+    /** Sign-in phone (+92 form) -> merchant id, for merchants an admin created. Private: see [merchantOwnedBy]. */
+    private val owners = mutableMapOf<String, String>()
     private var idCounter = 1000
     private var tickCount = 0
     private val ads = AdServer(clock, s, ::nextId, config)
+    private val catalog = CatalogAdmin(s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_ADMIN_DIGITS, DEMO_MERCHANT_DIGITS) + config.reservedOwnerPhones)
 
     private fun now() = clock()
     private fun nextId(prefix: String) = idGen?.invoke(prefix) ?: "${prefix}_${++idCounter}"
@@ -115,6 +127,7 @@ class BackendEngine(
             topUpKeys = ad.topUpKeys.map { (k, id) -> StoredTopUpKey(k, id) },
             days = ad.days.map { (d, t) -> StoredDay(d, t.first, t.second, t.third) },
             reports = reporters.map { StoredReport(it.substringBefore('|'), it.substringAfter('|')) },
+            owners = owners.map { (phone, merchantId) -> StoredOwner(phone, merchantId) },
         )
     }
 
@@ -125,6 +138,7 @@ class BackendEngine(
         s.sellerPrices.clear(); s.sellerPrices.addAll(snap.sellerPrices)
         s.history.clear(); snap.history.forEach { s.history[it.variantId] = it.points.sortedBy { p -> p.at }.toMutableList() }
         reporters.clear(); snap.reports.forEach { reporters.add("${it.offerId}|${it.reporter}") }
+        owners.clear(); snap.owners.forEach { owners[it.phone] = it.merchantId }
         redemptions.clear(); redemptionOwner.clear()
         snap.redemptions.forEach { redemptions[it.redemption.code] = it.redemption; redemptionOwner[it.redemption.code] = it.owner }
         ads.importState(AdServer.State(
@@ -147,9 +161,13 @@ class BackendEngine(
         return when (digits) {
             DEMO_ADMIN_DIGITS -> Session(token(Principal.Role.Admin, phone, null), "admin")
             DEMO_MERCHANT_DIGITS -> Session(token(Principal.Role.Merchant, phone, SeedData.DEMO_MERCHANT_ID), "merchant", SeedData.DEMO_MERCHANT_ID)
-            else -> Session(token(Principal.Role.Consumer, phone, null), "consumer")
+            else -> merchantOwnedBy(phone)?.let { Session(token(Principal.Role.Merchant, phone, it), "merchant", it) }
+                ?: Session(token(Principal.Role.Consumer, phone, null), "consumer")
         }
     }
+
+    /** The merchant this phone signs in as (because an admin created that merchant for it), or null. Hosts use it to decide someone's role. */
+    fun merchantOwnedBy(phone: String): String? = owners[PhoneNumbers.normalizePk(phone) ?: phone]
 
     private fun token(role: Principal.Role, phone: String, merchantId: String?) = "${role.name}|$phone|${merchantId.orEmpty()}"
 
@@ -423,6 +441,13 @@ class BackendEngine(
         s.offers[i] = updated
         return updated
     }
+
+    // ---- admin: catalogue ------------------------------------------------------------------------------------------
+
+    fun adminMerchants(p: Principal): List<AdminMerchant> { require(p, Principal.Role.Admin); return catalog.merchants() }
+    fun adminCreateMerchant(p: Principal, input: MerchantInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.createMerchant(input) }
+    fun adminProducts(p: Principal): List<AdminProduct> { require(p, Principal.Role.Admin); return catalog.products() }
+    fun adminCreateProduct(p: Principal, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.createProduct(input) }
 
     // ---- simulation --------------------------------------------------------------------------------------------
 

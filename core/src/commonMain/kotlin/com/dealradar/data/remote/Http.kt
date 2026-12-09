@@ -3,6 +3,10 @@ package com.dealradar.data.remote
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdEventResult
 import com.dealradar.domain.model.AdRequest
@@ -170,6 +174,10 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: suspen
         AppJson.decodeFromString(exec(HttpMethod.Post, "merchant/campaigns/$id/$action", body = "{}").bodyAsText())
     override suspend fun adminRevenue(): RevenueReport = get("admin/revenue")
     override suspend fun adminCredit(req: AdminCreditRequest): WalletView = send(HttpMethod.Post, "admin/wallet/credits", req)
+    override suspend fun adminMerchants(): List<AdminMerchant> = get("admin/merchants")
+    override suspend fun adminCreateMerchant(input: MerchantInput): AdminMerchant = send(HttpMethod.Post, "admin/merchants", input)
+    override suspend fun adminProducts(): List<AdminProduct> = get("admin/products")
+    override suspend fun adminCreateProduct(input: ProductInput): AdminProduct = send(HttpMethod.Post, "admin/products", input)
 
     override suspend fun devTick() { exec(HttpMethod.Post, "dev/tick", body = "{}") }
     override suspend fun devAdTraffic() { exec(HttpMethod.Post, "dev/ad-traffic", body = "{}") }

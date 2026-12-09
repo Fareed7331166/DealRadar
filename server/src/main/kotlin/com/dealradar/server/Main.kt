@@ -35,7 +35,7 @@ fun main() {
     val db = FirestoreClient.getFirestore(app)
 
     val engine = BackendEngine(
-        clock = { Clock.System.now() }, seed = SeedData.empty(), config = EngineConfig.Production,
+        clock = { Clock.System.now() }, seed = SeedData.empty(), config = config.engineConfig(),
         idGen = ::randomId, rnd = secure.asKotlinRandom(),
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -45,6 +45,7 @@ fun main() {
     val users = ResolvedUsers(
         FirestoreUserDirectory(db), config.adminPhones,
         merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
+        ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
     val deps = ServerDeps(persistent, FirebaseTokenVerifier(FirebaseAuth.getInstance(app)), users)
 

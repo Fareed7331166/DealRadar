@@ -4,6 +4,10 @@ import com.dealradar.data.remote.DealRadarApi
 import com.dealradar.data.remote.MockBackend
 import com.dealradar.data.remote.Session
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.MerchantStats
 import com.dealradar.domain.model.Money
@@ -51,6 +55,12 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
     suspend fun recordPayment(merchantId: String, amount: Money, method: PayMethod, reference: String): WalletView =
         api.adminCredit(com.dealradar.data.remote.AdminCreditRequest(merchantId.trim(), amount, method, reference.trim()))
     suspend fun simulateAdTraffic() = api.devAdTraffic()
+
+    // ---- admin: catalogue ----
+    suspend fun adminMerchants(): List<AdminMerchant> = api.adminMerchants()
+    suspend fun createMerchant(input: MerchantInput): AdminMerchant = api.adminCreateMerchant(input)
+    suspend fun adminProducts(): List<AdminProduct> = api.adminProducts()
+    suspend fun createProduct(input: ProductInput): AdminProduct = api.adminCreateProduct(input)
 
     suspend fun adminQueue(): List<Offer> = api.adminQueue()
     suspend fun review(id: String, decision: ReviewDecision, note: String): Offer = api.adminReview(id, decision, note)

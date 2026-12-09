@@ -1,5 +1,7 @@
 package com.dealradar.server
 
+import com.dealradar.data.remote.EngineConfig
+
 /** Everything the server needs from its environment. No secrets live here: credentials come from the platform (Application Default Credentials). */
 data class ServerConfig(
     val port: Int = 8080,
@@ -12,6 +14,10 @@ data class ServerConfig(
     /** How often changes that don't need to be durable before answering (ad metering) are written. */
     val flushIntervalMs: Long = 2_000,
 ) {
+    /** The rules the engine runs with: production settings, and the admin numbers can't be handed to a new merchant as its sign-in. */
+    fun engineConfig(): EngineConfig =
+        EngineConfig.Production.copy(reservedOwnerPhones = adminPhones.map { p -> p.filter { it.isDigit() } }.toSet())
+
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig {
             val project = env["FIREBASE_PROJECT_ID"]?.trim().orEmpty()

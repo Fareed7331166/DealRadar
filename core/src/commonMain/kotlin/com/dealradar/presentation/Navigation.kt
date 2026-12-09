@@ -28,6 +28,10 @@ sealed interface Route {
     /** [suggestedRupees] pre-fills the amount, e.g. the shortfall for a boost that needs more funds. */
     data class Wallet(val suggestedRupees: Long? = null) : Route
     data object AdminRevenue : Route
+    data object AdminMerchants : Route
+    data object AdminNewMerchant : Route
+    data object AdminProducts : Route
+    data object AdminNewProduct : Route
 }
 
 /**

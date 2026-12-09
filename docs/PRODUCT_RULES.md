@@ -158,3 +158,15 @@ The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`)
 - **Money:** a boost reserves its budget from the prepaid balance; an end of any kind (schedule, budget, offer ended or removed, stop) returns the
   unspent part. `cash collected = free balance + unspent running budget + spend`. Revenue is *earned* only as ads are delivered.
 - **Estimate shown to merchants:** assumes 2 % of views are tapped, and says so.
+
+## Adding merchants and products (admin only)
+
+Rules in `CatalogValidator` (`domain/logic/CatalogValidator.kt`), enforced on the server and mirrored on the device.
+
+- **Who:** DealRadar admins only. Nothing a merchant or shopper does can create a merchant or product.
+- **Merchant:** a name (not already used, ignoring case and spacing), a category, a valid Pakistani mobile number for the owner, an optional valid contact number, and one branch with a name, area, address and opening hours. The branch location must be within 60 km of a launched city.
+- **Owner's number:** it becomes that merchant's sign-in. One number owns one merchant. A demo number or one of the operator's admin numbers can't be used, because the role would not be what the admin intended. Owner numbers are shown to admins only, never in the public directory or feed.
+- **Product:** a name and brand (the pair must be new), a category, 1 to 8 variants, each with a label, up to 8 spec lines and 1 to 10 seller prices. At most one price per seller per variant.
+- **Seller price:** from Rs 1 to Rs 10,000,000; delivery and fees optional, each up to Rs 100,000; a seller name; an optional warranty and link. It is stored as an *editorial* price, checked now.
+- **New merchants start unverified** unless the admin ticks *Verified*. Their offers still go through the normal review before anyone sees them (§1).
+- **All or nothing:** a rejected form changes nothing; on the real server a failed save rolls back and answers 503.

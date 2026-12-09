@@ -5,6 +5,8 @@ import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdRequest
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.OfferDraftInput
 import com.dealradar.domain.model.OfferReport
 import com.dealradar.domain.model.TopUpRequest
@@ -99,6 +101,10 @@ object ApiRouter {
                 ok(b.adminReview(who, p[2], r.decision, r.note))
             }
             get && p == listOf("admin", "revenue") -> ok(b.adminRevenue(who))
+            get && p == listOf("admin", "merchants") -> ok(b.adminMerchants(who))
+            post && p == listOf("admin", "merchants") -> ok(b.adminCreateMerchant(who, AppJson.decodeFromString<MerchantInput>(c.body)))
+            get && p == listOf("admin", "products") -> ok(b.adminProducts(who))
+            post && p == listOf("admin", "products") -> ok(b.adminCreateProduct(who, AppJson.decodeFromString<ProductInput>(c.body)))
             post && p == listOf("admin", "wallet", "credits") -> ok(b.adminCredit(who, AppJson.decodeFromString<AdminCreditRequest>(c.body)))
             else -> null
         }
