@@ -6,7 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Asked when the first alert is delivered (Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- INTERNET is deliberately absent while the app runs against the built-in mock server. Add it when a real API is wired in. -->
+    <!-- Needed to reach the real backend and for Firebase phone sign-in. (The built-in demo server needs no network.) -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".DealRadarApplication"

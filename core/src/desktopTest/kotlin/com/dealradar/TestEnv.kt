@@ -44,7 +44,7 @@ internal class NoopActions : PlatformActions {
 }
 
 /** One "device": its own Koin graph over a (possibly shared) database and a controllable clock. */
-internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBackend? = null, val startOnboarding: Boolean = false) {
+internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBackend? = null, val startOnboarding: Boolean = false, val extraModule: org.koin.core.module.Module? = null) {
     var now: Instant = NOW
     var devNow: Instant = NOW
     val notifier = FakeNotifier()
@@ -59,7 +59,7 @@ internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBac
             single { DevClock { devNow } }
             single { NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0) }
             seedBackend?.let { b -> single { b } }
-        })
+        }, *listOfNotNull(extraModule).toTypedArray())
     }.koin
 
     inline fun <reified T : Any> get(): T = koin.get()

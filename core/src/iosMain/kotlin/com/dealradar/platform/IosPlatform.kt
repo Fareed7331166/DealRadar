@@ -135,3 +135,5 @@ actual fun platformModule(): Module = module {
     single<PlatformActions> { IosPlatformActions() }
     single<LocalNotifier> { IosNotifier() }
 }
+
+actual fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine = io.ktor.client.engine.darwin.Darwin.create()

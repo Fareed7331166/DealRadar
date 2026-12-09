@@ -82,6 +82,7 @@ import com.dealradar.ui.common.Segmented
 import com.dealradar.ui.common.SectionHeader
 import com.dealradar.ui.common.Skeleton
 import com.dealradar.ui.common.Tone
+import com.dealradar.ui.common.DrTextField
 import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.common.shortDate
@@ -283,23 +284,33 @@ fun WalletScreen(suggestedRupees: Long?) {
                     }
                 }
 
-                SectionHeader(tr("Add funds"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BUDGET_PRESETS.forEach { r -> DrChip(Fmt.money(Money.rupees(r)), s.amount == Money.rupees(r), { vm.setAmount(Money.rupees(r)) }) }
+                if (s.manualPayments) {
+                    SectionHeader(tr("Add funds"))
+                    Banner(
+                        tr("To add funds, pay DealRadar by bank transfer, Raast, JazzCash or Easypaisa and send the payment reference to DealRadar support. We add the amount to your balance as soon as the payment is confirmed."),
+                        tone = Tone.Info,
+                    )
+                } else {
+                    SectionHeader(tr("Add funds"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BUDGET_PRESETS.forEach { r -> DrChip(Fmt.money(Money.rupees(r)), s.amount == Money.rupees(r), { vm.setAmount(Money.rupees(r)) }) }
+                    }
+                    RupeeField(
+                        tr("Amount"), s.amount, vm::setAmount,
+                        error = if (!s.amountOk) tr("Between {lo} and {hi}", "lo" to Fmt.money(AdPricing.TOPUP_MIN), "hi" to Fmt.money(AdPricing.TOPUP_MAX)) else null,
+                    )
+                    Text(tr("Pay with"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PayMethod.entries.forEach { m -> DrChip(tr(m.label), s.method == m, { vm.setMethod(m) }) }
+                    }
+                    Banner(
+                        tr("Demo build: no real money moves. In the live app this step opens your chosen payment provider's secure page, and your balance is credited only after the provider confirms the payment."),
+                        tone = Tone.Warn,
+                    )
+                    PrimaryButton(tr("Add {a}", "a" to Fmt.money(s.amount)), vm::topUp, Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountBalanceWallet, enabled = s.amountOk, loading = s.busy)
+
+
                 }
-                RupeeField(
-                    tr("Amount"), s.amount, vm::setAmount,
-                    error = if (!s.amountOk) tr("Between {lo} and {hi}", "lo" to Fmt.money(AdPricing.TOPUP_MIN), "hi" to Fmt.money(AdPricing.TOPUP_MAX)) else null,
-                )
-                Text(tr("Pay with"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PayMethod.entries.forEach { m -> DrChip(tr(m.label), s.method == m, { vm.setMethod(m) }) }
-                }
-                Banner(
-                    tr("Demo build: no real money moves. In the live app this step opens your chosen payment provider's secure page, and your balance is credited only after the provider confirms the payment."),
-                    tone = Tone.Warn,
-                )
-                PrimaryButton(tr("Add {a}", "a" to Fmt.money(s.amount)), vm::topUp, Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountBalanceWallet, enabled = s.amountOk, loading = s.busy)
 
                 SectionHeader(tr("History"))
                 if (s.entries.isEmpty()) Text(tr("No activity yet. Add funds to start your first boost."), style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim)
@@ -440,7 +451,8 @@ fun AdminRevenueScreen() {
                 Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
                 Text(tr("Revenue figures are only visible to DealRadar's own team."), style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
                 s.error?.let { Banner(it, tone = Tone.Error) }
-                PrimaryButton(tr("Use the demo admin"), vm::signInDemo, Modifier.fillMaxWidth())
+                if (s.demo) PrimaryButton(tr("Use the demo admin"), vm::signInDemo, Modifier.fillMaxWidth())
+                else { val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth()) }
             }
             s.loading && r == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) { Skeleton(Modifier.fillMaxWidth().height(120.dp)); Skeleton(Modifier.fillMaxWidth().height(180.dp)) }
             s.error != null && r == null -> ErrorState(s.error!!, vm::reload)
@@ -496,9 +508,26 @@ fun AdminRevenueScreen() {
                     }
                 }
 
-                SectionHeader(tr("Demo tools"))
-                Text(tr("Demo build only. Sends made-up views and taps through the real counting and billing rules so you can watch the numbers move."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
-                SecondaryButton(tr("Simulate some traffic"), vm::simulateTraffic, Modifier.fillMaxWidth(), enabled = !s.busy)
+                SectionHeader(tr("Record a payment"), subtitle = tr("Add money DealRadar has actually received to a merchant's ad balance"))
+                DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DrTextField(s.creditMerchantId, vm::onCreditMerchant, tr("Merchant id"), placeholder = "m_…")
+                        RupeeField(tr("Amount received"), s.creditAmount, vm::onCreditAmount,
+                            error = if (s.creditAmount < AdPricing.TOPUP_MIN || s.creditAmount > AdPricing.TOPUP_MAX) tr("Between {lo} and {hi}", "lo" to Fmt.money(AdPricing.TOPUP_MIN), "hi" to Fmt.money(AdPricing.TOPUP_MAX)) else null)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PayMethod.entries.forEach { m -> DrChip(tr(m.label), s.creditMethod == m, { vm.onCreditMethod(m) }) }
+                        }
+                        DrTextField(s.creditReference, vm::onCreditReference, tr("Payment reference"), placeholder = tr("From the bank or wallet receipt"))
+                        Text(tr("Entering the same reference twice adds the money once."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
+                        PrimaryButton(tr("Add to balance"), vm::recordPayment, Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountBalanceWallet, enabled = s.creditOk, loading = s.creditBusy)
+                    }
+                }
+
+                if (s.demo) {
+                    SectionHeader(tr("Demo tools"))
+                    Text(tr("Demo build only. Sends made-up views and taps through the real counting and billing rules so you can watch the numbers move."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+                    SecondaryButton(tr("Simulate some traffic"), vm::simulateTraffic, Modifier.fillMaxWidth(), enabled = !s.busy)
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }

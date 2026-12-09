@@ -1,15 +1,20 @@
 # API contract (`/v1`)
 
-The app talks to a versioned REST contract. In this repository the "server" is `MockBackend`, served in-process through Ktor's
-`MockEngine` (`core/.../data/remote/`). The contract lives in `Api.kt` (interface `DealRadarApi` and the endpoint table in its
-KDoc); the HTTP mapping is in `Http.kt`; the behaviour is in `MockBackend.kt`; sample data in `SeedData.kt`.
+The app talks to a versioned REST contract. It has two hosts, running the **same rules**:
 
-The base URL baked into the client is `https://api.dealradar.app/` (never contacted by the mock).
+- **Demo mode (default):** `BackendEngine` (`core/.../data/remote/`) served in-process through Ktor's `MockEngine`, with simulated latency.
+  The base URL baked into the client, `https://api.dealradar.app/`, is never contacted.
+- **Real backend:** the `:server` module serves the same engine over HTTP and stores its data in Firestore. See [BACKEND.md](BACKEND.md).
+
+The contract lives in `Api.kt` (interface `DealRadarApi` and the endpoint table in its KDoc); the URL table (method, path, status codes) is
+written once in `ApiRouter.kt` and used by both hosts; the behaviour is in `BackendEngine.kt` and `AdServer.kt`; sample data is in `SeedData.kt`.
+Sections below marked *demo only* or *real backend only* say where the two differ.
 
 ## Conventions
 
 - **JSON** bodies, `kotlinx.serialization` models from `domain/model` and `Api.kt`.
-- **Auth:** `Authorization: Bearer <token>` where the token comes from `POST /v1/auth/verify`. Roles: `consumer`, `merchant`, `admin`.
+- **Auth:** `Authorization: Bearer <token>`. In demo mode the token comes from `POST /v1/auth/verify`; against the real backend it is a
+  **Firebase ID token** (see "Auth" below). Roles: `consumer`, `merchant`, `admin`.
 - **Errors:** a non-2xx response carries `{"code": "...", "message": "..."}`. The client maps it to `ApiException.Http(status, error)`;
   transport failures become `ApiException.Network` (the UI treats that as "offline").
 - **Pagination:** cursor based (`cursor` in, `nextCursor` out). Feed responses include `serverTime`, which the client uses to correct
@@ -73,10 +78,18 @@ The base URL baked into the client is `https://api.dealradar.app/` (never contac
 | `GET /v1/admin/review-queue` | → submitted offers |
 | `POST /v1/admin/review/{id}` | `{decision: Approve\|Reject\|RequestChanges, note}` → `Offer` |
 | `GET /v1/admin/revenue` | → `RevenueReport{cashCollected, adRevenue, heldForMerchants, impressions, clicks, activeCampaigns, days[14], merchants[]}` |
+| `POST /v1/admin/wallet/credits` | `AdminCreditRequest{merchantId, amount, method, reference}` → `WalletView` (that merchant's wallet). Records a payment DealRadar **actually received**. Idempotent on `reference`: repeating it credits nothing more. 404 `not_found` (no such merchant), 422 `bad_amount` (Rs 500 to 200,000) / `bad_request` (no reference) |
 
-### Mock only
+### Real backend only
 
-`POST /v1/dev/tick` moves prices and may add a flash deal. `POST /v1/dev/ad-traffic` pushes simulated views and taps through the real metering path (behind *Ad revenue → Simulate some traffic*). Both exist for the demo and would not exist in production.
+| Method & path | Body → response | Errors |
+|---|---|---|
+| `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `phone_required` (a valid token that has no phone number) |
+| `GET /healthz` | → `ok` (not under `/v1`; for health checks) | |
+
+### Demo only
+
+`POST /v1/auth/otp`, `POST /v1/auth/verify` (fixed code `123456`), `POST /v1/dev/tick` (moves prices, may add a flash deal) and `POST /v1/dev/ad-traffic` (pushes simulated views and taps through the real metering path; behind *Ad revenue → Simulate some traffic*) exist for the demo. **The real server answers 404 for all four**, and it refuses `POST /v1/merchant/wallet/topups` with **403 `payments_manual`**: against the real backend only an admin can add money (`POST /v1/admin/wallet/credits`).
 
 ## Behaviour worth knowing
 
@@ -100,17 +113,30 @@ callers cannot create or redeem codes.
 
 **Ads and money.** Money is integer paisa everywhere, but ad **spend is metered in milli-paisa** (`MILLI = 1000`) so a per-view price is exact; a campaign's `spentMilli` is the source of truth and the `Money` fields are derived. The invariant `cash collected = free balance + unspent running budget + spend` holds after every operation. A campaign ends on its schedule, when its budget cannot cover one more billable event, when its offer ends or is removed, or when stopped; ending releases the whole unspent budget (a sub-paisa remainder stays with the platform). An offer that is merely paused or back in review only stops serving. Full rules: [Product rules §10](PRODUCT_RULES.md).
 
-**Auth.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
+**Auth, demo mode.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
 The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session; anything else is a `consumer`.
+
+**Auth, real backend.** Firebase Authentication sends and checks the SMS code on the device and issues an ID token. The app sends that token as the
+Bearer token on every request (fetched fresh each time, so refreshes apply). The server verifies it with the Firebase Admin SDK on every request; a missing,
+forged, expired or wrong-project token is treated as **anonymous**, and so is a valid token with no `phone_number`. The role comes from the server only: a phone in
+the `ADMIN_PHONES` environment variable, or the Firestore document `users/{E.164 phone}` (`{role, merchantId}`), else `consumer`; a `merchantId` naming no merchant grants
+nothing. Lookups are cached for up to a minute, and the app caches the role in its session, so a role change shows after the person signs out and in again.
+
+**Differences on the real backend.** Reports (`POST /v1/offers/{id}/report`) need a signed-in phone, count once per person per offer, and are limited to 3 a minute per
+person. Redemption codes and ids come from a cryptographic random source. Requests over 64 KB get 413 `too_large`. Responses carry `Cache-Control: no-store`.
+If a write to Firestore fails the server answers **503 `storage_unavailable`** and nothing has changed, so retrying is safe. Ad views and taps are saved within about two
+seconds rather than per request.
 
 ## Going to a real backend
 
-1. Implement the endpoints above (the tests in `core/src/commonTest/.../ApiTests.kt` read as an executable spec of the behaviour,
-   including rate limits, lifecycle and single-use codes).
-2. In `core/.../di/CoreModule.kt`, replace the `DealRadarApi` binding with
-   `KtorDealRadarApi(HttpClient(<engine>) { defaultRequest { url(BASE) } }, token = { … })` (OkHttp on Android, Darwin on iOS, CIO/Java on
-   desktop; add `ContentNegotiation` or keep the current manual JSON handling).
-3. Move alert evaluation server-side (see [Architecture](ARCHITECTURE.md)), add `INTERNET` to the Android manifest, and store the session
-   token in the Keystore/Keychain.
-4. Remove `/v1/dev/*` and the developer tools screen from release builds.
-5. Ads need more than the mock gives you: atomic ledger writes, authenticated or signed event delivery (the mock trusts the client's `deviceId`), invalid-traffic detection, and real payments. See [MONETIZATION.md](MONETIZATION.md) §5 and §7.
+The repository now includes one: the `:server` module (Ktor on Cloud Run behind Firebase Hosting, Firestore for data, Firebase phone sign-in). Setup, deployment, roles,
+onboarding data and the untested parts are in [BACKEND.md](BACKEND.md). To point an app build at it, give Android the property
+`-Pdealradar.backendUrl=https://<project>.web.app` (plus `google-services.json`), or give iOS `DealRadarBackendURL` (plus `GoogleService-Info.plist`); without them the app stays in demo mode.
+
+To write a **different** backend instead, keep to the contract above: the tests in `core/src/commonTest/.../ApiTests.kt` and `server/src/test/.../ContractTests.kt` read as an executable spec
+(rate limits, lifecycle, single-use codes, ads and money). What is still open either way:
+
+1. Alert evaluation is on the device; move it server-side with push notifications (see [Architecture](ARCHITECTURE.md)).
+2. The session token is stored in the app database; move it to the Keystore/Keychain.
+3. Ad events from anonymous devices are trusted by `deviceId`; add App Check or signed delivery and invalid-traffic detection (see [MONETIZATION.md](MONETIZATION.md) §5 and §7).
+4. Real payment collection and a way to delete an account on the server (see [BACKEND.md](BACKEND.md), "Limits and not built yet").

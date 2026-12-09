@@ -48,4 +48,5 @@ dependencyResolutionManagement {
 
 include(":core")
 include(":shared")
+include(":server")
 if (androidEnabled) include(":androidApp")

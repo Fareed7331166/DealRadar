@@ -1,0 +1,59 @@
+package com.dealradar.server
+
+import com.dealradar.data.remote.BackendEngine
+import com.dealradar.data.remote.EngineConfig
+import com.dealradar.data.remote.EngineSnapshot
+import com.dealradar.data.remote.SeedData
+import com.google.auth.oauth2.AccessToken
+import com.google.auth.oauth2.GoogleCredentials
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.cloud.FirestoreClient
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.Clock
+import org.slf4j.LoggerFactory
+import java.util.Date
+import kotlin.random.asKotlinRandom
+
+private val log = LoggerFactory.getLogger("com.dealradar.server.Main")
+
+/** The sample Lahore data as a snapshot, for first-time staging setups (`SEED_DEMO_DATA=true`). Never includes campaigns or wallet money. */
+private fun demoSnapshot(): EngineSnapshot =
+    BackendEngine({ Clock.System.now() }, SeedData.build(Clock.System.now()), EngineConfig.Production, ::randomId).snapshot()
+
+fun main() {
+    val config = ServerConfig.fromEnv()
+    val emulated = System.getenv("FIRESTORE_EMULATOR_HOST") != null || System.getenv("FIREBASE_AUTH_EMULATOR_HOST") != null
+    val credentials = if (emulated) GoogleCredentials.create(AccessToken("emulator", Date(Long.MAX_VALUE))) else GoogleCredentials.getApplicationDefault()
+    val app = FirebaseApp.initializeApp(FirebaseOptions.builder().setProjectId(config.projectId).setCredentials(credentials).build())
+    val db = FirestoreClient.getFirestore(app)
+
+    val engine = BackendEngine(
+        clock = { Clock.System.now() }, seed = SeedData.empty(), config = EngineConfig.Production,
+        idGen = ::randomId, rnd = secure.asKotlinRandom(),
+    )
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val persistent = PersistentEngine(engine, FirestoreDocStore(db), config.flushIntervalMs)
+    runBlocking { persistent.start(scope, seed = if (config.seedDemoData) ::demoSnapshot else null) }
+
+    val users = ResolvedUsers(
+        FirestoreUserDirectory(db), config.adminPhones,
+        merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
+    )
+    val deps = ServerDeps(persistent, FirebaseTokenVerifier(FirebaseAuth.getInstance(app)), users)
+
+    val server = embeddedServer(Netty, port = config.port) { dealRadarModule(deps) }
+    Runtime.getRuntime().addShutdownHook(Thread {
+        log.info("Shutting down: writing pending changes.")
+        runBlocking { persistent.stop() }
+        server.stop(500, 4_000)
+    })
+    log.info("DealRadar server for project {} listening on port {}{}", config.projectId, config.port, if (emulated) " (using Firebase emulators)" else "")
+    server.start(wait = true)
+}

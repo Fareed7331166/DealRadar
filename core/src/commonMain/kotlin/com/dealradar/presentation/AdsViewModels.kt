@@ -188,6 +188,8 @@ data class AdWalletState(
     val amount: Money = Money.rupees(2000),
     val method: PayMethod = PayMethod.Raast,
     val busy: Boolean = false,
+    /** True against a real backend: there is no pay-now button, funds are added after DealRadar confirms a payment. */
+    val manualPayments: Boolean = false,
 ) {
     val amountOk get() = amount >= AdPricing.TOPUP_MIN && amount <= AdPricing.TOPUP_MAX
 }
@@ -200,7 +202,10 @@ class AdWalletViewModel(
     private val bus: MessageBus,
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(
-        AdWalletState(amount = suggestedRupees?.let { Money.rupees(it.coerceIn(AdPricing.TOPUP_MIN.minor / 100, AdPricing.TOPUP_MAX.minor / 100)) } ?: Money.rupees(2000))
+        AdWalletState(
+            amount = suggestedRupees?.let { Money.rupees(it.coerceIn(AdPricing.TOPUP_MIN.minor / 100, AdPricing.TOPUP_MAX.minor / 100)) } ?: Money.rupees(2000),
+            manualPayments = repo.paymentsAreManual,
+        )
     )
     val state: StateFlow<AdWalletState> = _state.asStateFlow()
 
@@ -252,13 +257,55 @@ data class RevenueState(
     val report: RevenueReport? = null,
     val error: String? = null,
     val busy: Boolean = false,
-)
+    /** "Record a payment" form (admin). */
+    val creditMerchantId: String = "",
+    val creditAmount: Money = Money.rupees(1000),
+    val creditMethod: PayMethod = PayMethod.BankTransfer,
+    val creditReference: String = "",
+    val creditBusy: Boolean = false,
+    val demo: Boolean = true,
+) {
+    val creditOk get() = creditMerchantId.isNotBlank() && creditReference.isNotBlank() && creditAmount >= AdPricing.TOPUP_MIN && creditAmount <= AdPricing.TOPUP_MAX
+}
 
 class AdminRevenueViewModel(scope: CoroutineScope, private val repo: MerchantRepository, private val auth: AuthRepository, private val bus: MessageBus) : ViewModel(scope) {
-    private val _state = MutableStateFlow(RevenueState(signedIn = auth.session.value?.role == "admin"))
+    private val _state = MutableStateFlow(RevenueState(signedIn = auth.session.value?.role == "admin", demo = !repo.paymentsAreManual))
     val state: StateFlow<RevenueState> = _state.asStateFlow()
 
-    init { if (_state.value.signedIn) reload() else _state.update { it.copy(loading = false) } }
+    init {
+        if (_state.value.signedIn) reload() else _state.update { it.copy(loading = false) }
+        // Signing in with a phone number happens on another screen; pick it up when it completes.
+        scope.launch {
+            var was = _state.value.signedIn
+            auth.session.collect { sess ->
+                val now = sess?.role == "admin"
+                if (now != was) { was = now; _state.update { it.copy(signedIn = now, report = if (now) it.report else null) }; if (now) reload() }
+            }
+        }
+    }
+
+    fun onCreditMerchant(v: String) = _state.update { it.copy(creditMerchantId = v.take(64)) }
+    fun onCreditAmount(a: Money) = _state.update { it.copy(creditAmount = a) }
+    fun onCreditMethod(m: PayMethod) = _state.update { it.copy(creditMethod = m) }
+    fun onCreditReference(v: String) = _state.update { it.copy(creditReference = v.take(100)) }
+
+    /** Records a payment that really arrived. The reference makes a double click or a retry credit once. */
+    fun recordPayment() {
+        val s = _state.value
+        if (!s.creditOk || s.creditBusy) return
+        scope.launch {
+            _state.update { it.copy(creditBusy = true) }
+            try {
+                repo.recordPayment(s.creditMerchantId, s.creditAmount, s.creditMethod, s.creditReference)
+                bus.show("Recorded ${com.dealradar.domain.logic.Fmt.money(s.creditAmount)} for ${s.creditMerchantId.trim()}", UiMessage.Kind.Success)
+                _state.update { it.copy(creditBusy = false, creditReference = "") }
+                reload()
+            } catch (e: Exception) {
+                _state.update { it.copy(creditBusy = false) }
+                bus.show(e.userMessage(), UiMessage.Kind.Error)
+            }
+        }
+    }
 
     fun signInDemo() {
         scope.launch {

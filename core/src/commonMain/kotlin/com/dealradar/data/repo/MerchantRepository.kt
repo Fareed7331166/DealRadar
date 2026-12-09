@@ -17,8 +17,11 @@ import com.dealradar.domain.model.Redemption
 import com.dealradar.domain.model.ReviewDecision
 
 /** Merchant + admin operations. The server re-validates everything; the client validates first for instant feedback. */
-class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRepository) {
+class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRepository, mode: com.dealradar.data.remote.AppMode = com.dealradar.data.remote.AppMode(live = false)) {
     val session get() = auth.session
+
+    /** Against a real backend nobody can credit their own wallet: DealRadar adds money once a payment has actually arrived. */
+    val paymentsAreManual: Boolean = mode.live
 
     /** Demo shortcut: signs in as the seeded "Karahi Junction" merchant (OTP is fixed in the mock backend). */
     suspend fun signInDemoMerchant(): Session {
@@ -45,6 +48,8 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
     suspend fun createCampaign(input: CampaignInput): AdCampaign = api.createCampaign(input)
     suspend fun campaignAction(id: String, action: String): AdCampaign = api.campaignAction(id, action)
     suspend fun revenue(): RevenueReport = api.adminRevenue()
+    suspend fun recordPayment(merchantId: String, amount: Money, method: PayMethod, reference: String): WalletView =
+        api.adminCredit(com.dealradar.data.remote.AdminCreditRequest(merchantId.trim(), amount, method, reference.trim()))
     suspend fun simulateAdTraffic() = api.devAdTraffic()
 
     suspend fun adminQueue(): List<Offer> = api.adminQueue()

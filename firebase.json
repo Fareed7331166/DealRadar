@@ -1,0 +1,24 @@
+{
+  "hosting": {
+    "public": "firebase/public",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      { "source": "/v1/**", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } },
+      { "source": "/healthz", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } }
+    ],
+    "headers": [
+      { "source": "/v1/**", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+    ]
+  },
+  "firestore": {
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "hosting": { "port": 5000 },
+    "ui": { "enabled": true },
+    "singleProjectMode": true
+  }
+}

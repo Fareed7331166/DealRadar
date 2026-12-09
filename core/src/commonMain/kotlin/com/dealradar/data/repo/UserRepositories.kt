@@ -75,7 +75,13 @@ class SessionHolder(private val store: LocalStore) {
     }
 }
 
-class AuthRepository(private val api: DealRadarApi, private val holder: SessionHolder, private val prefs: PrefsRepository) {
+class AuthRepository(
+    private val api: DealRadarApi,
+    private val holder: SessionHolder,
+    private val prefs: PrefsRepository,
+    /** Set only against the real backend: signing out must also end the Firebase session on the device. */
+    private val phoneAuth: com.dealradar.data.remote.PhoneAuth? = null,
+) {
     val session: StateFlow<Session?> get() = holder.session
 
     suspend fun requestOtp(phone: String) = api.requestOtp(phone)
@@ -87,7 +93,7 @@ class AuthRepository(private val api: DealRadarApi, private val holder: SessionH
         return s
     }
 
-    fun signOut() { holder.set(null); prefs.update { it.copy(phone = null) } }
+    fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null) } }
 }
 
 // ------------------------------------------------------------------------------------------------------------------

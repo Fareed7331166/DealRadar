@@ -17,3 +17,6 @@ dist/
 
 # JVM crash logs
 hs_err_pid*.log
+
+# Firebase emulator logs
+*-debug.log

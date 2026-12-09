@@ -1,0 +1,69 @@
+package com.dealradar.server
+
+import com.dealradar.data.remote.Principal
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+
+/** Someone whose Firebase sign-in has been checked. [phone] is the verified E.164 number; null for sign-in methods without one. */
+data class VerifiedUser(val uid: String, val phone: String?)
+
+fun interface TokenVerifier {
+    /** Null when the token is missing, forged, expired or issued for another project. */
+    suspend fun verify(idToken: String): VerifiedUser?
+}
+
+/** Checks Firebase ID tokens with Google's own Admin SDK: signature, expiry, audience and issuer. */
+class FirebaseTokenVerifier(private val auth: FirebaseAuth) : TokenVerifier {
+    override suspend fun verify(idToken: String): VerifiedUser? = withContext(Dispatchers.IO) {
+        try {
+            val t = auth.verifyIdToken(idToken)
+            VerifiedUser(t.uid, t.claims["phone_number"] as? String)
+        } catch (e: FirebaseAuthException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+}
+
+data class UserRecord(val role: Principal.Role, val merchantId: String? = null) {
+    companion object { val CONSUMER = UserRecord(Principal.Role.Consumer) }
+}
+
+/**
+ * Who is a merchant or an admin. Sign-in proves a phone number; this decides what that number may do. Stored server-side only
+ * (`users/{phone}` documents that clients cannot read or write), so nobody can promote themselves.
+ */
+fun interface UserDirectory {
+    suspend fun lookup(phone: String): UserRecord
+}
+
+class StaticUserDirectory(private val users: Map<String, UserRecord> = emptyMap()) : UserDirectory {
+    override suspend fun lookup(phone: String) = users[phone] ?: UserRecord.CONSUMER
+}
+
+/** Wraps a directory: [adminPhones] are always admins, results are cached briefly, and a merchant id that names no merchant is ignored. */
+class ResolvedUsers(
+    private val source: UserDirectory,
+    private val adminPhones: Set<String>,
+    private val merchantExists: suspend (String) -> Boolean,
+    private val ttlMs: Long = 60_000,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) : UserDirectory {
+    private val cache = ConcurrentHashMap<String, Pair<Long, UserRecord>>()
+
+    override suspend fun lookup(phone: String): UserRecord {
+        if (phone in adminPhones) return UserRecord(Principal.Role.Admin)
+        cache[phone]?.let { (at, rec) -> if (nowMs() - at < ttlMs) return rec }
+        var rec = source.lookup(phone)
+        if (rec.role == Principal.Role.Merchant && (rec.merchantId == null || !merchantExists(rec.merchantId!!))) rec = UserRecord.CONSUMER
+        if (rec.role == Principal.Role.Anonymous) rec = UserRecord.CONSUMER
+        cache[phone] = nowMs() to rec
+        return rec
+    }
+
+    fun forget(phone: String) { cache.remove(phone) }
+}

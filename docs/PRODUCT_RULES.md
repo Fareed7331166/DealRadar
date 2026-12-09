@@ -11,7 +11,7 @@ Visibility is **derived from lifecycle state and time**, never stored as a flag:
 | Result | When |
 |---|---|
 | `Paused` | state is `Paused` |
-| `Hidden` | state is not `Approved`/`Active`, **or** the offer has ≥ 3 open reports (`FLAG_SUSPEND_THRESHOLD`) |
+| `Hidden` | state is not `Approved`/`Active`, **or** the offer has ≥ 3 open reports (`FLAG_SUSPEND_THRESHOLD`). On the **real backend** a report needs a signed-in phone and one phone counts once per offer, so a single person cannot hide a competitor's offer; reports are also limited to 3 a minute per person |
 | `Ended` | now ≥ expiry |
 | `Scheduled` | now < start |
 | `Live` | everything else |

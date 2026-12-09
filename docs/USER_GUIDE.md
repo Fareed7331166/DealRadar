@@ -143,6 +143,18 @@ real counting rules so the numbers move.
 | Replay onboarding | shows onboarding again |
 | Wipe local data | clears everything stored on the device |
 
+## When the app is connected to the real backend
+
+A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves differently from the demo. None of this has been run on a device.
+
+- **Sign-in sends a real SMS code** (Firebase checks it). `123456` does not work, and there are no demo merchant or admin buttons, no demo banner and no developer tools.
+- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant, and an admin only if it is on the admin list. If your role changes, sign out and in again.
+- **Merchants cannot top up their own ad balance.** The ad-balance screen explains how to pay (bank transfer, Raast, JazzCash or Easypaisa) and to send the payment reference to DealRadar support. Once the money arrives, an admin adds it.
+- **Admins** get a *DealRadar team* card in **Me**: *Admin review queue* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
+- Reporting an offer needs a signed-in phone, and one phone counts once per offer.
+- If the server cannot save a change it says so and nothing has changed; try again.
+- Desktop builds stay in demo mode: Firebase phone sign-in needs a phone.
+
 ## Five-minute demo script
 
 1. **Onboarding:** Lahore → pick a few interests → *Not now, use the city centre* (or allow location).

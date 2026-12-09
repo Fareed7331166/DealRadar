@@ -4,9 +4,11 @@ DealRadar earns money by selling **Boosts**: a merchant pays to promote one of t
 "Ad" spots on Home and in search. This document covers what is built, how the money is meant to flow in real life, and
 what you have to do (outside the code) before a single rupee can be collected.
 
-> **Read this first.** Everything in the app runs against the built-in mock server. **No real money moves, no real
-> invoice is issued, and no payment provider is connected.** The ad engine, wallet ledger and revenue report are real
-> code with tests; the payment step is a stand-in. Sections 5 to 7 are a plan, not something the code does yet. Prices
+> **Read this first.** In demo mode everything runs against the built-in mock server and top-ups "succeed" instantly. There is now a
+> real backend too ([BACKEND.md](BACKEND.md)), but it has never been deployed or run against a live Firebase project, and **it has no
+> payment provider**: against it, merchants cannot credit themselves, and an admin records a payment that really arrived (the manual
+> first step in 5.3). **No invoice is issued by the code, and no payment provider is connected.** The ad engine, wallet ledger and
+> revenue report are real code with tests. Sections 5 to 7 are a plan except where they say the admin credit exists. Prices
 > are placeholders, tax and legal points are pointers for your accountant and lawyer, not advice.
 
 ## 1. What is built
@@ -14,11 +16,11 @@ what you have to do (outside the code) before a single rupee can be collected.
 | Piece | Where | State |
 |---|---|---|
 | Ad model, selection, pricing and billing rules | `core/.../domain/logic/AdEngine.kt`, `domain/model/Ads.kt` | Built, unit-tested |
-| Ad server (campaigns, delivery, metering, wallet, revenue report) | `core/.../data/remote/AdServer.kt` (behind `MockBackend`) | Built and tested **as a mock**; a real backend must re-implement it (see section 7) |
+| Ad server (campaigns, delivery, metering, wallet, revenue report) | `core/.../data/remote/AdServer.kt` (inside `BackendEngine`, hosted by the demo and by `:server`) | Built and tested; on the real server its state is saved to Firestore before money changes are acknowledged. Anonymous ad events are still trusted by `deviceId` (see section 7) |
 | Device side (ads for a screen, hide, daily cap, offline event queue) | `core/.../data/repo/AdsRepository.kt` | Built, tested |
 | View-models | `core/.../presentation/AdsViewModels.kt` | Built, tested |
 | UI: ad card, "why this ad", Boost form, ad balance, merchant boosts, admin revenue | `shared/.../ui/common/AdViews.kt`, `ui/screens/AdsScreens.kt` | **Compiles on desktop; never run** (see README status) |
-| Payment collection | `AdWalletViewModel.topUp` → mock `POST /v1/merchant/wallet/topups` | **Mock: every method "succeeds" instantly** |
+| Payment collection | Demo: `AdWalletViewModel.topUp` → mock `POST /v1/merchant/wallet/topups`. Real backend: the admin's **Record a payment** form → `POST /v1/admin/wallet/credits` | **Demo: every method "succeeds" instantly. Real backend: manual only**, no provider or webhook; the credit is idempotent on the bank reference. Never run against a live project |
 | Third-party ad networks (AdMob etc.) | not built | See section 6 |
 
 ## 2. The product
@@ -127,8 +129,10 @@ schedule and sandbox before choosing.
 ### 5.3 A sensible order
 
 1. **Manual (no payment code).** Merchants ask to boost; you send an invoice; they pay by Raast/bank transfer; an admin credits their
-   ad balance after the money lands. This needs one thing the demo does not have: an **admin "credit balance" action** on the real
-   backend that writes the same `TopUp` ledger entry (with the bank reference as its key). Use this to learn pricing with a few merchants.
+   ad balance after the money lands. **This now exists on the real backend:** *Me → DealRadar team → Ad revenue → Record a payment*
+   (`POST /v1/admin/wallet/credits`) writes the same `TopUp` ledger entry with the bank reference as its key, so entering a reference twice credits once
+   (see [BACKEND.md](BACKEND.md), "Taking money for ads"). In the app the merchant's ad-balance screen explains how to pay and who to send the reference to.
+   Use this to learn pricing with a few merchants.
 2. **Hosted checkout.** The merchant is sent to the provider's page to pay; the provider calls your **webhook**; you credit the ledger.
 3. **Self-serve in the app/portal** once volume justifies the integration and support load.
 
@@ -179,15 +183,15 @@ balance and managing campaigns. Read the current policies before submitting.
 
 ## 7. Going from this demo to real money
 
-1. **Build the real ad server.** `AdServer.kt` is a specification: the endpoints are in [API.md](API.md), the behaviour is pinned by
-   `AdTests.kt` (34 tests). A real service needs a database with atomic ledger writes, per-merchant locking around reserve/release,
-   signed or authenticated event delivery (the mock trusts the client-supplied `deviceId`), and **invalid-traffic detection** beyond
-   the simple per-device caps. Billing must be reproducible from stored events.
-2. **Connect payments** (5.2 to 5.4) and remove the mock "everything succeeds" top-up.
+1. **Harden the ad server.** The real server (`:server`) now hosts `AdServer.kt` with Firestore persistence: money, campaigns and the ledger are saved before a reply, and
+   ad views and taps within about two seconds (a crash can under-bill, never over-charge). The behaviour is pinned by `AdTests.kt` (34 tests) and `server/.../ContractTests.kt`.
+   Still to do: **signed or authenticated event delivery** (the server trusts the client-supplied `deviceId`; use Firebase App Check), **invalid-traffic detection** beyond
+   the simple per-device caps, billing reproducible from stored events, and Firestore transactions if you ever need more than one server instance.
+2. **Connect a payment provider** (5.2 to 5.4). The manual admin credit already exists on the real backend and is the safe fallback; a provider's verified webhook would call the same credit path. Self-serve top-up is switched off on the real server on purpose, because a top-up the client can call is free money.
 3. **Add an admin ad-review step if you want one:** boosts reuse reviewed offers, so there is no creative to review, but you may want
    to block categories or merchants.
-4. **Remove demo-only pieces from release builds:** `POST /v1/dev/ad-traffic`, the *Simulate some traffic* button, and the seeded
-   campaigns.
+4. **Remove demo-only pieces from release builds.** The real server already omits `POST /v1/dev/ad-traffic` and the seeded campaigns (404 / none), and a build given a backend
+   address hides the *Simulate some traffic* button and the developer tools. Check that a release build never ships without a backend address.
 5. **Fix the placeholders** in `AdPricing` from real data; review the tax, terms and privacy items in 5.1.
 6. **Run the UI.** The Boost, ad balance and revenue screens compile but have never been rendered; follow the first-run checklist in
    [TESTING.md](TESTING.md) on a real device.

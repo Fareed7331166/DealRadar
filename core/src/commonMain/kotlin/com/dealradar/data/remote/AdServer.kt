@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.minutes
  * Money invariant (checked by tests): everything merchants ever paid in is exactly accounted for as
  *   cash collected = free wallet balance + unspent budget of running campaigns + spend (platform revenue).
  */
-class AdServer(private val clock: () -> Instant, private val s: SeedState, private val newId: (String) -> String) {
+class AdServer(private val clock: () -> Instant, private val s: SeedState, private val newId: (String) -> String, private val config: EngineConfig = EngineConfig()) {
 
     private val campaigns = mutableListOf<AdCampaign>()
     private val ledger = mutableMapOf<String, MutableList<LedgerEntry>>()
@@ -60,6 +60,28 @@ class AdServer(private val clock: () -> Instant, private val s: SeedState, priva
     private val deviceTaps = mutableMapOf<String, Int>()
 
     private class DayAgg(var milli: Long = 0, var views: Int = 0, var taps: Int = 0)
+
+    /** Everything here that must survive a restart (decisions and per-device counters are short-lived and are not kept). */
+    class State(
+        val campaigns: List<AdCampaign>,
+        val ledger: Map<String, List<LedgerEntry>>,
+        val topUpKeys: Map<String, String>,
+        val days: Map<String, Triple<Long, Int, Int>>,
+    )
+
+    fun exportState() = State(
+        campaigns.toList(), ledger.mapValues { it.value.toList() }, topUpKeys.mapValues { it.value.id },
+        daily.mapValues { Triple(it.value.milli, it.value.views, it.value.taps) },
+    )
+
+    fun importState(st: State) {
+        campaigns.clear(); campaigns.addAll(st.campaigns.sortedByDescending { it.createdAt })
+        ledger.clear(); st.ledger.forEach { (mid, entries) -> ledger[mid] = entries.toMutableList() }   // already newest first
+        val byId = ledger.values.flatten().associateBy { it.id }
+        topUpKeys.clear(); st.topUpKeys.forEach { (k, id) -> byId[id]?.let { topUpKeys[k] = it } }
+        daily.clear(); st.days.forEach { (d, t) -> daily[d] = DayAgg(t.first, t.second, t.third) }
+        decisions.clear(); deviceViews.clear(); deviceTaps.clear()
+    }
     private val daily = mutableMapOf<String, DayAgg>()
     private val rnd = Random(77)
 
@@ -67,7 +89,7 @@ class AdServer(private val clock: () -> Instant, private val s: SeedState, priva
     private fun offer(id: String) = s.offers.firstOrNull { it.id == id }
     private fun merchant(id: String) = s.merchants.firstOrNull { it.id == id }
 
-    init { seedDemoCampaigns() }
+    init { if (config.seedDemoCampaigns) seedDemoCampaigns() }
 
     // ---- wallet --------------------------------------------------------------------------------------------------
 
@@ -87,13 +109,13 @@ class AdServer(private val clock: () -> Instant, private val s: SeedState, priva
      * Credits the wallet. In production this runs only after the payment provider confirms the payment (webhook); the
      * [TopUpRequest.idempotencyKey] makes a retry or a duplicate webhook credit the money once.
      */
-    fun topUp(mid: String, req: TopUpRequest): WalletView {
-        if (req.idempotencyKey.isBlank()) throw BackendError(422, "bad_request", "Missing payment reference.")
+    fun topUp(mid: String, req: TopUpRequest, note: String? = null): WalletView {
+        if (req.idempotencyKey.isBlank() || req.idempotencyKey.length > 128) throw BackendError(422, "bad_request", "Missing or invalid payment reference.")
         val key = "$mid|${req.idempotencyKey}"
         if (key in topUpKeys) return wallet(mid)
         if (req.amount < AdPricing.TOPUP_MIN || req.amount > AdPricing.TOPUP_MAX)
             throw BackendError(422, "bad_amount", "You can add between ${com.dealradar.domain.logic.Fmt.money(AdPricing.TOPUP_MIN)} and ${com.dealradar.domain.logic.Fmt.money(AdPricing.TOPUP_MAX)} at a time.")
-        topUpKeys[key] = add(mid, LedgerKind.TopUp, req.amount, newId("pay"), "Added with ${req.method.label}")
+        topUpKeys[key] = add(mid, LedgerKind.TopUp, req.amount, newId("pay"), note ?: "Added with ${req.method.label}")
         return wallet(mid)
     }
 
@@ -264,7 +286,7 @@ class AdServer(private val clock: () -> Instant, private val s: SeedState, priva
         }
         val merchants = campaigns.groupBy { it.merchantId }.map { (mid, list) ->
             MerchantRevenue(mid, merchant(mid)?.name ?: mid, Money(list.sumOf { it.spentMilli } / MILLI), list.sumOf { it.impressions }, list.sumOf { it.clicks }, list.size)
-        }.sortedByDescending { it.spend }
+        }.sortedWith(compareByDescending<MerchantRevenue> { it.spend }.thenBy { it.name }.thenBy { it.merchantId })
         return RevenueReport(
             cashCollected = Money(cash), adRevenue = Money(spentMilli / MILLI),
             heldForMerchants = Money((cash * MILLI - spentMilli) / MILLI),

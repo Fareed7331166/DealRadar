@@ -3,12 +3,17 @@
 A Kotlin Multiplatform deals and price-comparison app for Lahore: one shared codebase (logic **and** UI) for Android, iOS and
 desktop, built from *DealRadar_KMP_Expanded_Build_Guide.pdf* and extended with extra features.
 
-It runs entirely against a **built-in mock server** (a contract-first `/v1` API served in-process by Ktor's `MockEngine`),
+By default it runs against a **built-in mock server** (a contract-first `/v1` API served in-process by Ktor's `MockEngine`),
 so every flow works with no backend, and every state can be demonstrated from the in-app developer tools.
 
+It can also run against a **real backend**: the `:server` module (Ktor on Cloud Run behind Firebase Hosting) keeps its data in
+**Firestore** and signs people in with **Firebase phone-number sign-in and SMS codes**. It runs the same rules as the mock. See
+[docs/BACKEND.md](docs/BACKEND.md) for what you must set up and what is untested.
+
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
-> and tested (145 tests passing); the Compose UI is type-checked but has **never been run**; the Android and iOS projects
-> are written but have **never been built**.
+> and tested (161 core tests and 23 server tests, 0 failures; 5 of the server tests need the Firebase emulators); the Compose UI is
+> type-checked but has **never been run**; the Android and iOS projects, including their Firebase code, are written but have
+> **never been built**; the real backend has run only against the Firebase emulators, never a live Firebase project.
 
 ---
 
@@ -19,7 +24,9 @@ SDK or macOS. That decides what could be checked:
 
 | Part | State | Evidence |
 |---|---|---|
-| `:core` (domain, data, repos, view-models, DI, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 145 tests, 0 failures |
+| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 161 tests, 0 failures |
+| `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 23 tests, 0 failures (18 run anywhere; the other 5 run only with the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
+| Firebase phone sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, the Swift bridge and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity and APNs are untested |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
 | `RenderSmokeTest` (offscreen screenshots of every screen) | **Written and compiles; never executed** | Opt-in: `./gradlew :shared:desktopTest -Pdealradar.render=true`. Expect to tune its settle times. |
@@ -60,6 +67,8 @@ brew install xcodegen && cd iosApp && xcodegen && open iosApp.xcodeproj   # then
 ```
 
 ### Demo data and accounts
+
+(Demo mode only. Against a real backend, sign-in sends a real SMS code and roles come from the server: see [docs/BACKEND.md](docs/BACKEND.md).)
 
 - Sign-in is a phone number plus OTP; the OTP is always **`123456`** and no SMS is sent.
 - Any number signs in as a normal consumer. **`+92 300 0000001`** is the demo **merchant**, **`+92 300 0000000`** the **admin**
@@ -105,7 +114,8 @@ Added on top:
 |---|---|
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every screen and feature, the developer tools and a 5-minute demo script |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
-| [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, moving to a real backend |
+| [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, how the real backend differs |
+| [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + phone sign-in; setup, deploy, roles, data, payments, limits, what is untested |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
 | [docs/MONETIZATION.md](docs/MONETIZATION.md) | The ads product, how money flows, **how to collect revenue** (payments, tax, app-store rules), what is mock, what to build next |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colour tokens with measured contrast, type, spacing, motion, components, i18n/RTL, accessibility gaps |
@@ -118,14 +128,17 @@ Added on top:
 ## Architecture
 
 ```
-core/     Compose-free Kotlin: domain models and rules, repositories, SQLDelight store, mock backend (Ktor MockEngine),
-          view-models, Koin DI, platform interfaces.   Targets: JVM (desktop), Android, iOS
+core/     Compose-free Kotlin: domain models and rules, repositories, SQLDelight store, the backend engine and its mock
+          host (Ktor MockEngine), view-models, Koin DI, platform interfaces.   Targets: JVM (desktop), Android, iOS
+server/   The real backend (JVM): Ktor + Netty, Firebase Admin SDK, Firestore persistence. Reuses core's rules.
 shared/   Compose Multiplatform UI: design system, screens, navigation host, i18n.   Entry points per platform
 androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host (XcodeGen project)
 ```
 
-- **Contract-first API.** `DealRadarApi` talks to `/v1/...`; `MockBackend` implements the server in memory with simulated
-  latency and an offline switch. Swap `MockEngine` for a real engine and a real base URL to go live.
+- **Contract-first API.** `DealRadarApi` talks to `/v1/...`. The rules live in `BackendEngine` and the URL table in `ApiRouter`; both
+  are hosted two ways: in the app behind a Ktor `MockEngine` (demo mode, with simulated latency and an offline switch), and by the
+  `:server` module behind real HTTP with Firestore persistence. The app picks the real one when it is given a backend address
+  (`AppMode.live`), and then hides the demo banner, demo sign-ins and developer tools.
 - **Cache-first repositories** expose `StateFlow`s; screens render the cache immediately and refresh in the background.
 - **View-models** are Koin factories taking a `CoroutineScope` first, so the UI owns their lifetime
   (`koinVm<T>(args)` in Compose, `koin.get<T> { parametersOf(scope, …) }` in tests).
@@ -137,28 +150,32 @@ androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host
   implementation per target (`platformModule()`).
 - `createAppKoin()` builds the graph for every entry point.
 
-### Tests (all in `:core`)
+### Tests
 
-107 tests in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API): offer visibility and honest-discount rules, Radar Score, search and product matching,
+**`:core` (161).** 118 in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
 alert evaluator, price insight, offer validation, QR encoder, and the `/v1` API contract (rate limits, merchant lifecycle,
-single-use codes, OTP). 38 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
+single-use codes, OTP). 43 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
 expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,
-sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report) and app startup.
+sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report), live mode (manual payments, sign-out) and app startup.
+
+**`:server` (23).** The whole API through the app's own client, roles and auth failures, persistence and rollback, production rules, a real Netty server over TCP, and 5 tests against the
+Firebase Auth and Firestore emulators (skipped unless `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` are set). Details in [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
 ## Deviations and decisions worth knowing
 
 - **"Reported" is a flag count on an offer, not a lifecycle state:** enough reports hide an offer until it is reviewed.
-- No `INTERNET` permission in the Android manifest while the app uses the in-process mock server. Add it when a real API is
-  connected.
+- The Android manifest now declares `INTERNET`, which the real backend needs. Demo mode never uses the network.
 
 ## Before this goes anywhere near production
 
 1. **Build and run it** on an emulator/device and a Mac: the UI and the Android/iOS code have never executed.
 2. **Session token storage.** The mock stage keeps the session token in the app database. Move it to the Android Keystore /
    iOS Keychain (see the note on `AuthRepository`).
-3. **Real backend.** Replace the mock engine; the OTP is a fixed demo value. The ad server and wallet ledger must be re-implemented
-   there too, with real payment collection ([docs/MONETIZATION.md](docs/MONETIZATION.md) §5 and §7).
+3. **Real backend.** The server and Firebase sign-in are written but have only run on emulators. Do the staging checklist in
+   [docs/BACKEND.md](docs/BACKEND.md) ("Before you launch"). Still missing there: screens or endpoints to add merchants, branches and
+   products, account deletion on the server, App Check, scaling past one instance, and a real payment provider
+   ([docs/MONETIZATION.md](docs/MONETIZATION.md) §5 and §7).
 4. **Urdu review** by a native speaker, and translate the remaining long paragraphs.
 5. Release signing and minification for Android; app icon and launch assets for iOS.

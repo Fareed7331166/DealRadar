@@ -147,3 +147,5 @@ actual fun platformModule(): Module = module {
     single<PlatformActions> { AndroidPlatformActions(AndroidHost.appContext) }
     single<LocalNotifier> { AndroidNotifier(AndroidHost.appContext) }
 }
+
+actual fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine = io.ktor.client.engine.okhttp.OkHttp.create()

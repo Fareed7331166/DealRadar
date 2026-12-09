@@ -1,0 +1,144 @@
+package com.dealradar.server
+
+import com.dealradar.data.remote.AdminCreditRequest
+import com.dealradar.data.remote.ApiException
+import com.dealradar.data.remote.EngineDocs
+import com.dealradar.data.remote.KtorDealRadarApi
+import com.dealradar.data.remote.LiveDealRadarApi
+import com.dealradar.data.remote.Principal
+import com.dealradar.domain.model.BidModel
+import com.dealradar.domain.model.CampaignInput
+import com.dealradar.domain.model.Money
+import com.dealradar.domain.model.PayMethod
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private fun rs(n: Long) = Money.rupees(n)
+
+/** Real Firestore and real Firebase Authentication code paths, against Google's emulators. Skipped when they aren't running. */
+class EmulatorTests {
+
+    @BeforeTest fun clean() { if (Emulators.available) Emulators.reset() }
+
+    @Test fun firestoreStoreRoundTripsAndKeepsBatchesAtomic() = kotlinx.coroutines.runBlocking {
+        Emulators.require()
+        val store = FirestoreDocStore(Emulators.firestore(Emulators.app()))
+        assertEquals(emptyMap(), store.loadAll())
+        store.commit(mapOf("offers/o_1" to """{"a":1}""", "merchants/m_1" to """{"b":2}""", "ledger/led_x" to "{}"), emptyList())
+        assertEquals(setOf("offers/o_1", "merchants/m_1", "ledger/led_x"), store.loadAll().keys)
+        store.commit(mapOf("offers/o_1" to """{"a":3}"""), listOf("ledger/led_x"))
+        val after = store.loadAll()
+        assertEquals("""{"a":3}""", after["offers/o_1"]); assertNull(after["ledger/led_x"])
+        // a single transaction is limited; an oversized atomic commit is refused instead of half-applied
+        val big = (1..500).associate { "offers/o_$it" to "{}" }
+        assertFailsWith<IllegalArgumentException> { store.commit(big, emptyList()) }
+        assertEquals(2, store.loadAll().size, "nothing from the refused commit was written")
+        // the first import may be larger and is split up
+        store.commit(big, emptyList(), atomic = false)
+        assertEquals(502 - 1, store.loadAll().size)   // 500 offers (o_1 overwritten) + merchants/m_1
+    }
+
+    @Test fun aServerRestartOverFirestoreKeepsMoneyCampaignsAndCodes() = testApplication {
+        Emulators.require()
+        val db = Emulators.firestore(Emulators.app())
+        val first = Harness(FirestoreDocStore(db)).also { it.start() }
+        application { dealRadarModule(first.deps) }
+        val admin = client.api(ADMIN); val merchant = client.api(MERCHANT)
+        admin.adminCredit(AdminCreditRequest("m_karahi", rs(5000), PayMethod.BankTransfer, "FS-1"))
+        val c = merchant.createCampaign(CampaignInput("o_karahi_family", BidModel.Cpm, rs(250), rs(2000), rs(500), 7))
+        val red = client.api(SHOPPER).requestRedemption("o_karahi_family", null)
+        first.stop()
+
+        val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+        assertTrue(second.persistent.read { it.snapshot().campaigns.any { x -> x.id == c.id } })
+        assertTrue(second.persistent.read { it.snapshot().redemptions.any { x -> x.redemption.code == red.code } })
+        val balance = second.persistent.read { e -> e.merchantWallet(Principal(Principal.Role.Merchant, MERCHANT, "m_karahi")).balance }
+        assertEquals(rs(3000), balance)
+        // the stored documents are exactly the ones the engine writes
+        val stored = FirestoreDocStore(db).loadAll()
+        assertEquals(EngineDocs.encode(second.persistent.read { it.snapshot() }), stored)
+        second.stop()
+    }
+
+    @Test fun userRolesComeFromFirestoreAndCannotBeSelfGranted() = testApplication {
+        Emulators.require()
+        val app = Emulators.app(); val db = Emulators.firestore(app)
+        db.collection("users").document(MERCHANT).set(mapOf("role" to "merchant", "merchantId" to "m_karahi")).get()
+        db.collection("users").document(SHOPPER_2).set(mapOf("role" to "merchant", "merchantId" to "m_does_not_exist")).get()
+        val h = Harness().also { it.start() }
+        val users = ResolvedUsers(FirestoreUserDirectory(db), setOf(ADMIN), merchantExists = { id -> h.persistent.read { e -> e.directory("").merchants.any { it.id == id } } })
+        application { dealRadarModule(ServerDeps(h.persistent, FakeVerifier, users)) }
+        assertEquals("merchant", client.api(MERCHANT).createSession().role)
+        assertEquals("consumer", client.api(SHOPPER).createSession().role, "no users document: just a shopper")
+        assertEquals("consumer", client.api(SHOPPER_2).createSession().role, "a merchant id that names no merchant grants nothing")
+        assertEquals("admin", client.api(ADMIN).createSession().role)
+        h.stop()
+    }
+
+    @Test fun phoneSignInWithARealOneTimeCodeWorksEndToEnd() = testApplication {
+        Emulators.require()
+        val app = Emulators.app(); val db = Emulators.firestore(app)
+        db.collection("users").document("+923005550101").set(mapOf("role" to "merchant", "merchantId" to "m_karahi")).get()
+        val h = Harness().also { it.start(); it.verifier = FirebaseTokenVerifier(Emulators.auth(app)) }
+        val users = ResolvedUsers(FirestoreUserDirectory(db), setOf("+923005550199"), { true })
+        application { dealRadarModule(ServerDeps(h.persistent, h.verifier, users)) }
+
+        val phoneAuth = EmulatorPhoneAuth()
+        val api = LiveDealRadarApi(KtorDealRadarApi(client, token = { phoneAuth.idToken() }), phoneAuth)
+
+        // before sign-in the app is an ordinary anonymous visitor
+        assertTrue(api.feed("lahore", null, null, 10).offers.isNotEmpty())
+        assertEquals(401, assertFailsWith<ApiException.Http> { api.merchantOffers() }.status)
+
+        // a wrong code is refused by Firebase, and the app's error is something a person can read
+        api.requestOtp("+923005550101")
+        val wrong = assertFailsWith<ApiException.Http> { api.verifyOtp("+923005550101", "000000") }
+        assertEquals("invalid_code", wrong.error.code)
+
+        // the real code works: the token Firebase issued is accepted by the server, which says this phone is a merchant
+        val session = api.verifyOtp("+923005550101", phoneAuth.smsCodeFor("+923005550101"))
+        assertEquals("merchant", session.role); assertEquals("m_karahi", session.merchantId)
+        assertTrue(api.merchantOffers().isNotEmpty())
+        assertEquals(403, assertFailsWith<ApiException.Http> { api.adminQueue() }.status)
+
+        // a different phone gets a shopper account and can redeem
+        val shopper = EmulatorPhoneAuth()
+        val shopperApi = LiveDealRadarApi(KtorDealRadarApi(client, token = { shopper.idToken() }), shopper)
+        shopperApi.requestOtp("+923005550102")
+        assertEquals("consumer", shopperApi.verifyOtp("+923005550102", shopper.smsCodeFor("+923005550102")).role)
+        assertNotNull(shopperApi.requestRedemption("o_brew_bogo", null).code)
+
+        // the bootstrap admin from ADMIN_PHONES
+        val boss = EmulatorPhoneAuth()
+        val bossApi = LiveDealRadarApi(KtorDealRadarApi(client, token = { boss.idToken() }), boss)
+        bossApi.requestOtp("+923005550199")
+        assertEquals("admin", bossApi.verifyOtp("+923005550199", boss.smsCodeFor("+923005550199")).role)
+        bossApi.adminQueue()
+
+        // signing out ends it
+        phoneAuth.signOut()
+        assertEquals(401, assertFailsWith<ApiException.Http> { api.merchantOffers() }.status)
+        h.stop()
+    }
+
+    @Test fun forgedAndForeignTokensAreRejectedByTheAdminSdk() = kotlinx.coroutines.runBlocking {
+        Emulators.require()
+        val phoneAuth = EmulatorPhoneAuth()
+        phoneAuth.sendCode("+923005550103"); phoneAuth.confirmCode(phoneAuth.smsCodeFor("+923005550103"))
+        val token = phoneAuth.idToken()!!
+        val mine = FirebaseTokenVerifier(Emulators.auth(Emulators.app()))
+        assertEquals("+923005550103", mine.verify(token)?.phone)
+        assertNull(mine.verify("garbage"))
+        // a token issued for another Firebase project must not work here
+        val other = FirebaseTokenVerifier(Emulators.auth(Emulators.app("some-other-project")))
+        assertNull(other.verify(token))
+    }
+}
