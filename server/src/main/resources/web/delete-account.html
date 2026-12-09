@@ -1,0 +1,55 @@
+<h1>Delete your DealRadar account</h1>
+<p class="meta">You don't need the app for this. We'll text a one-time code to your mobile number to confirm it is yours.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">What deleting does</h2>
+{{deletion_effects}}
+  <p><strong>This cannot be undone.</strong> It does not clear what the app saved on your phone (saved deals, watchlist, alerts, settings). To remove that, open the app and choose Me &rarr; Delete my data, or remove the app. See the <a href="/privacy">privacy policy</a> for the details.</p>
+</div>
+
+<noscript><p class="status error">This page needs JavaScript to confirm your number. Without it, email {{contact}} instead.</p></noscript>
+
+<div class="card warn" id="unavailable" {{unavailable_hidden}}>
+  <p>Deleting your account online isn't working right now. Please email {{contact}} and we will help.</p>
+</div>
+
+<section id="flow" {{flow_hidden}}>
+  <form id="step-phone" novalidate>
+    <label for="phone">Your mobile number</label>
+    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567" aria-describedby="phone-hint">
+    <p class="hint" id="phone-hint">The number you sign in to DealRadar with. Pakistani mobile numbers only.</p>
+    <div id="recaptcha-container"></div>
+    <button type="submit" id="send">Send me a code</button>
+  </form>
+
+  <form id="step-code" novalidate hidden>
+    <p>We sent a 6-digit code to <strong id="sent-to"></strong>.</p>
+    <label for="code">Code</label>
+    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-describedby="code-hint">
+    <p class="hint" id="code-hint">It can take a minute to arrive.</p>
+    <button type="submit" id="verify">Confirm number</button>
+    <button type="button" class="ghost" id="back">Use another number</button>
+  </form>
+
+  <form id="step-confirm" novalidate hidden>
+    <div class="card warn">
+      <p class="big">Delete the account for <span id="confirm-phone"></span>?</p>
+      <label class="check" for="understand"><input id="understand" type="checkbox"> <span>I understand this permanently deletes my account and its records, and cannot be undone.</span></label>
+    </div>
+    <button type="submit" class="danger" id="delete" disabled>Delete my account</button>
+    <button type="button" class="ghost" id="cancel">Cancel</button>
+  </form>
+
+  <div id="step-done" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Your account has been deleted</h2>
+      <ul id="summary"></ul>
+      <p>To remove what the app saved on your phone, open DealRadar and choose Me &rarr; Delete my data, or remove the app.</p>
+    </div>
+  </div>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+</section>
+
+<h2>Can't get the code?</h2>
+<p>If you no longer have the number, or the code doesn't arrive, email {{contact}}. We may not be able to confirm that an account is yours without access to its number.</p>

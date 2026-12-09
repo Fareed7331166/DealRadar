@@ -221,6 +221,10 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
   (`{json, updatedAt}` at `collection/id`). A change to money, accounts, offers or codes is written to the database in one atomic batch (at most 450 writes) **before** the reply; if the write fails,
   memory rolls back to the last committed documents and the caller gets 503. Ad events and reports are flushed in the background every 2 seconds and on shutdown. Each start loads every document.
   `DocStore` is the seam: `FirestoreDocStore` in production, `InMemoryDocStore` in tests.
+- **Public pages.** `LegalPages` serves `/privacy` and `/delete-account` (plus the script `/assets/delete-account.js`) from plain HTML in `server/src/main/resources/web`, filled in from environment variables
+  (`SiteConfig`: who runs the service, a contact address, the Firebase web API key). Values are HTML-escaped, a template with a missing value is an error, and the Firebase configuration sits in a JSON block with `<`
+  escaped. The delete page runs Firebase's own phone sign-in in the browser (compat SDK from `gstatic.com`, pinned), then calls `DELETE /v1/me` with the ID token: it adds no new server rule. Hosting rewrites the three paths to Cloud Run
+  (`firebase.json`); the pages are cacheable and never framed. The app learns the site's address from `BackendConfig` (`LegalLinks`) and shows **Me → Privacy policy** only against a real backend.
 - **Production rules.** `EngineConfig.Production` turns off self-serve top-ups, demo campaigns and anonymous reports, and the demo endpoints are not routed.
 
 ```

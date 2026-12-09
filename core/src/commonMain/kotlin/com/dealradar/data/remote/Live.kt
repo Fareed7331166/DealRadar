@@ -11,6 +11,16 @@ import io.ktor.client.plugins.defaultRequest
  */
 data class BackendConfig(val baseUrl: String)
 
+/**
+ * Where the privacy policy and the web "delete my account" page are: on the same site as the API (the server serves them, see docs/BACKEND.md).
+ * Both are null in the demo build, which has no website.
+ */
+class LegalLinks(baseUrl: String?) {
+    private val root: String? = baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+    val privacyPolicy: String? = root?.let { "$it/privacy" }
+    val deleteAccount: String? = root?.let { "$it/delete-account" }
+}
+
 /** Tells the UI which world it is in, so demo-only hints (fixed codes, "try the demo merchant") never show on a real backend. */
 class AppMode(val live: Boolean) {
     val demo: Boolean get() = !live

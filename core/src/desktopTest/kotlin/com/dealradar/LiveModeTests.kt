@@ -3,6 +3,7 @@ package com.dealradar
 import com.dealradar.data.remote.AppMode
 import com.dealradar.data.remote.BackendConfig
 import com.dealradar.data.remote.DealRadarApi
+import com.dealradar.data.remote.LegalLinks
 import com.dealradar.data.remote.LiveDealRadarApi
 import com.dealradar.data.remote.PhoneAuth
 import com.dealradar.data.repo.AuthRepository
@@ -18,6 +19,7 @@ import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -42,6 +44,16 @@ class LiveModeTests {
         assertTrue(env.get<AppMode>().demo)
         assertFalse(env.get<MerchantRepository>().paymentsAreManual)
         assertFalse(env.get<DealRadarApi>() is LiveDealRadarApi)
+    }
+
+    @Test fun thePrivacyPolicyAndDeletionPagesAreOnTheSameSiteAsTheApiAndAbsentFromTheDemo() {
+        val live = liveEnv().get<LegalLinks>()
+        assertEquals("https://dealradar-test.web.app/privacy", live.privacyPolicy)
+        assertEquals("https://dealradar-test.web.app/delete-account", live.deleteAccount)
+        assertEquals("https://x.example/privacy", LegalLinks(" https://x.example/// ").privacyPolicy, "stray spaces and slashes don't double up")
+        val demo = Env().get<LegalLinks>()
+        assertNull(demo.privacyPolicy); assertNull(demo.deleteAccount)
+        assertNull(LegalLinks("").privacyPolicy, "an empty address is no address")
     }
 
     @Test fun withAConfigTheAppUsesTheRealApiAndManualPayments() = runTest(timeout = limit) {

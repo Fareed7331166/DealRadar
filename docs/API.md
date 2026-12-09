@@ -102,6 +102,9 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 |---|---|---|
 | `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `phone_required` (a valid token that has no phone number) |
 | `GET /healthz` | → `ok` (not under `/v1`; for health checks) | |
+| `GET /privacy` | → HTML | The privacy policy. Public, no sign-in. Served by `:server` from `resources/web`, filled in from `OPERATOR_NAME` and `CONTACT_EMAIL`. Cacheable (`public, max-age=300, s-maxage=900`); never framed (`X-Frame-Options: DENY`); `noindex` until the operator is set. |
+| `GET /delete-account` | → HTML | The web "delete my account" page. It signs the person in itself (Firebase phone code, in the browser), then calls `DELETE /v1/me` with their ID token. Same headers as `/privacy`. |
+| `GET /assets/delete-account.js` | → JavaScript | The page's script. |
 
 ### Demo only
 

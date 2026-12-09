@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocationCity
@@ -96,6 +97,8 @@ fun MeScreen() {
     var locationDialog by remember { mutableStateOf(false) }
     var deleteDialog by remember { mutableStateOf(false) }
     val demoMode = koinGet<com.dealradar.data.remote.AppMode>().demo
+    val privacyUrl = koinGet<com.dealradar.data.remote.LegalLinks>().privacyPolicy
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val p = s.prefs
     val locationOn = p.locationConsent == LocationConsent.Granted && s.locationPermission == LocationPermission.Granted
 
@@ -189,6 +192,11 @@ fun MeScreen() {
         item { SettingsCard(tr("About & privacy")) {
             SettingRow(tr("How DealRadar works"), subtitle = tr("Ranking, verification and data sources"), icon = Icons.Rounded.Info, onClick = { nav.push(Route.About) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
+            // Against a real backend the policy is a web page on the same site as the API (the demo build has no website).
+            if (privacyUrl != null) {
+                SettingRow(tr("Privacy policy"), subtitle = tr("Opens in your browser"), icon = Icons.Rounded.Shield, onClick = { uriHandler.openUri(privacyUrl) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+                Divider()
+            }
             SettingRow(tr("Delete my data"), subtitle = tr("Your account, and your saved deals, watchlist, codes and settings"), icon = Icons.Rounded.Delete, onClick = { deleteDialog = true }) {}
         } }
 

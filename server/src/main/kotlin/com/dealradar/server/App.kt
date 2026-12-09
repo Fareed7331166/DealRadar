@@ -9,6 +9,7 @@ import com.dealradar.data.remote.Session
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.withCharset
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.log
@@ -34,6 +35,8 @@ class ServerDeps(
     val verifier: TokenVerifier,
     val users: UserDirectory,
     val eraser: AccountEraser = AccountEraser { _, _ -> },
+    /** Who runs the service; fills in the privacy policy and the web delete page. */
+    val site: SiteConfig = SiteConfig(),
 )
 
 private const val MAX_BODY_BYTES = 64 * 1024L
@@ -42,6 +45,13 @@ private const val MAX_BODY_BYTES = 64 * 1024L
 fun Application.dealRadarModule(deps: ServerDeps) {
     routing {
         get("/healthz") { call.respondText("ok") }
+
+        // The pages Google Play and the app's store listing link to. Public, no sign-in; the delete page signs the person in itself (Firebase phone code).
+        get("/privacy") { call.respondPage(LegalPages.privacy(deps.site)) }
+        get("/delete-account") { call.respondPage(LegalPages.deleteAccount(deps.site)) }
+        get("/assets/delete-account.js") {
+            call.respondPage(Page(LegalPages.deleteScript, ContentType.Application.JavaScript.withCharset(Charsets.UTF_8)))
+        }
 
         route("/v1") {
             post("/auth/session") {
@@ -105,6 +115,17 @@ fun Application.dealRadarModule(deps: ServerDeps) {
             }
         }
     }
+}
+
+/** A public page: cacheable for a few minutes (also by the CDN in front), never framed by another site (it holds a delete button), never sniffed. */
+private suspend fun ApplicationCall.respondPage(p: Page) {
+    response.header(HttpHeaders.CacheControl, "public, max-age=300, s-maxage=900")
+    response.header("X-Content-Type-Options", "nosniff")
+    response.header("X-Frame-Options", "DENY")
+    response.header("Content-Security-Policy", "frame-ancestors 'none'")
+    response.header("Referrer-Policy", "no-referrer")
+    if (!p.indexable) response.header("X-Robots-Tag", "noindex")
+    respondText(p.body, p.contentType)
 }
 
 private fun error(status: Int, code: String, message: String) = ApiReply(status, AppJson.encodeToString(ApiError(code, message)))

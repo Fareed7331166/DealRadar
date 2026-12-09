@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.SqlDriver
 import com.dealradar.data.local.LocalStore
 import com.dealradar.data.remote.AppMode
 import com.dealradar.data.remote.BackendConfig
+import com.dealradar.data.remote.LegalLinks
 import com.dealradar.data.remote.DealRadarApi
 import com.dealradar.data.remote.KtorDealRadarApi
 import com.dealradar.data.remote.LiveDealRadarApi
@@ -57,6 +58,7 @@ fun coreModule(): Module = module {
     single { PrefsRepository(get()) }
     single { SessionHolder(get()) }
     single { AppMode(live = getOrNull<BackendConfig>() != null) }
+    single { LegalLinks(getOrNull<BackendConfig>()?.baseUrl) }
     single<DealRadarApi> {
         val config = getOrNull<BackendConfig>()
         if (config == null) {
