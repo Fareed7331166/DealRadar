@@ -40,6 +40,8 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 ./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app   # needs androidApp/google-services.json
 ```
 
+The server also serves the privacy policy and the web delete page (`/privacy`, `/delete-account`). They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` to be complete; without them they still render, with red "not set" markers. Edit the text in `server/src/main/resources/web/` (see [BACKEND.md](BACKEND.md) step 6), and bump `LegalPages.POLICY_UPDATED` when the policy changes.
+
 The desktop database lives in `~/.dealradar/dealradar.db`; delete it, or set `DEALRADAR_DB=:memory:`, for a clean start. Me → Developer tools →
 "Wipe local data" does the same from inside the app.
 
@@ -80,7 +82,8 @@ shared/                     Compose Multiplatform UI
 
 server/                     The real backend (JVM): Ktor + Netty, Firebase Admin SDK, Firestore
   src/main/kotlin/com/dealradar/server/    App.kt (routes), Auth.kt (token check, roles), Persistence.kt (PersistentEngine, DocStore),
-                                           FirestoreStores.kt, Main.kt (wiring, seeding, shutdown), ServerConfig.kt, Ids.kt
+                                           FirestoreStores.kt, Main.kt (wiring, seeding, shutdown), ServerConfig.kt, Ids.kt,
+                                           LegalPages.kt (the privacy policy and web delete page; their HTML, CSS and JS are in src/main/resources/web)
   src/test/kotlin/com/dealradar/server/    contract, persistence, real-HTTP, production-mode and emulator tests
 
 androidApp/                 Application + MainActivity, manifest, resources, FirebasePhoneAuth.kt (never compiled)
@@ -160,7 +163,7 @@ pushed) has not been built by the authoring sandbox; check the current Android K
 
 The backend exists: set it up and deploy it by following [BACKEND.md](BACKEND.md), then build the apps with the backend address (Android `-Pdealradar.backendUrl=…`, iOS
 `DealRadarBackendURL`) and the Firebase config files. The `INTERNET` permission is already in the Android manifest. What is still to do: move the session token to the
-Keystore / Keychain, a web page for deletion requests, App Check, and server-side alerts and push. See `docs/API.md` for the contract each endpoint must honour. Notification
+Keystore / Keychain, App Check, and server-side alerts and push. See `docs/API.md` for the contract each endpoint must honour. Notification
 delivery, QR scanning and analytics are not implemented.
 
 ## Troubleshooting

@@ -45,13 +45,13 @@ td:first-child { font-weight: 600; }
 }
 mark.unset { background: var(--hot); color: var(--on-hot); padding: 0 .35rem; border-radius: 6px; font-weight: 700; }
 label { display: block; font-weight: 600; margin: 1rem 0 .35rem; }
-input[type=tel], input[type=text] { width: 100%; max-width: 22rem; min-height: 48px; padding: .6rem .8rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+input[type=tel], input[type=text] { width: 100%; max-width: 22rem; min-height: 48px; padding: .6rem .8rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--dim); border-radius: 12px; }
 input[type=checkbox] { width: 1.25rem; height: 1.25rem; margin: .25rem .6rem 0 0; accent-color: var(--accent); flex: none; }
 .check { display: flex; align-items: flex-start; font-weight: 400; margin: 1rem 0; }
 .hint { color: var(--dim); font-size: .9rem; margin: .35rem 0 0; }
 button { min-height: 48px; padding: .6rem 1.25rem; font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; color: var(--on-accent); background: var(--accent); margin-top: 1rem; }
 button.danger { color: var(--on-hot); background: var(--hot); }
-button.ghost { color: var(--text); background: transparent; border: 1px solid var(--border); margin-left: .5rem; }
+button.ghost { color: var(--text); background: transparent; border: 1px solid var(--dim); margin-left: .5rem; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .status { margin: 1rem 0 0; min-height: 1.5rem; }
 .status.error { color: var(--hot); font-weight: 600; }

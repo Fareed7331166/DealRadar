@@ -204,7 +204,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 - No process-death restoration of navigation state.
 - No local database migrations.
 - The real backend exists but has run only against the Firebase emulators (see [BACKEND.md](BACKEND.md)): no live Firebase project, no deploy, no Docker build.
-  Still missing on it: a web page for deletion requests and a privacy policy; App Check; server-side alerts and push; scaling beyond one instance;
+  Still missing on it: App Check; server-side alerts and push; scaling beyond one instance; a way for an admin to delete the account of someone who has lost their number;
   a real payment provider (an admin records payments by hand).
 - Ads: no authenticated event delivery on the server either (the client-supplied `deviceId` is trusted; add App Check) and no invalid-traffic
   detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
@@ -231,6 +231,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 :server ──depends on──▶ :core (domain, ApiRouter, BackendEngine, AdServer, EngineSnapshot)
    App.kt (Ktor routes, body limit, /healthz, /v1/auth/session)   Auth.kt (token + roles)
    Persistence.kt (PersistentEngine, DocStore)                    FirestoreStores.kt (Firestore adapters)   Main.kt (wiring, seeding, shutdown hook)
+   LegalPages.kt (/privacy, /delete-account) + resources/web      ServerConfig.kt (environment, SiteConfig)
 ```
 
 Consequences to keep in mind: exactly one instance may run, because two would each hold their own copy and overwrite the other's changes; scaling out means moving each rule onto Firestore transactions.

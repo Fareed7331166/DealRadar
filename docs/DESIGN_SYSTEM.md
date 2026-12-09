@@ -93,6 +93,14 @@ Countdowns show real remaining time (they tick from the trusted clock); there ar
 - Dynamic strings coming from the data layer (view-model toasts, validation messages) pass through `tr` too, so adding their English text to
   `Urdu.kt` translates them.
 
+## The web pages (`server/src/main/resources/web/site.css`)
+
+The privacy policy and the delete page reuse the app's tokens (the dark and light colours above, picked by the browser's `prefers-color-scheme`), a system font stack, a 46 rem column, 48 px
+inputs and buttons, 44 px nav targets and a visible 3 px focus ring. Measured contrast (WCAG 2.x ratios): body text 17.7 : 1 dark and 16.5 : 1 light; secondary text at least 6.2 : 1; links
+13.0 : 1 dark and 4.9 : 1 light (the lowest text pair); button labels 12.7 : 1 and 5.4 : 1 (primary), 6.5 : 1 and 5.6 : 1 (the red Delete); error text at least 5.1 : 1. Input and ghost-button borders use the
+secondary text colour (at least 6.2 : 1 against the page), not the faint card border, so form fields have a clear edge. The "not set" marker is white or dark text on the danger colour. Not checked:
+a screen reader pass, 200 % text zoom, and the right-to-left layout (the pages are English only).
+
 ## Accessibility: what is and isn't done
 
 Done: computed AA text contrast in both themes; icon-only controls take content descriptions; 44 dp circular buttons and 48 dp tab targets;

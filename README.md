@@ -95,6 +95,7 @@ Added on top:
   keeps the history, an unchanged price keeps its old "checked" time unless you tick "I have just checked these prices", and a delete asks twice.
   See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Activity log** (Me → DealRadar team → Activity log): who changed what and when, for every admin change, review decision and recorded payment. Admin only, newest first, 5,000 entries kept.
+- **Privacy policy and a web "delete my account" page** (`/privacy`, `/delete-account`, served by the server): the policy is written from what the code does; the delete page confirms the number with a one-time code and then does exactly what the in-app button does, for people who no longer have the app. They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` set. **Me → Privacy policy** opens the policy. See [docs/BACKEND.md](docs/BACKEND.md) step 6 and [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §15.
 - **Delete my data deletes the account.** Signed in, the app asks the server first (`DELETE /v1/me`): it erases the person's unused codes and reports, unlinks used codes, removes their Firebase sign-in and role
   document, and suspends a merchant whose only owner just left; only then is the phone wiped. Offline, nothing is deleted. See [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §13.
 
