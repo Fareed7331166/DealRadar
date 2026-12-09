@@ -14,9 +14,9 @@ DealRadar/
 ├── core/            Compose-free Kotlin Multiplatform library: everything except pixels
 │   └── src/
 │       ├── commonMain     domain, data, presentation (view-models), DI, platform interfaces
-│       ├── commonTest     pure-logic + API-contract tests (105)
+│       ├── commonTest     pure-logic + API-contract tests (107)
 │       ├── desktopMain    JVM actuals: SQLite file DB, simulated GPS, desktop actions
-│       ├── desktopTest    repository + view-model + startup tests on JVM (37)
+│       ├── desktopTest    repository + view-model + startup tests on JVM (38)
 │       ├── androidMain    Android actuals (UNVERIFIED, never compiled)
 │       └── iosMain        iOS actuals (UNVERIFIED, never compiled)
 ├── shared/          Compose Multiplatform UI: theme, components, screens, navigation host, i18n
@@ -100,7 +100,7 @@ AdServer                                      data/remote/AdServer.kt    campaig
 AdsRepository                                 data/repo/AdsRepository    device side: hide, daily cap, offline event queue
 MerchantRepository (wallet, campaigns)        data/repo/                 merchant side
 AdsViewModel / BoostViewModel / AdWalletViewModel / AdminRevenueViewModel   presentation/AdsViewModels.kt
-AdCard, AdSlot, BoostScreen, WalletScreen, AdminRevenueScreen               shared/.../ui
+AdCard, AdSlot, AdBanner, BannerAd, BoostScreen, WalletScreen, AdminRevenueScreen   shared/.../ui
 ```
 
 Flow: a screen asks `AdsViewModel` for ads (`POST /v1/ads/decide`, contextual only); the server returns decisions with 30-minute

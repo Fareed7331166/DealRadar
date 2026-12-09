@@ -102,6 +102,7 @@ fun RadarScreen() {
             }
         }
         Spacer(Modifier.height(8.dp))
+        BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), organic = remember(s.blips) { s.blips.map { it.offer.id }.toSet() })
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (s.mode) {

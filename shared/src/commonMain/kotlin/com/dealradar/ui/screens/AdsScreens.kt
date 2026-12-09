@@ -46,6 +46,7 @@ import com.dealradar.domain.logic.AdPricing
 import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.AdCampaign
 import com.dealradar.domain.model.AdDecision
+import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.BidModel
 import com.dealradar.domain.model.CampaignEnd
 import com.dealradar.domain.model.CampaignState
@@ -61,6 +62,7 @@ import com.dealradar.presentation.BoostState
 import com.dealradar.presentation.BoostViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
+import com.dealradar.ui.common.AdBanner
 import com.dealradar.ui.common.AdCard
 import com.dealradar.ui.common.AnimatedAmount
 import com.dealradar.ui.common.Banner
@@ -96,6 +98,26 @@ fun AdSlot(ad: AdDecision, now: Instant, vm: AdsViewModel, whyContext: String, m
     val nav = koinGet<Navigator>()
     AdCard(
         ad, now, whyContext,
+        onShown = { vm.shown(ad) },
+        onTap = { vm.tapped(ad); nav.openOffer(ad.offer.id) },
+        onHide = { vm.hide(ad) },
+        onHowAdsWork = { nav.push(Route.About) },
+        modifier = modifier,
+    )
+}
+
+/**
+ * The small ad strip for consumer screens. Shows nothing while there is nothing to show (no ads, offline, all hidden or capped).
+ * [organic] holds offers the screen already shows: an ad for one of those is skipped, never repeated.
+ */
+@Composable
+fun BannerAd(modifier: Modifier = Modifier, organic: Set<String> = emptySet()) {
+    val vm = koinVm<AdsViewModel>(AdPlacement.Banner)
+    val nav = koinGet<Navigator>()
+    val s by vm.state.collectAsState()
+    val ad = s.visible(organic).firstOrNull() ?: return
+    AdBanner(
+        ad, whyContext = tr("It's a boosted deal in your city."),
         onShown = { vm.shown(ad) },
         onTap = { vm.tapped(ad); nav.openOffer(ad.offer.id) },
         onHide = { vm.hide(ad) },

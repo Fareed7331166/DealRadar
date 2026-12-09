@@ -17,7 +17,8 @@ import kotlinx.serialization.Serializable
 /** Milli-paisa per paisa. Money.minor is paisa; 1 PKR = 100 paisa = 100_000 milli-paisa. */
 const val MILLI = 1000L
 
-@Serializable enum class AdPlacement { Home, Search }
+/** [Banner] is the small one-line strip on other consumer screens (offer detail, radar, saved, alerts, compare, me). */
+@Serializable enum class AdPlacement { Home, Search, Banner }
 
 /** How a campaign pays: per 1,000 views (CPM) or per tap (CPC). */
 @Serializable enum class BidModel(val label: String) { Cpm("Per 1,000 views"), Cpc("Per tap") }

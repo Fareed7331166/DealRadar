@@ -29,8 +29,12 @@ rejected, suspended) the boost ends and unspent budget goes back to the merchant
 re-review simply stops showing until it is live again.
 
 **Where it appears.** Home (at most 2 ads: one after "Hot for you", one before "Near you") and search results (at most 2: after
-the 3rd and the 11th organic result; never first; none if there are fewer than 3 results). Each ad shows an **Ad** label and
-"Sponsored by {merchant}", has a ⋮ menu (*Why this ad?* and *Hide this ad*), and shows the same Radar Score every deal gets.
+the 3rd and the 11th organic result; never first; none if there are fewer than 3 results). Those are full cards. On other
+consumer screens a **small one-line strip** (the `Banner` placement) shows one ad: Offer detail, Radar, Saved (saved and watching tabs), Alerts, Compare and Me. It is not shown on the codes tab,
+the Deal Deck, the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
+screens where an ad is distracting, risky (a QR shown at a counter) or aimed at the wrong person (a merchant looking at their own
+dashboard). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip shows **Ad** and the merchant's name. Both have a ⋮
+menu (*Why this ad?* and *Hide this ad*), and cards show the same Radar Score every deal gets.
 
 **What ads never do.** They never change organic order or any Radar Score; an offer already listed organically on the same screen
 is not also shown as an ad; there is at most one ad per merchant per response; nobody is billed for their own traffic.
@@ -59,7 +63,7 @@ once most of the daily limit is spent). Ties break by campaign id.
 **What is counted and billed.** A *view* counts after the ad has been on screen for 1 second (`AdPolicy.VIEW_DWELL_MS`); a *tap*
 counts only on an ad that was already counted as viewed. Billing is by **decision token**: each ad the server returns carries a
 token valid 30 minutes; the first impression and the first tap per token are billable, repeats are not. Server-side caps per
-device per campaign per day: 6 views, 3 taps (the app itself stops after 3 views). The merchant's own views and taps never
+device per campaign per day: 12 views, 3 taps (the app itself stops after 6 views; with ads on many screens a lower limit made them disappear within a minute). The merchant's own views and taps never
 bill. Events queue on the device while offline and are sent later; a token that expired by then is ignored.
 
 ## 3. Where the money is, in accounting terms
@@ -83,7 +87,7 @@ The real limit is **demand** (merchants willing to pay), not slots. The sums bel
 
 - One counted view at the default CPM costs Rs 0.25. One counted tap at the default CPC costs Rs 15; at a 2 % tap rate that is Rs 0.30
   per view, about Rs 300 per 1,000 views.
-- 10,000 daily users who each see 3 counted ad views = 30,000 views a day. If *every* one were sold at Rs 250 CPM that is Rs 7,500 a
+- 10,000 daily users who each see 3 counted ad views (more now that the small strip is on many screens) = 30,000 views a day. If *every* one were sold at Rs 250 CPM that is Rs 7,500 a
   day. Selling half of them is half of that. A new marketplace in one city will start far below this.
 - A merchant spending the default Rs 2,000 budget over 7 days buys about 8,000 views at Rs 250 CPM.
 
@@ -176,7 +180,7 @@ balance and managing campaigns. Read the current policies before submitting.
 ## 7. Going from this demo to real money
 
 1. **Build the real ad server.** `AdServer.kt` is a specification: the endpoints are in [API.md](API.md), the behaviour is pinned by
-   `AdTests.kt` (32 tests). A real service needs a database with atomic ledger writes, per-merchant locking around reserve/release,
+   `AdTests.kt` (34 tests). A real service needs a database with atomic ledger writes, per-merchant locking around reserve/release,
    signed or authenticated event delivery (the mock trusts the client-supplied `deviceId`), and **invalid-traffic detection** beyond
    the simple per-device caps. Billing must be reproducible from stored events.
 2. **Connect payments** (5.2 to 5.4) and remove the mock "everything succeeds" top-up.

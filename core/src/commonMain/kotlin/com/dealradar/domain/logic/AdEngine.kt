@@ -19,6 +19,12 @@ object AdPolicy {
     const val HOME_MAX = 2
     const val SEARCH_MAX = 2
 
+    /**
+     * A banner strip shows ONE ad. The server offers up to two candidates so a screen can skip one that repeats an offer it already
+     * shows (the detail page of that very offer, for instance) and still have something to display.
+     */
+    const val BANNER_MAX = 2
+
     /** In search results the first ad goes after this many organic results, then one every [SEARCH_EVERY]. */
     const val SEARCH_FIRST_AFTER = 3
     const val SEARCH_EVERY = 8
@@ -27,8 +33,8 @@ object AdPolicy {
     const val MIN_RESULTS_FOR_ADS = 3
 
     /** Device-side cap on how often one campaign is shown per day; the server enforces a higher backstop. */
-    const val DEVICE_VIEWS_PER_CAMPAIGN_PER_DAY = 3
-    const val SERVER_VIEWS_PER_DEVICE_CAMPAIGN_DAY = 6
+    const val DEVICE_VIEWS_PER_CAMPAIGN_PER_DAY = 6
+    const val SERVER_VIEWS_PER_DEVICE_CAMPAIGN_DAY = 12
     const val SERVER_TAPS_PER_DEVICE_CAMPAIGN_DAY = 3
 
     /** A decision token (the thing impressions and taps refer to) stops being valid after this long. */
@@ -37,7 +43,7 @@ object AdPolicy {
     /** An ad is counted as seen after it has been on screen this long. */
     const val VIEW_DWELL_MS = 1000L
 
-    fun maxFor(p: AdPlacement) = if (p == AdPlacement.Home) HOME_MAX else SEARCH_MAX
+    fun maxFor(p: AdPlacement) = when (p) { AdPlacement.Home -> HOME_MAX; AdPlacement.Search -> SEARCH_MAX; AdPlacement.Banner -> BANNER_MAX }
 
     fun dayKey(now: Instant): String = now.toLocalDateTime(Pkt.zone).date.toString()
 

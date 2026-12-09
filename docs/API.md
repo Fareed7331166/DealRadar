@@ -53,8 +53,8 @@ The base URL baked into the client is `https://api.dealradar.app/` (never contac
 
 | Method & path | Body → response | Notes |
 |---|---|---|
-| `POST /v1/ads/decide` | `AdRequest{placement, city, query, categories, exclude, max}` → `AdResponse{ads, serverTime}` | Contextual only. Each `AdDecision` carries a **token** (`id`) valid 30 minutes. `max` is capped by the placement (Home 2, Search 2). Search ads are returned only if the same search engine would match their offer to `query` + `categories` |
-| `POST /v1/ads/events` | `AdEventBatch{deviceId, events:[{decisionId, type: Impression\|Click}]}` → `AdEventResult{accepted, ignored}` | **This is what is billed.** Ignored (never billed): unknown or expired token, repeat of the same token, device over its daily cap (6 views / 3 taps per campaign), a tap without a prior view, the signed-in merchant's own traffic, an ended or paused campaign |
+| `POST /v1/ads/decide` | `AdRequest{placement, city, query, categories, exclude, max}` → `AdResponse{ads, serverTime}` | Contextual only. Each `AdDecision` carries a **token** (`id`) valid 30 minutes. `placement` is `Home`, `Search` or `Banner`; `max` is capped by it (Home 2, Search 2, Banner 2 candidates of which the screen shows one). Search ads are returned only if the same search engine would match their offer to `query` + `categories` |
+| `POST /v1/ads/events` | `AdEventBatch{deviceId, events:[{decisionId, type: Impression\|Click}]}` → `AdEventResult{accepted, ignored}` | **This is what is billed.** Ignored (never billed): unknown or expired token, repeat of the same token, device over its daily cap (12 views / 3 taps per campaign), a tap without a prior view, the signed-in merchant's own traffic, an ended or paused campaign |
 
 ### Merchant: ads (auth, role `merchant`)
 

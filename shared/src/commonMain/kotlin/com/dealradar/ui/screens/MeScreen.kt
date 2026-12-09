@@ -119,6 +119,7 @@ fun MeScreen() {
                 QuickTile(Icons.Rounded.Style, tr("Deal Deck"), tr("Swipe to save"), Modifier.weight(1f)) { nav.push(Route.Deck) }
             }
         }
+        item(key = "banner-ad") { BannerAd(Modifier.padding(horizontal = Sp.l)) }
         item {
             DrCard(Modifier.padding(horizontal = Sp.l).fillMaxWidth(), onClick = { nav.push(Route.Merchant) }, padding = PaddingValues(Sp.l)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

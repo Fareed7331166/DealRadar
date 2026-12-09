@@ -139,13 +139,15 @@ The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`)
 
 - **What can be advertised:** one **live** offer (public per §1) with at least an hour left. No free-form creative: the ad *is* the offer.
 - **Where:** Home shows at most 2 ads; search shows at most 2, after the 3rd and the 11th organic result, never first, and none when there
-  are fewer than 3 results. At most one ad per merchant per response. An offer already listed organically on the same screen is not also shown as an ad.
-- **Labelling:** every ad carries an **Ad** label and "Sponsored by {merchant}", has a *Why this ad?* sheet and a *Hide this ad* action. Hidden
+  are fewer than 3 results. Other consumer screens (Offer detail, Radar, Saved (saved and watching tabs), Alerts, Compare and Me) show **one small strip** (the server offers up to 2 candidates so a screen
+  can skip one it already shows, such as the detail page of that very offer). No ads on: the Saved codes tab, Deal Deck, pass, sign-in,
+  onboarding, About, city picker, developer tools, and every merchant, admin, boost, ad-balance and revenue screen. At most one ad per merchant per response. An offer already listed organically on the same screen is not also shown as an ad.
+- **Labelling:** every ad carries an **Ad** label and the merchant's name ("Sponsored by {merchant}" on cards and in the *Why this ad?* sheet), has a *Why this ad?* sheet and a *Hide this ad* action. Hidden
   campaigns stay hidden on that device.
 - **Never:** ads do not change organic order, any Radar Score, or the search results themselves. They show the score the offer already has.
   (Separately, an offer flagged `sponsored` by its source still gets the 5-point Home ranking penalty in §8; Boost does not set that flag.)
 - **Targeting:** the city, the search words and the category filter only. No personal data. The only identifier is a random per-install id for caps.
-- **Frequency:** at most 3 counted views per campaign per Pakistan day on a device; the server backstop is 6 views and 3 taps.
+- **Frequency:** at most 6 counted views per campaign per Pakistan day on a device; the server backstop is 12 views and 3 taps.
 - **Counting:** a view counts after 1 second on screen; a tap counts only on an ad already counted as viewed; each decision token (valid
   30 minutes) bills at most one view and one tap. A merchant's own traffic is never billed.
 - **Selection:** by expected revenue per view (CPM bid as is; CPC bid × smoothed tap rate, prior 2 taps in 100 views), × quality `0.6 + 0.4 × Radar Score / 100`,
