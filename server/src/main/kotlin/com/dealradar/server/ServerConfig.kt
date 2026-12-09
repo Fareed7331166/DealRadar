@@ -13,6 +13,8 @@ data class ServerConfig(
     val seedDemoData: Boolean = false,
     /** How often changes that don't need to be durable before answering (ad metering) are written. */
     val flushIntervalMs: Long = 2_000,
+    /** Who runs the service, and what the privacy-policy and delete-account pages need. */
+    val site: SiteConfig = SiteConfig(),
 ) {
     /** The rules the engine runs with: production settings, and the admin numbers can't be handed to a new merchant as its sign-in. */
     fun engineConfig(): EngineConfig =
@@ -28,6 +30,7 @@ data class ServerConfig(
                 adminPhones = env["ADMIN_PHONES"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 seedDemoData = env["SEED_DEMO_DATA"].equals("true", ignoreCase = true),
                 flushIntervalMs = env["FLUSH_INTERVAL_MS"]?.toLongOrNull() ?: 2_000,
+                site = SiteConfig.fromEnv(env, project),
             )
         }
     }

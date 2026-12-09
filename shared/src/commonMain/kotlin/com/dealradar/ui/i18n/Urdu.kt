@@ -15,6 +15,8 @@ val UrduStrings: Map<String, String> = mapOf(
     "1 day" to "1 دن",
     "A transparent 0–100 rating. Every point below is explained; it is a heuristic, not a price guarantee." to "0–100 کی شفاف ریٹنگ۔ نیچے ہر نمبر کی وضاحت ہے؛ یہ اندازہ ہے، قیمت کی ضمانت نہیں۔",
     "About & privacy" to "تعارف اور رازداری",
+    "Privacy policy" to "رازداری کی پالیسی",
+    "Opens in your browser" to "آپ کے براؤزر میں کھلتا ہے",
     "About this build" to "اس ورژن کے بارے میں",
     "Ad" to "اشتہار",
     "Admin review queue" to "ایڈمن جائزہ قطار",

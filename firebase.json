@@ -4,7 +4,10 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       { "source": "/v1/**", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } },
-      { "source": "/healthz", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } }
+      { "source": "/healthz", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } },
+      { "source": "/privacy", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } },
+      { "source": "/delete-account", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } },
+      { "source": "/assets/**", "run": { "serviceId": "dealradar-api", "region": "asia-south1" } }
     ],
     "headers": [
       { "source": "/v1/**", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }

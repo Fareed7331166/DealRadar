@@ -132,6 +132,8 @@ An honest description of the past, deliberately **not a forecast**.
 - **Me → Delete my data** wipes every user table and the session on the device. That includes the hidden-ads list, ad frequency counts, the
   pending ad-event queue and the random ad id. Signed in, it first deletes the account on the server (§13); if that fails, nothing is deleted.
 
+- Against a real backend, **Me → Privacy policy** opens the policy (a web page on the same site as the API) in the browser; the demo build has no website, so the row is not shown. The same site has a delete page that works without the app (§15).
+
 ## 10. Ads ("Boost")
 
 The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`) and are **launch placeholders**. Rationale and money flow:
@@ -203,3 +205,15 @@ The same validator and the same "admin only, all or nothing" rules apply as when
 - **Access:** admins only. Newest first, up to 500 per page, with a `before` cursor.
 - **Retention:** the newest 5,000 entries; older ones are dropped and deleted from the database.
 
+## 15. The privacy policy and the web delete page (server)
+
+Two public pages, `/privacy` and `/delete-account`, served by `:server` (`LegalPages.kt`, text in `server/src/main/resources/web`).
+
+- **The policy states what the code does, nothing more.** It is a list of facts that must stay true: a phone number is collected only at sign-in; codes and reports are
+  linked to it; the ad request carries only the city, the search words, the categories and a random install id; location never leaves the phone; merchants see a code and an offer
+  but never a phone number; owner numbers are visible to admins only; the database can be reached only through the server; the Android and iOS apps contain no analytics, advertising or crash-reporting
+  software of other companies. **If you change any of these, change the policy and `LegalPages.POLICY_UPDATED` in the same pull request**, and re-check Google Play's Data safety form.
+- **Who runs the service is not guessed.** `OPERATOR_NAME` and `CONTACT_EMAIL` fill it in. Missing, the page shows a red "not set" marker and tells search engines not to index it.
+- **The delete page does exactly what the app's button does** (§13), after proving the number with a one-time code: it shows the number back, needs a ticked box, and calls `DELETE /v1/me`. It never deletes
+  on a page load, never from a link, and cannot be framed by another site. It does not touch the phone's own data, and says so. Only Pakistani mobile numbers are accepted, the same rule as the app.
+- **Not covered:** a person who no longer has their number can only email the operator; there is no admin tool to delete someone else's account (docs/BACKEND.md, "Limits").

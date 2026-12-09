@@ -60,6 +60,8 @@ I could not create any of these for you: they live in your Google account.
 2. `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) from that project.
 3. For iOS: an Apple developer account (APNs key, signing). For Android: your app's SHA-1 and SHA-256 fingerprints.
 4. The phone numbers of the people who should be admins.
+5. For the privacy policy and the web delete page (step 6): the **name** of the person or business that runs DealRadar, a **contact email**, and
+   the **API key of a Firebase web app**. Nobody but you can say who runs the service, so the policy shows a red "not set" marker until you do.
 
 ## Setup, step by step
 
@@ -73,7 +75,12 @@ I could not create any of these for you: they live in your Google account.
 4. **Project settings → Your apps**: add an Android app (`com.dealradar.app`) with your SHA-1 and SHA-256, and an iOS app
    (`com.dealradar.app`). Download `google-services.json` into `androidApp/` and `GoogleService-Info.plist` into
    `iosApp/iosApp/` (add it to the Xcode target). Neither file is a secret, but keep them out of public repos if you prefer.
-5. Follow Firebase's phone-auth pages for each platform for the parts only the console can do: on Android enable the
+5. **Project settings → Your apps → Add app → Web.** Register a web app (any nickname) and copy its `apiKey`; the delete page needs it
+   (step 6). It is not a secret: it only tells Google which project the page belongs to. (Use this web key, not the Android key: the Android
+   key may be restricted to your app and would be refused in a browser.) Then **Authentication → Settings → Authorized domains** and check that
+   the domain the pages are served from is listed (`YOUR_PROJECT_ID.web.app` and `.firebaseapp.com` are by default; add a custom domain yourself).
+   Also consider **Authentication → Settings → SMS region policy**: allow only Pakistan, so the page can't be used to send codes abroad.
+6. Follow Firebase's phone-auth pages for each platform for the parts only the console can do: on Android enable the
    **Play Integrity API** for the project; on iOS upload an **APNs authentication key** (Project settings → Cloud
    Messaging) and add the `REVERSED_CLIENT_ID` from the plist as a URL scheme (`iosApp/project.yml`).
 
@@ -88,8 +95,12 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 gcloud run deploy dealradar-api --source . --region asia-south1 \
   --allow-unauthenticated \
   --min-instances 1 --max-instances 1 --no-cpu-throttling --memory 1Gi \
-  --set-env-vars FIREBASE_PROJECT_ID=YOUR_PROJECT_ID,ADMIN_PHONES=+923001234567
+  --set-env-vars "^@^FIREBASE_PROJECT_ID=YOUR_PROJECT_ID@ADMIN_PHONES=+923001234567@OPERATOR_NAME=Your Name or Business@CONTACT_EMAIL=privacy@example.com@FIREBASE_WEB_API_KEY=YOUR_WEB_API_KEY"
 ```
+
+(The `^@^` makes `@` the separator between variables, so a business name with a comma in it is safe. `OPERATOR_NAME`, `CONTACT_EMAIL` and
+`FIREBASE_WEB_API_KEY` are for the privacy policy and the delete page: see step 6. `FIREBASE_AUTH_DOMAIN` is optional and defaults to
+`YOUR_PROJECT_ID.firebaseapp.com`.)
 
 Why those flags:
 
@@ -112,7 +123,7 @@ npm install -g firebase-tools && firebase login
 firebase deploy --only hosting,firestore
 ```
 
-`firebase.json` sends `/v1/**` (and `/healthz`) on your site to the `dealradar-api` Cloud Run service in `asia-south1`.
+`firebase.json` sends `/v1/**`, `/healthz`, `/privacy`, `/delete-account` and `/assets/**` on your site to the `dealradar-api` Cloud Run service in `asia-south1`.
 Two things to check on first deploy, because I could not test them:
 
 - **Region.** Hosting only rewrites to Cloud Run services in certain regions. Check
@@ -139,6 +150,48 @@ curl -i https://YOUR_PROJECT_ID.web.app/v1/merchant/wallet          # 401 unauth
 
 Then sign in from the app with your admin number (a real SMS arrives; or a Firebase test number). **Me → DealRadar team**
 should appear.
+
+### 6. The privacy policy and the web "delete my account" page
+
+Google Play requires a privacy policy, and, for an app with accounts, a **web page where people can ask for their account and data to be
+deleted without installing the app**. The server serves both, so there is nothing more to host:
+
+| Address | What it is |
+|---|---|
+| `https://YOUR_PROJECT_ID.web.app/privacy` | The privacy policy. |
+| `https://YOUR_PROJECT_ID.web.app/delete-account` | Delete my account: confirm the number with a one-time code, tick a box, delete. |
+
+How the delete page works: it loads Firebase's own phone sign-in (the same SMS code as the app), shows the number back, and only after the person ticks
+*I understand this cannot be undone* calls `DELETE /v1/me` with their sign-in token: the same call, with the same rules, as **Me → Delete my data** in the
+app (see "Limits"). It then shows what was removed. If the Firebase scripts can't load, or `FIREBASE_WEB_API_KEY` isn't set, the form is replaced by an
+"email us" notice.
+
+**Fill in the settings.** They are environment variables on the Cloud Run service (step 2):
+
+| Variable | What to put | If missing |
+|---|---|---|
+| `OPERATOR_NAME` | Who runs DealRadar: your name or your business's registered name. | The policy and the page show a red `[operator name not set]`, and the pages tell search engines not to index them. |
+| `CONTACT_EMAIL` | An address you read, for privacy questions and for people who can't use the page. | The same, `[contact email not set]`. |
+| `FIREBASE_WEB_API_KEY` | The `apiKey` of the Firebase web app (step 1, item 5). | The form is hidden; the page only says to email you. That does not meet Google Play's rule. |
+| `FIREBASE_AUTH_DOMAIN` | Only if you use a custom sign-in domain. | `YOUR_PROJECT_ID.firebaseapp.com`. |
+
+The server logs a warning at start-up for each one that is missing.
+
+**In Google Play Console** (I can't see your console, so check each against what it shows today):
+
+1. **Store listing / App content → Privacy policy:** enter the `/privacy` address.
+2. **App content → Data safety:** answer the form from the table in the policy. In short: *phone number* is collected (to create the account and keep
+   codes yours; not shared; required to sign in); a *random install ID* and the *city and search words* are sent with ad requests (to choose an ad and
+   limit repeats; not stored per person); *location* never leaves the phone, so it is not collected; data is encrypted in transit; people can ask for
+   deletion. Where it asks for a way to request deletion, enter the `/delete-account` address.
+3. If you later add analytics, crash reporting, an ad network or App Check, **update the policy first** (below), then the form.
+
+**Changing the policy.** The text is `server/src/main/resources/web/privacy.html`. Edit it, change `LegalPages.POLICY_UPDATED` (the "Last updated" date) in
+`server/src/main/kotlin/com/dealradar/server/LegalPages.kt`, and deploy. It says only what the code does today (what is collected, who sees it, what
+deleting does); if the product changes, the policy must change with it. **Have a lawyer read it before you rely on it**: I am not one, and I did not
+check it against Pakistani law or Google's current policy text. It is in English only.
+
+Pages are cached for about 5 minutes in browsers and 15 minutes at Hosting's CDN, so a change can take that long to show.
 
 ## Putting data in
 
@@ -214,7 +267,8 @@ export FIREBASE_PROJECT_ID=demo-dealradar ADMIN_PHONES=+923009990000 SEED_DEMO_D
 ```
 
 Environment variables: `FIREBASE_PROJECT_ID` (required), `PORT` (8080), `ADMIN_PHONES`, `SEED_DEMO_DATA` (false),
-`FLUSH_INTERVAL_MS` (2000). Credentials come from the platform (Application Default Credentials); there are no secrets in the repo.
+`FLUSH_INTERVAL_MS` (2000), and for the policy and delete page `OPERATOR_NAME`, `CONTACT_EMAIL`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`. With the
+emulators, `FIREBASE_AUTH_EMULATOR_HOST` also makes the delete page talk to the Auth emulator: set `FIREBASE_WEB_API_KEY=anything` and open `http://localhost:8081/delete-account` (your browser still needs the internet to load Firebase's script; the codes show in the emulator UI). Credentials come from the platform (Application Default Credentials); there are no secrets in the repo.
 
 ## What the server guarantees, and what it does not
 
@@ -249,34 +303,38 @@ Read these before you launch.
   unused and expired codes and their reports, unlinks the codes they already used (those stay as the merchant's record), deletes their `users/{phone}` role document and their Firebase user, and shows a deleted admin as "former team member" in the activity log.
   What it keeps: money records, ad statistics, offers' report counts. Limits: (1) a merchant onboarded **by hand** with a `users` document is not suspended automatically when its owner deletes their account (the document goes, so that number can no longer manage it: give the business a new owner in the app);
   (2) after deletion the person's ID token may keep verifying until it expires (up to an hour) on a live project, because the server does not check revocation on every request, so someone holding it could create new records meanwhile (the Auth emulator refused it at once; a live project is untested);
-  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) Google Play and the App Store also want a **web page** where people can ask for deletion without the app, and a privacy policy: neither exists yet (Hosting serves a placeholder page).
+  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) the **web delete page** (step 6) covers people who can still receive an SMS code; there is **no tool for an admin to delete someone else's account**, so a person who has lost their number and emails you has to be handled by hand in the Firebase console and Firestore (and the server restarted afterwards, because it does not notice hand edits while it runs). Decide how you will verify such a person before you publish; the page only says it may not be able to help.
+- **The privacy policy and the delete page are written, not legally reviewed, and untested on live Google services.** Policy text is English only. The page loads Firebase's script from `gstatic.com` (pinned to `LegalPages.FIREBASE_JS_VERSION`; bump it now and then). Against the emulators I drove the whole flow in a real browser, but on a live project I have not tried: that `gstatic.com` serves that exact version (it is Google's documented address pattern and the version exists on npm, but my network blocked the host; open the page once and check the browser console), the real reCAPTCHA check, the *Authorized domains* check, a Hosting rewrite for these three paths, or a real SMS. The delete page is another place a phone number can be sent a code, so use the SMS region policy (step 1) and add App Check.
 - **The activity log is a team record, not an audit-grade one.** It is capped at the newest 5,000 entries, has no search, filter or export, records only admin actions, and can be edited by anyone with access to the database.
 - **Anonymous ad events are trusted by `deviceId`**, which anyone can change. Use [Firebase App Check](https://firebase.google.com/docs/app-check)
   and invalid-traffic checks before ad spend matters (see [MONETIZATION.md](MONETIZATION.md) §7).
 - **Rate limits are in memory** and reset on restart; there is no per-IP limit on reading.
 - **Revoked users:** a Firebase user you disable keeps working until their ID token expires (up to an hour); the server does not check revocation on each request (that costs a network call).
 - **Session token storage** on the device is still the app database, not Keystore/Keychain.
-- Hosting serves a placeholder page (`firebase/public/index.html`). Replace it with your landing page and privacy policy.
+- Hosting serves a small landing page (`firebase/public/index.html`) that links to the policy and the delete page. Replace it with your own if you like.
 
 ## What was verified (and what was not)
 
 Verified here, by running it:
 
-- **42 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 34 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **57 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 49 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **8 of the 42 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **8 of the 57 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 41 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 56 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **217 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, and account deletion).
+- **218 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, and the policy links).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.
 
 - **Account deletion and the activity log** on the real server: the records erased and saved before the reply, other people's records untouched, a failed save or a failed Firebase step leaving things safe to retry (503 and 502), a merchant's only owner leaving the business suspended and unowned (also after a restart), the log admin-only, saved with each change and the same after a restart, and a deleted team member's number leaving it (`AccountAndAuditServerTests`). One emulator test runs the real `FirebaseAccountEraser` against the Auth and Firestore emulators: the Firebase user, the `users/{phone}` document and every Firestore document naming the person are gone, and erasing an already-deleted user counts as done. The screens that use them have never been run, and a live Firebase project has never been tried.
+- **The privacy policy and the web delete page.** 15 server tests (what the pages say, escaping, headers, the unconfigured state), plus a one-off run in Chromium against the packaged server and the Auth and Firestore emulators with
+  real phone-code tokens: wrong and bad input refused, the confirmation step, deleting (the code, the Firebase user and the old token are gone; another person's account is untouched), cancelling, an unreachable server, a `502` retry, the email fallback when
+  Firebase's script can't load, and screenshots at desktop and phone widths in both themes. That browser script is not in the repository. Not tried: that `gstatic.com` serves the pinned Firebase script version (my network blocked it; the browser run used the npm copy), the real reCAPTCHA, the *Authorized domains* check, a Hosting rewrite, a real SMS.
 
 **Not verified:** the Dockerfile and Cloud Run deploy; Firebase Hosting's rewrite and header pass-through; Firestore and Auth on a live project
 (and token revocation); **the Android and iOS Firebase code** (`FirebasePhoneAuth.kt`, `FirebasePhoneAuthBridge.swift`, `iOSApp.swift`, the Gradle
@@ -291,4 +349,4 @@ The emulator relaxes signature checks, so "forged token refused" is proven by th
 4. Add one merchant and one admin; approve an offer; redeem a code; record a payment; start a boost; confirm the balance moves.
 5. Restart the Cloud Run revision and confirm the wallet and boost are still there.
 6. Set a budget alert on the project; SMS and Cloud Run both bill.
-7. Add a privacy policy, a web page for deletion requests, and App Check, then use a real project.
+7. Fill in `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY`, read the policy (a lawyer should), add the two web addresses to Play Console, and add App Check; then use a real project.

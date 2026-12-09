@@ -3,19 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>DealRadar</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0b1020; color: #e8ecf8; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    :root { color-scheme: dark light; --bg: #0A0E14; --text: #F2F5F9; --dim: #A2ADBC; --accent: #35F0A1; }
+    @media (prefers-color-scheme: light) { :root { --bg: #F3F5F8; --text: #0F1720; --dim: #515C6B; --accent: #087A52; } }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: center; min-height: 100vh; margin: 0; }
     main { max-width: 32rem; padding: 2rem; text-align: center; }
-    h1 { margin: 0 0 .5rem; }
-    p { color: #aab3cc; line-height: 1.5; }
+    h1 { margin: 0 0 .5rem; letter-spacing: -.02em; }
+    p { color: var(--dim); line-height: 1.6; }
+    nav { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem; }
+    a { color: var(--accent); padding: .5rem 0; min-height: 44px; display: inline-flex; align-items: center; }
   </style>
 </head>
 <body>
   <main>
     <h1>DealRadar</h1>
     <p>Verified deals and honest price comparisons for Lahore. Get the app on your phone.</p>
-    <p><small>This page is a placeholder. Replace it with your landing page, privacy policy and a "delete my data" page before you publish the app.</small></p>
+    <nav aria-label="Legal">
+      <a href="/privacy">Privacy policy</a>
+      <a href="/delete-account">Delete my account</a>
+    </nav>
   </main>
 </body>
 </html>

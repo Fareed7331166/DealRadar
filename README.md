@@ -11,7 +11,7 @@ It can also run against a **real backend**: the `:server` module (Ktor on Cloud 
 [docs/BACKEND.md](docs/BACKEND.md) for what you must set up and what is untested.
 
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
-> and tested (217 core tests and 42 server tests, 0 failures; 8 of the server tests need the Firebase emulators); the Compose UI is
+> and tested (218 core tests and 57 server tests, 0 failures; 8 of the server tests need the Firebase emulators); the Compose UI is
 > type-checked but has **never been run**; the Android and iOS projects, including their Firebase code, are written but have
 > **never been built**; the real backend has run only against the Firebase emulators, never a live Firebase project.
 
@@ -24,8 +24,8 @@ SDK or macOS. That decides what could be checked:
 
 | Part | State | Evidence |
 |---|---|---|
-| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 217 tests, 0 failures |
-| `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 42 tests, 0 failures (34 run anywhere; the other 8 run only with the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
+| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 218 tests, 0 failures |
+| `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 57 tests, 0 failures (49 run anywhere; the other 8 run only with the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
 | Firebase phone sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, the Swift bridge and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity and APNs are untested |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
@@ -163,13 +163,13 @@ androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host
 
 ### Tests
 
-**`:core` (217).** 160 in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API; 31 cover merchant and product creation, editing, suspension and deletion; 11 cover the admin activity log and server-side account deletion; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
+**`:core` (218).** 160 in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API; 31 cover merchant and product creation, editing, suspension and deletion; 11 cover the admin activity log and server-side account deletion; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
 alert evaluator, price insight, offer validation, QR encoder, and the `/v1` API contract (rate limits, merchant lifecycle,
-single-use codes, OTP). 57 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
+single-use codes, OTP). 58 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
 expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,
-sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report, the merchant and product forms and their edit and delete screens, the activity log screen, deleting an account with the server first), live mode (manual payments, sign-out) and app startup.
+sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report, the merchant and product forms and their edit and delete screens, the activity log screen, deleting an account with the server first), live mode (manual payments, sign-out, the policy links) and app startup.
 
-**`:server` (42).** The whole API through the app's own client, roles and auth failures, persistence and rollback (including edits and deletes surviving a restart), production rules, a real Netty server over TCP, and 8 tests against the
+**`:server` (57).** The whole API through the app's own client, roles and auth failures, persistence and rollback (including edits and deletes surviving a restart), production rules, a real Netty server over TCP, the privacy policy and delete page (15: what they say, escaping, headers, what is missing when unconfigured), and 8 tests against the
 Firebase Auth and Firestore emulators (skipped unless `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` are set). Details in [docs/TESTING.md](docs/TESTING.md).
 
 ---
@@ -185,7 +185,7 @@ Firebase Auth and Firestore emulators (skipped unless `FIRESTORE_EMULATOR_HOST` 
 2. **Session token storage.** The mock stage keeps the session token in the app database. Move it to the Android Keystore /
    iOS Keychain (see the note on `AuthRepository`).
 3. **Real backend.** The server and Firebase sign-in are written but have only run on emulators. Do the staging checklist in
-   [docs/BACKEND.md](docs/BACKEND.md) ("Before you launch"). Still missing there: a web page for deletion requests and a privacy policy, App Check, scaling past one instance, and a real payment provider
+   [docs/BACKEND.md](docs/BACKEND.md) ("Before you launch"). Before publishing: set `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` for the privacy policy and the web delete page, and have the policy read by a lawyer. Still missing there: App Check, scaling past one instance, a way to delete the account of someone who has lost their number, and a real payment provider
    ([docs/MONETIZATION.md](docs/MONETIZATION.md) §5 and §7).
 4. **Urdu review** by a native speaker, and translate the remaining long paragraphs.
 5. Release signing and minification for Android; app icon and launch assets for iOS.
