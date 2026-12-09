@@ -3,6 +3,13 @@ package com.dealradar.data.remote
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.BranchInput
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdEventResult
 import com.dealradar.domain.model.AdRequest
@@ -170,6 +177,20 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: suspen
         AppJson.decodeFromString(exec(HttpMethod.Post, "merchant/campaigns/$id/$action", body = "{}").bodyAsText())
     override suspend fun adminRevenue(): RevenueReport = get("admin/revenue")
     override suspend fun adminCredit(req: AdminCreditRequest): WalletView = send(HttpMethod.Post, "admin/wallet/credits", req)
+    override suspend fun adminMerchants(): List<AdminMerchant> = get("admin/merchants")
+    override suspend fun adminCreateMerchant(input: MerchantInput): AdminMerchant = send(HttpMethod.Post, "admin/merchants", input)
+    override suspend fun adminProducts(): List<AdminProduct> = get("admin/products")
+    override suspend fun adminCreateProduct(input: ProductInput): AdminProduct = send(HttpMethod.Post, "admin/products", input)
+    override suspend fun adminUpdateMerchant(id: String, input: MerchantUpdate): AdminMerchant = send(HttpMethod.Put, "admin/merchants/$id", input)
+    override suspend fun adminSuspendMerchant(id: String, suspended: Boolean): AdminMerchant =
+        AppJson.decodeFromString(exec(HttpMethod.Post, "admin/merchants/$id/${if (suspended) "suspend" else "reinstate"}", body = "{}").bodyAsText())
+    override suspend fun adminDeleteMerchant(id: String) { exec(HttpMethod.Delete, "admin/merchants/$id") }
+    override suspend fun adminAddBranch(merchantId: String, input: BranchInput): AdminMerchant = send(HttpMethod.Post, "admin/merchants/$merchantId/branches", input)
+    override suspend fun adminUpdateBranch(id: String, input: BranchInput): AdminMerchant = send(HttpMethod.Put, "admin/branches/$id", input)
+    override suspend fun adminDeleteBranch(id: String): AdminMerchant = AppJson.decodeFromString(exec(HttpMethod.Delete, "admin/branches/$id").bodyAsText())
+    override suspend fun adminProduct(id: String): AdminProductDetail = get("admin/products/$id")
+    override suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct = send(HttpMethod.Put, "admin/products/$id", input)
+    override suspend fun adminDeleteProduct(id: String) { exec(HttpMethod.Delete, "admin/products/$id") }
 
     override suspend fun devTick() { exec(HttpMethod.Post, "dev/tick", body = "{}") }
     override suspend fun devAdTraffic() { exec(HttpMethod.Post, "dev/ad-traffic", body = "{}") }

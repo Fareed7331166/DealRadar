@@ -131,6 +131,39 @@ tools and merchant/admin entries.
 taps, tap rate, revenue per 1,000 views, a 14-day chart and a per-merchant table. **Simulate some traffic** adds made-up views and taps through the
 real counting rules so the numbers move.
 
+## Adding merchants and products (admin)
+
+**Me → DealRadar team → Merchants** lists every merchant with its branches, offers and owner's number (only admins see that number). **Add a merchant** asks for:
+
+- the shop's **name**, **category** and an optional tagline and public contact number;
+- the **owner's mobile number**, which is the number they will sign in with. Once saved, that number signs in as this merchant (a real SMS in live mode, or code `123456` in the demo). One number can own one merchant;
+- the first **branch**: name, area, address, opening hours and exact location (type latitude and longitude, or press *Start from the Lahore city centre*). The location must be within 60 km of Lahore.
+
+Every problem is listed in plain words at once; nothing is saved until the form is valid, and a name that already exists is refused. After saving, the screen tells you who signs in and what happens next: in the demo the code is always `123456`; live, Firebase texts the owner a one-time code (if they were already signed in on their phone they need to sign out and in again). The owner can then create offers, and you approve each one in the *Admin review queue*.
+
+**Me → DealRadar team → Products → Add a product** takes a name, brand and category, then **variants** (for example "256 GB, Black", up to 8). Each variant has spec lines (one `Name: value` per line, up to 8) and **seller prices** (up to 10): the seller, its kind (online store, local shop or marketplace), the price in rupees, optional delivery and fees, the condition (new, refurbished or used), the warranty and a link. The product then shows up in Compare, and its first price-history point is recorded.
+
+### Changing a merchant
+
+Tap a merchant in the list to open its page.
+
+- **The business:** change the name, category, tagline, contact number or the *Verified* badge, then **Save changes**. Leave *New sign-in number* empty to keep the owner's number. A new number replaces the old one straight away: the old number becomes an ordinary shopper account. A number that already owns another merchant, or is reserved, is refused.
+- **Suspend merchant:** takes all of the merchant's offers off the shop window and stops it from publishing new ones or un-pausing old ones. Its boosts end and the unspent budget returns to its ad balance. Nothing is deleted. **Reinstate merchant** puts back the offers that were live, except any the merchant had paused; boosts that ended stay ended. While suspended you can't approve its offers.
+- **Branches:** **Add a branch**, **Edit** or **Remove** one. A merchant always keeps at least one branch, and a branch that is the only place a live or pending offer can be used can't be removed until that offer is dealt with. Offers valid at several branches just lose the removed one.
+- **Delete this merchant:** asks you twice, then removes the merchant with its branches, offers and sign-in number. It is refused (with a message) if a customer has ever claimed a code from it or it has ad balance or boosts: suspend it instead.
+
+### Changing a product, and updating prices
+
+Tap a product to open its editor. You can rename it, change its category, edit, add or remove variants, and edit, add or remove seller prices. **A later price update is just this:** change the number and **Save changes**.
+
+- Each price shows when it was last **Checked**; the label turns to a warning colour after 7 days.
+- A price you didn't change keeps its old checked time, so the app never claims you re-checked something you didn't. A price you change is marked checked now. If you did go through all of them, tick **I have just checked these prices** and everything is marked checked now.
+- The price history gains a point only when a variant's lowest in-stock new price changed.
+- Removing a variant removes its prices and its price history.
+- **Delete this product** asks you twice. It removes the product, its prices and its price history; offers that mention it stay, without the link.
+
+Every form lists all its problems at once and saves nothing until it is valid. In live mode each change is saved to Firestore before the app is told it worked, so if the save fails nothing has changed and you can just try again. Prices are only as fresh as the last person who updated them: there is no automatic price feed and no bulk import.
+
 ## Developer tools (demo)
 
 **Me → Developer tools** drives the mock server so every state can be shown on demand:
@@ -148,9 +181,9 @@ real counting rules so the numbers move.
 A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves differently from the demo. None of this has been run on a device.
 
 - **Sign-in sends a real SMS code** (Firebase checks it). `123456` does not work, and there are no demo merchant or admin buttons, no demo banner and no developer tools.
-- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant, and an admin only if it is on the admin list. If your role changes, sign out and in again.
+- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again.
 - **Merchants cannot top up their own ad balance.** The ad-balance screen explains how to pay (bank transfer, Raast, JazzCash or Easypaisa) and to send the payment reference to DealRadar support. Once the money arrives, an admin adds it.
-- **Admins** get a *DealRadar team* card in **Me**: *Admin review queue* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
+- **Admins** get a *DealRadar team* card in **Me**: *Admin review queue*, *Merchants*, *Products* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
 - Reporting an offer needs a signed-in phone, and one phone counts once per offer.
 - If the server cannot save a change it says so and nothing has changed; try again.
 - Desktop builds stay in demo mode: Firebase phone sign-in needs a phone.
@@ -169,3 +202,4 @@ A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves different
 8. **Ads:** on Home find an *Ad* card, open **⋮ → Why this ad?** and hide it. As the demo merchant tap **Boost this offer** on a live offer, start it
    (add funds if asked); as the demo admin open **Me → Ad revenue** and press *Simulate some traffic*.
 9. **Me → Language → اردو** to see right-to-left layout.
+10. **Catalogue:** as the demo admin open **Me → Demo tools → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with the owner's number and code `123456`: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.

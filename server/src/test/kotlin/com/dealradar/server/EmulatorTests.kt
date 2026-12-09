@@ -129,6 +129,78 @@ class EmulatorTests {
         h.stop()
     }
 
+    @Test fun aMerchantAddedByTheTeamIsSavedInFirestoreAndItsOwnerSignsInWithARealCode() {
+        Emulators.require()
+        val app = Emulators.app(); val db = Emulators.firestore(app)
+        lateinit var made: com.dealradar.domain.model.AdminMerchant
+        lateinit var product: com.dealradar.domain.model.AdminProduct
+
+        // 1st server: the team adds a merchant and a product
+        testApplication {
+            val first = Harness(FirestoreDocStore(db)).also { it.start() }
+            application { dealRadarModule(first.deps) }
+            made = client.api(ADMIN).adminCreateMerchant(newMerchant("Emulator Cafe", owner = "0300 5550177"))
+            product = client.api(ADMIN).adminCreateProduct(newProduct("Emulator Phone"))
+            first.stop()
+        }
+
+        // 2nd server (a restart, nothing seeded): reads them back from Firestore, and the owner signs in with a one-time code Firebase issued
+        testApplication {
+            // the documents are really in Firestore, including the owner mapping that grants the merchant role
+            val stored = FirestoreDocStore(db).loadAll()
+            assertTrue(stored.keys.any { it.startsWith("merchants/${made.merchant.id}") })
+            assertTrue(stored.keys.any { it.startsWith("merchantOwners/") })
+            assertTrue(stored.keys.any { it.startsWith("products/${product.product.id}") })
+
+            val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+            second.verifier = FirebaseTokenVerifier(Emulators.auth(app))
+            assertEquals(EngineDocs.encode(second.persistent.read { it.snapshot() }), stored, "what was read back is exactly what was written")
+            val users = ResolvedUsers(
+                FirestoreUserDirectory(db), setOf(ADMIN), { id -> second.persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
+                ownerOf = { phone -> second.persistent.read { e -> e.merchantOwnedBy(phone) } },
+            )
+            application { dealRadarModule(ServerDeps(second.persistent, second.verifier, users)) }
+            val owner = EmulatorPhoneAuth()
+            val api = LiveDealRadarApi(KtorDealRadarApi(client, token = { owner.idToken() }), owner)
+            api.requestOtp("+923005550177")
+            val session = api.verifyOtp("+923005550177", owner.smsCodeFor("+923005550177"))
+            assertEquals("merchant", session.role); assertEquals(made.merchant.id, session.merchantId)
+            assertEquals(403, assertFailsWith<ApiException.Http> { api.adminMerchants() }.status, "owning a merchant doesn't make anyone an admin")
+            second.stop()
+        }
+    }
+
+    @Test fun editsAndDeletesReachFirestoreAndNothingComesBackAfterARestart() = testApplication {
+        Emulators.require()
+        val db = Emulators.firestore(Emulators.app())
+        val first = Harness(FirestoreDocStore(db)).also { it.start() }
+        application { dealRadarModule(first.deps) }
+        val admin = client.api(ADMIN)
+        val keep = admin.adminCreateMerchant(newMerchant("Emulator Keep", owner = "0300 5550188"))
+        val gone = admin.adminCreateMerchant(newMerchant("Emulator Gone", owner = "0300 5550189"))
+        val extra = admin.adminAddBranch(keep.merchant.id, com.dealradar.domain.model.BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081))
+        val p = admin.adminCreateProduct(newProduct("Emulator Phone")); val q = admin.adminCreateProduct(newProduct("Emulator Tablet"))
+        admin.adminUpdateMerchant(keep.merchant.id, com.dealradar.domain.model.MerchantUpdate("Emulator Kept", com.dealradar.domain.model.Category.Cafe, "", null, "", true))
+        admin.adminSuspendMerchant(keep.merchant.id, true)
+        admin.adminDeleteBranch(extra.branches.first { it.name == "DHA" }.id)
+        admin.adminDeleteMerchant(gone.merchant.id)
+        admin.adminDeleteProduct(q.product.id)
+        first.stop()
+
+        // what Firestore holds is exactly what the engine says, with the deleted documents really gone
+        val stored = FirestoreDocStore(db).loadAll()
+        assertTrue(stored.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && stored.keys.none { it.startsWith("merchantOwners/") && "5550189" in it })
+        assertTrue(stored.getValue("merchants/${keep.merchant.id}").contains("Emulator Kept") && stored.getValue("merchants/${keep.merchant.id}").contains("\"suspended\":true"))
+
+        val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+        val dir = second.persistent.read { it.directory("lahore") }
+        assertTrue(dir.merchants.any { it.id == keep.merchant.id && it.suspended } && dir.merchants.none { it.id == gone.merchant.id })
+        assertTrue(dir.products.any { it.id == p.product.id } && dir.products.none { it.id == q.product.id })
+        assertEquals(1, dir.branches.count { it.merchantId == keep.merchant.id })
+        assertEquals(EngineDocs.encode(second.persistent.read { it.snapshot() }), stored)
+        second.stop()
+    }
+
     @Test fun forgedAndForeignTokensAreRejectedByTheAdminSdk() = kotlinx.coroutines.runBlocking {
         Emulators.require()
         val phoneAuth = EmulatorPhoneAuth()

@@ -79,6 +79,20 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 | `POST /v1/admin/review/{id}` | `{decision: Approve\|Reject\|RequestChanges, note}` → `Offer` |
 | `GET /v1/admin/revenue` | → `RevenueReport{cashCollected, adRevenue, heldForMerchants, impressions, clicks, activeCampaigns, days[14], merchants[]}` |
 | `POST /v1/admin/wallet/credits` | `AdminCreditRequest{merchantId, amount, method, reference}` → `WalletView` (that merchant's wallet). Records a payment DealRadar **actually received**. Idempotent on `reference`: repeating it credits nothing more. 404 `not_found` (no such merchant), 422 `bad_amount` (Rs 500 to 200,000) / `bad_request` (no reference) |
+| `GET /v1/admin/merchants` | → `[AdminMerchant{merchant, branches[], ownerPhones[], offers, liveOffers}]`, sorted by name. `ownerPhones` are private: only this endpoint returns them |
+| `POST /v1/admin/merchants` | `MerchantInput{name, category, tagline, contactPhone?, ownerPhone, verified, branch: BranchInput{name, area, address, lat, lon, hours}}` → `AdminMerchant`. Creates the merchant, its first branch, and the owner's sign-in. 422 `validation_failed` (the message lists every problem), 409 `duplicate_merchant`, 409 `owner_in_use` (the number already owns a merchant, or is a demo or admin number) |
+| `PUT /v1/admin/merchants/{id}` | `MerchantUpdate{name, category, tagline, contactPhone?, ownerPhone, verified}` → `AdminMerchant`. A blank `ownerPhone` leaves the sign-in numbers as they are; a different number **replaces** every number the merchant had. 404 `not_found`, 422 `validation_failed`, 409 `duplicate_merchant`, 409 `owner_in_use` |
+| `POST /v1/admin/merchants/{id}/suspend` | → `AdminMerchant` (`merchant.suspended = true`). Takes every live or approved offer of the merchant to `Suspended`, so it leaves the public feed; the merchant can no longer submit offers or resume paused ones (403 `merchant_suspended`), and approving one of its offers answers 409 `merchant_suspended`. Boosts of those offers end by themselves and the unspent budget returns to its balance. Idempotent |
+| `POST /v1/admin/merchants/{id}/reinstate` | → `AdminMerchant`. Puts those offers back to `Approved` (live once their start time has passed). Boosts that ended while it was suspended do not restart; the merchant launches a new one. Idempotent |
+| `DELETE /v1/admin/merchants/{id}` | → `204`. Removes the merchant, its branches, its offers and its sign-in numbers. 409 `merchant_has_history` if customers have already claimed codes for its offers or it has ad balance or boost history (suspend it instead); 404 `not_found` |
+| `POST /v1/admin/merchants/{id}/branches` | `BranchInput{name, area, address, lat, lon, hours}` → `AdminMerchant`. At most 20 branches; the location must be within 60 km of a launched city. 422 `validation_failed`, 409 `duplicate_branch` (same name, ignoring case and spacing, at the same merchant) |
+| `PUT /v1/admin/branches/{id}` | `BranchInput` → `AdminMerchant` (the owning merchant). 404, 422, 409 `duplicate_branch` |
+| `DELETE /v1/admin/branches/{id}` | → `AdminMerchant`. Offers valid at several branches simply lose this one. 409 `last_branch` (a merchant keeps at least one), 409 `branch_in_use` (a submitted, approved, live or paused offer is valid only here) |
+| `GET /v1/admin/products` | → `[AdminProduct{product, sellerPrices}]`, sorted by brand then name |
+| `GET /v1/admin/products/{id}` | → `AdminProductDetail{product, prices[SellerPrice]}`: everything the edit screen needs, including each price's `id`, `checkedAt` and `source`. 404 `not_found` |
+| `POST /v1/admin/products` | `ProductInput{name, brand, category, variants[VariantInput{label, specs{}, prices[SellerPriceInput{sellerName, kind, priceRupees, deliveryRupees?, feesRupees?, condition, warranty?, inStock, url?}]}]}` → `AdminProduct`. Up to 8 variants and 10 prices each; also records the first price-history point. 422 `validation_failed`, 409 `duplicate_product` |
+| `PUT /v1/admin/products/{id}` | `ProductInput` (the same shape as creating; add `markAllChecked: true` to re-stamp every price as checked now) → `AdminProduct`. Existing variants and prices are matched by their `id` (a `VariantInput` or `SellerPriceInput` with no `id` is new; one left out is removed with its price history). An unchanged price keeps its old `checkedAt` and source; a changed one is stamped now. A new price-history point is added for a variant only when its lowest in-stock New total changed. 404 `not_found`, 422 `validation_failed`, 422 `unknown_variant` / `unknown_price` (an id that doesn't belong to this product: reload and retry), 409 `duplicate_product` |
+| `DELETE /v1/admin/products/{id}` | → `204`. Removes the product, its prices and its price history. Offers that pointed at it stay, without the link. 404 `not_found` |
 
 ### Real backend only
 
@@ -114,13 +128,25 @@ callers cannot create or redeem codes.
 **Ads and money.** Money is integer paisa everywhere, but ad **spend is metered in milli-paisa** (`MILLI = 1000`) so a per-view price is exact; a campaign's `spentMilli` is the source of truth and the `Money` fields are derived. The invariant `cash collected = free balance + unspent running budget + spend` holds after every operation. A campaign ends on its schedule, when its budget cannot cover one more billable event, when its offer ends or is removed, or when stopped; ending releases the whole unspent budget (a sub-paisa remainder stays with the platform). An offer that is merely paused or back in review only stops serving. Full rules: [Product rules §10](PRODUCT_RULES.md).
 
 **Auth, demo mode.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
-The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session; anything else is a `consumer`.
+The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session, and the owner phone of any merchant created through
+`POST /v1/admin/merchants` a `merchant` session for that merchant; anything else is a `consumer`.
 
 **Auth, real backend.** Firebase Authentication sends and checks the SMS code on the device and issues an ID token. The app sends that token as the
 Bearer token on every request (fetched fresh each time, so refreshes apply). The server verifies it with the Firebase Admin SDK on every request; a missing,
 forged, expired or wrong-project token is treated as **anonymous**, and so is a valid token with no `phone_number`. The role comes from the server only: a phone in
-the `ADMIN_PHONES` environment variable, or the Firestore document `users/{E.164 phone}` (`{role, merchantId}`), else `consumer`; a `merchantId` naming no merchant grants
+the `ADMIN_PHONES` environment variable, or the Firestore document `users/{E.164 phone}` (`{role, merchantId}`), or the owner phone an admin gave a merchant when creating it
+(the `merchantOwners` collection, checked on every lookup rather than cached), else `consumer`; a `merchantId` naming no merchant grants
 nothing. Lookups are cached for up to a minute, and the app caches the role in its session, so a role change shows after the person signs out and in again.
+
+**Creating merchants and products.** Only admins can (anyone else gets **401**/**403**). The same `CatalogValidator` rules run in the app for quick feedback
+and again on the server, which is the one that counts: the branch location must be within 60 km of a launched city, prices are whole rupees from 1 to 10,000,000,
+and there are limits on variants, prices and specs. Names are compared ignoring case and spacing. Each seller price is stored with source `Editorial` and
+`checkedAt` = the time of creation.
+
+**Changing and deleting them.** The same admin-only rules and validator apply to every change below, and a rejected request changes nothing. A merchant can be edited,
+suspended and reinstated, and deleted only while nothing money- or customer-related points at it; branches can be added, edited and removed one at a time; a product
+is edited as a whole (see `PUT /v1/admin/products/{id}`), so a later price update is just an edit with the new numbers. Every change is saved the same way as any
+other write: with the real backend, a failed Firestore write answers 503 and nothing changed, and deleted merchants, branches, offers and products are removed from Firestore too, so they don't come back after a restart.
 
 **Differences on the real backend.** Reports (`POST /v1/offers/{id}/report`) need a signed-in phone, count once per person per offer, and are limited to 3 a minute per
 person. Redemption codes and ids come from a cryptographic random source. Requests over 64 KB get 413 `too_large`. Responses carry `Cache-Control: no-store`.

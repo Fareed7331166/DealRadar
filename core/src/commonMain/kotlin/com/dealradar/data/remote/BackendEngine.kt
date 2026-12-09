@@ -6,7 +6,15 @@ import com.dealradar.domain.logic.SearchDoc
 import com.dealradar.domain.logic.SearchEngine
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.BranchInput
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdEventResult
 import com.dealradar.domain.model.AdRequest
@@ -58,12 +66,16 @@ data class Principal(val role: Role, val phone: String? = null, val merchantId: 
  *   money enters the wallet only when an admin records a payment that was actually received ([BackendEngine.adminCredit]).
  * @param seedDemoCampaigns create four funded demo boosts (with made-up wallet money) at start.
  * @param reportsNeedSignIn anonymous callers can't report an offer.
+ * @param reservedOwnerPhones phone numbers (digits only, with the country code) that already mean something else, such as the
+ *   operator's own admin numbers. An admin can't make one of them a new merchant's sign-in: the admin role would win and the
+ *   merchant could never sign in.
  */
 data class EngineConfig(
     val selfServeTopUp: Boolean = true,
     val seedDemoCampaigns: Boolean = true,
     /** Reports can hide an offer (see FLAG_SUSPEND_THRESHOLD), so on a real server only signed-in phones may file them. */
     val reportsNeedSignIn: Boolean = false,
+    val reservedOwnerPhones: Set<String> = emptySet(),
 ) {
     companion object {
         /** Settings for a real deployment: no free money, no fake campaigns, no anonymous reports. */
@@ -94,9 +106,20 @@ class BackendEngine(
     private val reportTimes = mutableMapOf<String, ArrayDeque<Instant>>()
     /** "offerId|reporter": one report per person per offer (real server only), so a single phone can't suspend an offer on its own. */
     private val reporters = mutableSetOf<String>()
+    /** Sign-in phone (+92 form) -> merchant id, for merchants an admin created. Private: see [merchantOwnedBy]. */
+    private val owners = mutableMapOf<String, String>()
     private var idCounter = 1000
     private var tickCount = 0
     private val ads = AdServer(clock, s, ::nextId, config)
+    private val catalog = CatalogAdmin(
+        s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_ADMIN_DIGITS, DEMO_MERCHANT_DIGITS) + config.reservedOwnerPhones,
+        historyOf = { merchantId, offerIds -> when {
+            redemptions.values.any { it.offerId in offerIds } -> "customers have already claimed codes for its offers"
+            ads.hasHistory(merchantId) -> "it has ad balance or boost history"
+            else -> null
+        } },
+        offersRemoved = { ids -> reporters.removeAll { it.substringBefore('|') in ids } },
+    )
 
     private fun now() = clock()
     private fun nextId(prefix: String) = idGen?.invoke(prefix) ?: "${prefix}_${++idCounter}"
@@ -115,6 +138,7 @@ class BackendEngine(
             topUpKeys = ad.topUpKeys.map { (k, id) -> StoredTopUpKey(k, id) },
             days = ad.days.map { (d, t) -> StoredDay(d, t.first, t.second, t.third) },
             reports = reporters.map { StoredReport(it.substringBefore('|'), it.substringAfter('|')) },
+            owners = owners.map { (phone, merchantId) -> StoredOwner(phone, merchantId) },
         )
     }
 
@@ -125,6 +149,7 @@ class BackendEngine(
         s.sellerPrices.clear(); s.sellerPrices.addAll(snap.sellerPrices)
         s.history.clear(); snap.history.forEach { s.history[it.variantId] = it.points.sortedBy { p -> p.at }.toMutableList() }
         reporters.clear(); snap.reports.forEach { reporters.add("${it.offerId}|${it.reporter}") }
+        owners.clear(); snap.owners.forEach { owners[it.phone] = it.merchantId }
         redemptions.clear(); redemptionOwner.clear()
         snap.redemptions.forEach { redemptions[it.redemption.code] = it.redemption; redemptionOwner[it.redemption.code] = it.owner }
         ads.importState(AdServer.State(
@@ -147,9 +172,13 @@ class BackendEngine(
         return when (digits) {
             DEMO_ADMIN_DIGITS -> Session(token(Principal.Role.Admin, phone, null), "admin")
             DEMO_MERCHANT_DIGITS -> Session(token(Principal.Role.Merchant, phone, SeedData.DEMO_MERCHANT_ID), "merchant", SeedData.DEMO_MERCHANT_ID)
-            else -> Session(token(Principal.Role.Consumer, phone, null), "consumer")
+            else -> merchantOwnedBy(phone)?.let { Session(token(Principal.Role.Merchant, phone, it), "merchant", it) }
+                ?: Session(token(Principal.Role.Consumer, phone, null), "consumer")
         }
     }
+
+    /** The merchant this phone signs in as (because an admin created that merchant for it), or null. Hosts use it to decide someone's role. */
+    fun merchantOwnedBy(phone: String): String? = owners[PhoneNumbers.normalizePk(phone) ?: phone]
 
     private fun token(role: Principal.Role, phone: String, merchantId: String?) = "${role.name}|$phone|${merchantId.orEmpty()}"
 
@@ -323,8 +352,15 @@ class BackendEngine(
         return offer
     }
 
+    /** A suspended merchant can't put anything new in front of shoppers. It still signs in, and can see and edit its offers. */
+    private fun requireNotSuspended(merchantId: String) {
+        if (s.merchants.firstOrNull { it.id == merchantId }?.suspended == true)
+            throw BackendError(403, "merchant_suspended", "This business is suspended. Please contact DealRadar support.")
+    }
+
     fun submitOffer(p: Principal, id: String): Offer {
         val mid = mine(p)
+        requireNotSuspended(mid)
         val i = s.offers.indexOfFirst { it.id == id && it.merchantId == mid }
         if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
         val o = s.offers[i]
@@ -342,6 +378,7 @@ class BackendEngine(
         val i = s.offers.indexOfFirst { it.id == id && it.merchantId == mid }
         if (i < 0) throw BackendError(404, "not_found", "Offer not found.")
         val o = s.offers[i]
+        if (!paused) requireNotSuspended(mid)
         val next = when {
             paused && (o.state == OfferState.Active || o.state == OfferState.Approved) -> OfferState.Paused
             !paused && o.state == OfferState.Paused -> OfferState.Active
@@ -410,6 +447,8 @@ class BackendEngine(
         val t = now()
         val updated = when (decision) {
             ReviewDecision.Approve -> {
+                if (s.merchants.firstOrNull { it.id == o.merchantId }?.suspended == true)
+                    throw BackendError(409, "merchant_suspended", "This merchant is suspended. Reinstate it before approving its offers.")
                 val errors = OfferValidator.validate(o.toDraftInput().copy(startsAt = maxOf(o.startsAt, t - 1.hours)), t)
                 if (errors.isNotEmpty()) throw BackendError(422, "validation_failed", errors.joinToString(" ") { it.message })
                 o.copy(
@@ -423,6 +462,26 @@ class BackendEngine(
         s.offers[i] = updated
         return updated
     }
+
+    // ---- admin: catalogue ------------------------------------------------------------------------------------------
+
+    fun adminMerchants(p: Principal): List<AdminMerchant> { require(p, Principal.Role.Admin); return catalog.merchants() }
+    fun adminCreateMerchant(p: Principal, input: MerchantInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.createMerchant(input) }
+    fun adminProducts(p: Principal): List<AdminProduct> { require(p, Principal.Role.Admin); return catalog.products() }
+    fun adminCreateProduct(p: Principal, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.createProduct(input) }
+
+    fun adminUpdateMerchant(p: Principal, id: String, input: MerchantUpdate): AdminMerchant { require(p, Principal.Role.Admin); return catalog.updateMerchant(id, input) }
+    fun adminSuspendMerchant(p: Principal, id: String, suspended: Boolean): AdminMerchant {
+        require(p, Principal.Role.Admin)
+        return if (suspended) catalog.suspend(id) else catalog.reinstate(id)
+    }
+    fun adminDeleteMerchant(p: Principal, id: String) { require(p, Principal.Role.Admin); catalog.deleteMerchant(id) }
+    fun adminAddBranch(p: Principal, merchantId: String, input: BranchInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.addBranch(merchantId, input) }
+    fun adminUpdateBranch(p: Principal, id: String, input: BranchInput): AdminMerchant { require(p, Principal.Role.Admin); return catalog.updateBranch(id, input) }
+    fun adminDeleteBranch(p: Principal, id: String): AdminMerchant { require(p, Principal.Role.Admin); return catalog.deleteBranch(id) }
+    fun adminProduct(p: Principal, id: String): AdminProductDetail { require(p, Principal.Role.Admin); return catalog.productDetail(id) }
+    fun adminUpdateProduct(p: Principal, id: String, input: ProductInput): AdminProduct { require(p, Principal.Role.Admin); return catalog.updateProduct(id, input) }
+    fun adminDeleteProduct(p: Principal, id: String) { require(p, Principal.Role.Admin); catalog.deleteProduct(id) }
 
     // ---- simulation --------------------------------------------------------------------------------------------
 

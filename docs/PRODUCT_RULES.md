@@ -16,7 +16,7 @@ Visibility is **derived from lifecycle state and time**, never stored as a flag:
 | `Scheduled` | now < start |
 | `Live` | everything else |
 
-Only `Live` offers appear in public lists (`OfferRules.isPublic`). The client re-applies this to its cache, so an offer that expires while
+An admin suspending a merchant sets its live offers to the `Suspended` state, so they are `Hidden` by this rule (§12). Only `Live` offers appear in public lists (`OfferRules.isPublic`). The client re-applies this to its cache, so an offer that expires while
 the phone is offline disappears anyway (test: `cachedOffersExpireOnTheClientEvenWithoutANetwork`).
 
 "Valid until 31 Dec" means the end of that day in **Pakistan time** (UTC+5): the instant the next day begins.
@@ -158,3 +158,28 @@ The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`)
 - **Money:** a boost reserves its budget from the prepaid balance; an end of any kind (schedule, budget, offer ended or removed, stop) returns the
   unspent part. `cash collected = free balance + unspent running budget + spend`. Revenue is *earned* only as ads are delivered.
 - **Estimate shown to merchants:** assumes 2 % of views are tapped, and says so.
+
+## 11. Adding merchants and products (admin only)
+
+Rules in `CatalogValidator` (`domain/logic/CatalogValidator.kt`), enforced on the server and mirrored on the device.
+
+- **Who:** DealRadar admins only. Nothing a merchant or shopper does can create a merchant or product.
+- **Merchant:** a name (not already used, ignoring case and spacing), a category, a valid Pakistani mobile number for the owner, an optional valid contact number, and one branch with a name, area, address and opening hours. The branch location must be within 60 km of a launched city.
+- **Owner's number:** it becomes that merchant's sign-in. One number owns one merchant. A demo number or one of the operator's admin numbers can't be used, because the role would not be what the admin intended. Owner numbers are shown to admins only, never in the public directory or feed.
+- **Product:** a name and brand (the pair must be new), a category, 1 to 8 variants, each with a label, up to 8 spec lines and 1 to 10 seller prices. At most one price per seller per variant.
+- **Seller price:** from Rs 1 to Rs 10,000,000; delivery and fees optional, each up to Rs 100,000; a seller name; an optional warranty and link. It is stored as an *editorial* price, checked now.
+- **New merchants start unverified** unless the admin ticks *Verified*. Their offers still go through the normal review before anyone sees them (§1).
+- **All or nothing:** a rejected form changes nothing; on the real server a failed save rolls back and answers 503.
+
+## 12. Changing and removing merchants and products (admin only)
+
+The same validator and the same "admin only, all or nothing" rules apply as when adding.
+
+- **Edit a merchant:** name (still unique, ignoring case and spacing; keeping its own name is fine), category, tagline, contact number, *Verified*. A blank owner number keeps the current sign-in numbers; a different number **replaces** all of them at once, so the old number stops being this merchant's sign-in and becomes an ordinary shopper account (the server stops treating the old number as that merchant at once; an app that is already signed in keeps showing the old role until the person signs out and in). Reserved numbers and numbers owning another merchant are refused.
+- **Suspend and reinstate:** suspending a merchant sets every live or approved offer of theirs to `Suspended` (so none is public), refuses the merchant's attempts to submit offers or resume paused ones (403), and refuses an admin's approval of one of its offers (409) until it is reinstated. Its boosts end through the normal rule that a campaign ends when its offer ends, so the unspent budget returns to its balance (§10). Offers the merchant had paused stay paused. Reinstating restores exactly the offers that suspending took down; boosts that ended do not restart. Both are idempotent.
+- **Delete a merchant:** only when nothing customer- or money-related points at it: no customer has claimed a code for its offers and it has no ad balance, ledger entries or campaigns. Otherwise it is refused (409) and suspending is the way. A deleted merchant takes its branches, offers and sign-in numbers with it.
+- **Branches:** at most 20 per merchant, the same location and field rules as the first branch, and a name unique within the merchant. A merchant always keeps at least one branch. A branch can't be removed while a submitted, approved, live or paused offer is valid only at that branch (409); an offer valid at several branches just loses it.
+- **Edit a product:** the whole product is submitted again, with existing variants and prices identified by their ids. Variants and prices that are left out are removed (with a variant's price history); ones with no id are added; an id that doesn't belong to this product is refused (422), so a stale form can't overwrite another product.
+- **Price updates:** a price whose numbers are unchanged keeps its old *checked* time and source; a price that changed is stamped as checked now; the admin can instead say "I have just checked these prices" to re-stamp all of them. A variant gets a new price-history point only when its lowest in-stock *new* total (price plus delivery plus mandatory fees) differs from its latest point.
+- **Delete a product:** removes it, its prices and their history. Offers that referred to it stay, without the link.
+- **What is not covered:** nothing records who changed what, there is no undo, and a deleted entity is gone for good (the exception being that a merchant with history can't be deleted at all).

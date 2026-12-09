@@ -7,7 +7,14 @@ import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdEventResult
 import com.dealradar.domain.model.AdRequest
 import com.dealradar.domain.model.AdResponse
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.Branch
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.RevenueReport
 import com.dealradar.domain.model.TopUpRequest
@@ -50,6 +57,8 @@ import kotlinx.serialization.Serializable
  *   GET  /v1/admin/review-queue | POST /v1/admin/review/{id} {decision,note}
  *   GET  /v1/admin/revenue                           -> RevenueReport
  *   POST /v1/admin/wallet/credits  AdminCreditRequest -> WalletView     (a received payment; idempotent on reference)
+ *   GET  /v1/admin/merchants | POST /v1/admin/merchants MerchantInput -> AdminMerchant   (a merchant, its first branch and the phone that signs in as it)
+ *   GET  /v1/admin/products  | POST /v1/admin/products  ProductInput  -> AdminProduct    (a product with its variants and first seller prices)
  *   ads (consumer, anonymous allowed, contextual only):
  *   POST /v1/ads/decide        AdRequest             -> AdResponse
  *   POST /v1/ads/events        AdEventBatch          -> AdEventResult   (impressions and taps; this is what is billed)
@@ -93,6 +102,19 @@ interface DealRadarApi {
     suspend fun campaignAction(id: String, action: String): AdCampaign
     suspend fun adminRevenue(): RevenueReport
     suspend fun adminCredit(req: AdminCreditRequest): WalletView
+    suspend fun adminMerchants(): List<AdminMerchant>
+    suspend fun adminCreateMerchant(input: MerchantInput): AdminMerchant
+    suspend fun adminProducts(): List<AdminProduct>
+    suspend fun adminCreateProduct(input: ProductInput): AdminProduct
+    suspend fun adminUpdateMerchant(id: String, input: MerchantUpdate): AdminMerchant
+    suspend fun adminSuspendMerchant(id: String, suspended: Boolean): AdminMerchant
+    suspend fun adminDeleteMerchant(id: String)
+    suspend fun adminAddBranch(merchantId: String, input: BranchInput): AdminMerchant
+    suspend fun adminUpdateBranch(id: String, input: BranchInput): AdminMerchant
+    suspend fun adminDeleteBranch(id: String): AdminMerchant
+    suspend fun adminProduct(id: String): AdminProductDetail
+    suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct
+    suspend fun adminDeleteProduct(id: String)
 
     suspend fun devTick()
     suspend fun devAdTraffic()

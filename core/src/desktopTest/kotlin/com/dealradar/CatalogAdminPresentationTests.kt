@@ -1,0 +1,322 @@
+package com.dealradar
+
+import com.dealradar.data.repo.AuthRepository
+import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.ItemCondition
+import com.dealradar.domain.model.SellerKind
+import com.dealradar.data.repo.MerchantRepository
+import com.dealradar.presentation.AdminMerchantFormViewModel
+import com.dealradar.presentation.AdminMerchantViewModel
+import com.dealradar.presentation.PendingAction
+import com.dealradar.presentation.AdminMerchantsViewModel
+import com.dealradar.presentation.AdminProductFormViewModel
+import com.dealradar.presentation.AdminProductsViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/** The DealRadar team's forms for adding merchants and products, from typing to the server's answer. */
+class CatalogAdminPresentationTests {
+    private val limit = 60.seconds
+
+    private fun AdminMerchantFormViewModel.fillValid(name: String = "Chai Wala", owner: String = "0300 1234567") {
+        onName(name); onCategory(Category.Cafe); onTagline("Tea and parathas"); onOwnerPhone(owner)
+        onBranchName("Gulberg"); onArea("Gulberg"); onAddress("Main Boulevard, Gulberg III"); useCityCentre()
+    }
+
+    private fun AdminProductFormViewModel.fillValid(name: String = "Galaxy S24") {
+        onName(name); onBrand("Samsung"); onCategory(Category.Electronics)
+        updateVariant(0) { copy(label = "256 GB, Black", specs = "RAM: 8 GB, Storage: 256 GB") }
+        updatePrice(0, 0) { copy(seller = "Daraz", price = "90000", delivery = "300") }
+    }
+
+    @Test fun shoppersAreAskedToSignInAndOneTapDoesItInTheDemo() = runTest(timeout = limit) {
+        val env = Env()
+        val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)
+        assertFalse(vm.state.value.signedIn)
+        assertTrue(vm.state.value.demo)
+        vm.signInDemo()
+        assertTrue(vm.state.first { it.signedIn }.signedIn)
+        assertFalse(env.vm<AdminProductsViewModel>(backgroundScope).state.value.let { !it.signedIn }, "the session is shared by every admin screen")
+    }
+
+    @Test fun theMerchantFormExplainsWhatIsWrongAndSendsNothingUntilItIsRight() = runTest(timeout = limit) {
+        val env = Env()
+        val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)
+        vm.signInDemo(); vm.state.first { it.signedIn }
+        vm.create()
+        val empty = vm.state.value
+        assertNull(empty.created); assertTrue(empty.errors.any { it.startsWith("Merchant name") } && empty.errors.any { it.startsWith("Owner's mobile number") })
+        assertTrue(empty.errors.any { it.startsWith("Latitude") } && empty.errors.any { it.startsWith("Longitude") }, "numbers that aren't numbers")
+        assertFalse(empty.errors.any { it.startsWith("Location") }, "no second complaint about a place that can't be judged yet")
+
+        vm.onLat("74.3587"); vm.onLon("31.5204")   // swapped
+        vm.fillValid(); vm.onLat("74.3587"); vm.onLon("31.5204")
+        vm.create()
+        assertTrue(vm.state.value.errors.any { it.startsWith("Location") })
+        assertEquals(0, env.vm<AdminMerchantsViewModel>(backgroundScope).state.first { !it.loading }.items.count { it.merchant.name == "Chai Wala" }, "nothing was sent")
+
+        vm.useCityCentre()
+        assertTrue(vm.state.value.errors.isEmpty(), "typing clears the old complaints")
+    }
+
+    @Test fun anAddedMerchantAppearsInTheListAndItsOwnerCanSignInAsIt() = runTest(timeout = limit) {
+        val env = Env()
+        val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)
+        vm.signInDemo(); vm.state.first { it.signedIn }
+        vm.fillValid()
+        vm.create()
+        val made = vm.state.first { it.created != null }.created!!
+        assertEquals("Chai Wala", made.merchant.name)
+        assertEquals(listOf("+923001234567"), made.ownerPhones)
+
+        val list = env.vm<AdminMerchantsViewModel>(backgroundScope).state.first { it.signedIn && !it.loading && it.items.isNotEmpty() }
+        assertTrue(list.items.any { it.merchant.id == made.merchant.id })
+
+        // the same number again is turned away with the server's own words, and the form stays open to fix
+        val again = env.vm<AdminMerchantFormViewModel>(backgroundScope)
+        again.fillValid(name = "Another Place")
+        again.create()
+        assertTrue(again.state.first { it.error != null }.error!!.contains("already signs in"))
+        assertNull(again.state.value.created)
+
+        // and the owner really can sign in as that merchant (demo code)
+        val auth = env.get<AuthRepository>()
+        auth.signOut()
+        auth.requestOtp("+923001234567")
+        val session = auth.verify("+923001234567", "123456")
+        assertEquals("merchant", session.role); assertEquals(made.merchant.id, session.merchantId)
+
+        // "add another" gives a clean form but keeps the person signed in
+        vm.another()
+        assertEquals("", vm.state.value.name); assertNull(vm.state.value.created)
+    }
+
+    @Test fun specsAreReadFromPlainText() {
+        assertEquals(emptyMap(), AdminProductFormViewModel.parseSpecs("  "))
+        assertEquals(mapOf("RAM" to "8 GB", "Storage" to "256 GB"), AdminProductFormViewModel.parseSpecs("RAM: 8 GB, Storage = 256 GB"))
+        assertEquals(mapOf("A" to "1", "B" to "2", "C" to "3"), AdminProductFormViewModel.parseSpecs("A: 1\nB: 2; C:3"))
+        assertEquals(mapOf("Size" to "6.2: inch"), AdminProductFormViewModel.parseSpecs("Size: 6.2: inch"), "only the first colon splits")
+        assertNull(AdminProductFormViewModel.parseSpecs("just words"))
+        assertNull(AdminProductFormViewModel.parseSpecs("RAM:"))
+        assertNull(AdminProductFormViewModel.parseSpecs(": 8 GB"))
+    }
+
+    @Test fun theProductFormGrowsAndShrinksWithinItsLimits() = runTest(timeout = limit) {
+        val env = Env()
+        val vm = env.vm<AdminProductFormViewModel>(backgroundScope, null)
+        assertEquals(1, vm.state.value.variants.size); assertEquals(1, vm.state.value.variants[0].prices.size)
+        vm.removeVariant(0); vm.removePrice(0, 0)
+        assertEquals(1, vm.state.value.variants.size, "always at least one variant"); assertEquals(1, vm.state.value.variants[0].prices.size, "and one price")
+        repeat(20) { vm.addVariant() }
+        assertEquals(8, vm.state.value.variants.size)
+        repeat(20) { vm.addPrice(2) }
+        assertEquals(10, vm.state.value.variants[2].prices.size)
+        vm.removeVariant(0)
+        assertEquals(7, vm.state.value.variants.size)
+        assertEquals(10, vm.state.value.variants[1].prices.size, "removing one variant leaves the others as they were")
+        vm.updatePrice(1, 3) { copy(seller = "Mall", kind = SellerKind.LocalShop, condition = ItemCondition.Used, inStock = false) }
+        val p = vm.state.value.variants[1].prices[3]
+        assertEquals("Mall", p.seller); assertEquals(SellerKind.LocalShop, p.kind); assertFalse(p.inStock)
+        assertEquals("", vm.state.value.variants[1].prices[2].seller)
+    }
+
+    @Test fun theProductFormExplainsWhatIsWrongThenAddsTheProduct() = runTest(timeout = limit) {
+        val env = Env()
+        val vm = env.vm<AdminProductFormViewModel>(backgroundScope, null)
+        vm.signInDemo(); vm.state.first { it.signedIn }
+
+        vm.create()
+        assertNull(vm.state.value.created)
+        assertTrue(vm.state.value.errors.any { it.startsWith("Product name") } && vm.state.value.errors.any { it.contains("Variant 1 label") })
+
+        vm.fillValid()
+        vm.updatePrice(0, 0) { copy(price = "ninety") }
+        vm.create()
+        assertTrue(vm.state.value.errors.single().contains("price: enter whole rupees"), vm.state.value.errors.toString())
+        vm.updatePrice(0, 0) { copy(price = "90000") }
+        vm.updateVariant(0) { copy(specs = "no colon here") }
+        vm.create()
+        assertTrue(vm.state.value.errors.single().contains("specs"))
+        vm.updateVariant(0) { copy(specs = "RAM: 8 GB, Storage: 256 GB") }
+
+        vm.addPrice(0)
+        vm.updatePrice(0, 1) { copy(seller = "Telemart", price = "88500", fees = "250", inStock = true) }
+        vm.addVariant()
+        vm.updateVariant(1) { copy(label = "512 GB, Black") }
+        vm.updatePrice(1, 0) { copy(seller = "Daraz", price = "110000", url = "https://www.daraz.pk/s24") }
+        vm.create()
+        val made = vm.state.first { it.created != null }.created!!
+        assertEquals("Samsung", made.product.brand); assertEquals(2, made.product.variants.size); assertEquals(3, made.sellerPrices)
+        assertEquals(mapOf("RAM" to "8 GB", "Storage" to "256 GB"), made.product.variants[0].attributes)
+
+        val list = env.vm<AdminProductsViewModel>(backgroundScope).state.first { it.signedIn && !it.loading && it.items.isNotEmpty() }
+        assertNotNull(list.items.firstOrNull { it.product.id == made.product.id })
+
+        // the same product again is refused with the server's words
+        val again = env.vm<AdminProductFormViewModel>(backgroundScope, null)
+        again.fillValid(name = "  galaxy   s24 ")
+        again.create()
+        assertTrue(again.state.first { it.error != null }.error!!.contains("already in the catalogue"))
+    }
+
+    // ---- changing what is already there ------------------------------------------------------------------------------
+
+    /** Signs in the demo admin and adds a merchant through the real form, so there is something to change. */
+    private suspend fun kotlinx.coroutines.test.TestScope.addMerchant(env: Env, name: String = "Chai Wala", owner: String = "0300 1234567"): String {
+        val form = env.vm<AdminMerchantFormViewModel>(backgroundScope)
+        form.signInDemo(); form.state.first { it.signedIn }
+        form.fillValid(name, owner); form.create()
+        return form.state.first { it.created != null }.created!!.merchant.id
+    }
+
+    @Test fun theMerchantScreenLoadsTheMerchantAndSavesChangesOrExplainsWhatIsWrong() = runTest(timeout = limit) {
+        val env = Env()
+        val id = addMerchant(env)
+        val vm = env.vm<AdminMerchantViewModel>(backgroundScope, id)
+        val loaded = vm.state.first { it.merchant != null }
+        assertEquals("Chai Wala", loaded.name); assertEquals("", loaded.ownerPhone, "the number is only filled in to change it")
+        assertEquals(listOf("+923001234567"), loaded.merchant!!.ownerPhones)
+
+        vm.onName(" "); vm.save()
+        assertTrue(vm.state.value.errors.any { it.startsWith("Merchant name") }, "nothing is sent while the form is wrong")
+        assertEquals("Chai Wala", env.get<MerchantRepository>().adminMerchants().first { it.merchant.id == id }.merchant.name)
+
+        vm.onName("Chai Wala Gold"); vm.onVerified(true); vm.onTagline("Now with samosas"); vm.save()
+        val saved = vm.state.first { !it.busy && it.merchant?.merchant?.name == "Chai Wala Gold" }
+        assertTrue(saved.merchant!!.merchant.verified); assertEquals("Now with samosas", saved.tagline); assertTrue(saved.errors.isEmpty())
+
+        vm.onOwnerPhone("0301 7654321"); vm.save()
+        assertEquals(listOf("+923017654321"), vm.state.first { !it.busy && it.merchant?.ownerPhones == listOf("+923017654321") }.merchant!!.ownerPhones)
+        assertEquals("", vm.state.value.ownerPhone, "the box empties once the number has changed")
+
+        vm.onOwnerPhone("0300 0000001"); vm.save()   // the demo merchant's number
+        assertTrue(vm.state.first { it.error != null }.error!!.contains("already signs in"))
+        assertEquals(listOf("+923017654321"), vm.state.value.merchant!!.ownerPhones)
+    }
+
+    @Test fun suspendingAndReinstatingAndTheBranchesOfAMerchant() = runTest(timeout = limit) {
+        val env = Env()
+        val id = addMerchant(env)
+        val vm = env.vm<AdminMerchantViewModel>(backgroundScope, id)
+        vm.state.first { it.merchant != null }
+
+        vm.setSuspended(true)
+        assertTrue(vm.state.first { it.merchant?.merchant?.suspended == true }.merchant!!.merchant.suspended)
+        vm.setSuspended(false)
+        assertFalse(vm.state.first { it.merchant?.merchant?.suspended == false && !it.busy }.merchant!!.merchant.suspended)
+
+        vm.addBranch()
+        assertNotNull(vm.state.value.branch)
+        vm.saveBranch()
+        assertTrue(vm.state.value.branchErrors.any { it.startsWith("Branch name") } && vm.state.value.branchErrors.any { it.startsWith("Latitude") }, "an empty branch is explained, not sent")
+        vm.onBranchName("DHA"); vm.onBranchArea("DHA Phase 5"); vm.onBranchAddress("Y Block, DHA Phase 5"); vm.useCityCentre()
+        vm.onBranchLat("0"); vm.onBranchLon("0")
+        vm.saveBranch()
+        assertTrue(vm.state.value.branchErrors.any { it.startsWith("Location") })
+        vm.useCityCentre(); vm.saveBranch()
+        val two = vm.state.first { it.branch == null && !it.busy && it.merchant?.branches?.size == 2 }
+        assertEquals(listOf("DHA", "Gulberg"), two.merchant!!.branches.map { it.name })
+
+        val dha = two.merchant!!.branches.first { it.name == "DHA" }
+        vm.editBranch(dha.id)
+        assertEquals("DHA", vm.state.value.branch!!.name); assertEquals(dha.id, vm.state.value.branch!!.id)
+        vm.onBranchName("DHA Phase 6"); vm.saveBranch()
+        assertEquals(listOf("DHA Phase 6", "Gulberg"), vm.state.first { it.branch == null && !it.busy && it.merchant?.branches?.any { b -> b.name == "DHA Phase 6" } == true }.merchant!!.branches.map { it.name })
+        vm.addBranch(); vm.cancelBranch(); assertNull(vm.state.value.branch)
+
+        // removing asks first, and can be called off
+        vm.askRemoveBranch(dha.id)
+        assertEquals(PendingAction.RemoveBranch(dha.id, "DHA Phase 6"), vm.state.value.pending)
+        vm.cancelPending(); assertNull(vm.state.value.pending)
+        assertEquals(2, vm.state.value.merchant!!.branches.size)
+        vm.askRemoveBranch(dha.id); vm.confirm()
+        assertEquals(1, vm.state.first { it.pending == null && !it.busy && it.merchant?.branches?.size == 1 }.merchant!!.branches.size)
+
+        // the last branch stays, and the server says why
+        vm.askRemoveBranch(vm.state.value.merchant!!.branches.single().id); vm.confirm()
+        val refused = vm.state.first { it.error != null }
+        assertTrue(refused.error!!.contains("at least one branch")); assertNull(refused.pending)
+        assertEquals(1, refused.merchant!!.branches.size)
+    }
+
+    @Test fun deletingAMerchantAsksTwiceAndAMerchantWithHistoryIsRefusedInPlainWords() = runTest(timeout = limit) {
+        val env = Env()
+        val id = addMerchant(env)
+        val vm = env.vm<AdminMerchantViewModel>(backgroundScope, id)
+        vm.state.first { it.merchant != null }
+        vm.confirm()   // pressing the confirm button with nothing asked does nothing
+        assertFalse(vm.state.value.deleted)
+        vm.askDeleteMerchant(); assertEquals(PendingAction.DeleteMerchant, vm.state.value.pending)
+        vm.cancelPending(); assertFalse(vm.state.value.deleted)
+        vm.askDeleteMerchant(); vm.confirm()
+        assertTrue(vm.state.first { it.deleted }.deleted)
+        assertTrue(env.vm<AdminMerchantsViewModel>(backgroundScope).state.first { it.signedIn && !it.loading }.items.none { it.merchant.id == id })
+
+        // a demo merchant with ad money can't be deleted
+        val brew = env.vm<AdminMerchantViewModel>(backgroundScope, "m_brew")
+        brew.state.first { it.merchant != null }
+        brew.askDeleteMerchant(); brew.confirm()
+        val refused = brew.state.first { it.error != null }
+        assertFalse(refused.deleted); assertNull(refused.pending)
+        assertTrue(refused.error!!.contains("Suspend it instead"), refused.error)
+    }
+
+    @Test fun anAdminWhoIsNotSignedInSeesNothingOfAMerchantOrAProduct() = runTest(timeout = limit) {
+        val env = Env()
+        val m = env.vm<AdminMerchantViewModel>(backgroundScope, "m_brew")
+        val p = env.vm<AdminProductFormViewModel>(backgroundScope, "p_nova")
+        assertFalse(m.state.value.signedIn); assertNull(m.state.value.merchant); assertFalse(m.state.value.loading)
+        assertFalse(p.state.value.signedIn); assertEquals("", p.state.value.name); assertFalse(p.state.value.loading)
+        m.signInDemo()
+        assertEquals("Brew & Co", m.state.first { it.merchant != null }.name)
+        assertEquals("Nova", p.state.first { it.signedIn }.let { p.state.first { s -> s.name.isNotEmpty() } }.name.take(4))
+    }
+
+    @Test fun theProductScreenFillsFromTheStoredProductSavesPriceChangesAndDeletes() = runTest(timeout = limit) {
+        val env = Env()
+        val create = env.vm<AdminProductFormViewModel>(backgroundScope, null)
+        create.signInDemo(); create.state.first { it.signedIn }
+        create.fillValid(); create.addPrice(0); create.updatePrice(0, 1) { copy(seller = "Telemart", price = "88500", fees = "250") }
+        create.create()
+        val id = create.state.first { it.created != null }.created!!.product.id
+
+        val vm = env.vm<AdminProductFormViewModel>(backgroundScope, id)
+        val loaded = vm.state.first { it.editing && !it.loading && it.name.isNotEmpty() }
+        assertEquals("Galaxy S24", loaded.name); assertEquals("Samsung", loaded.brand)
+        val v = loaded.variants.single()
+        assertNotNull(v.id); assertEquals("RAM: 8 GB, Storage: 256 GB", v.specs); assertEquals(2, v.prices.size)
+        val daraz = v.prices.first { it.seller == "Daraz" }
+        assertEquals("90000", daraz.price); assertEquals("300", daraz.delivery); assertEquals("", daraz.fees); assertNotNull(daraz.id); assertNotNull(daraz.checkedAt)
+        assertEquals("250", v.prices.first { it.seller == "Telemart" }.fees)
+
+        // a mistake is explained and nothing is sent
+        vm.updatePrice(0, 0) { copy(price = "") }
+        vm.save()
+        assertTrue(vm.state.value.errors.any { it.contains("price") && it.contains("between") }, vm.state.value.errors.toString())
+        // a price change is saved; the form shows what the server now holds, with the same ids
+        vm.updatePrice(0, 0) { copy(price = "85000") }
+        vm.addPrice(0); vm.updatePrice(0, 2) { copy(seller = "Mall", price = "91000") }
+        vm.save()
+        val after = vm.state.first { st -> !st.busy && st.variants.single().prices.let { ps -> ps.size == 3 && ps.all { p -> p.id != null } } }   // after the save, not before it
+        assertEquals(v.id, after.variants.single().id)
+        assertEquals("85000", after.variants.single().prices.first { it.id == daraz.id }.price)
+        assertTrue(after.variants.single().prices.all { it.id != null }, "the new row has an id now")
+        val reopened = env.vm<AdminProductFormViewModel>(backgroundScope, id).state.first { it.name.isNotEmpty() }
+        assertEquals(3, reopened.variants.single().prices.size, "a fresh screen sees the same")
+
+        // deleting asks twice
+        vm.delete()
+        assertFalse(vm.state.value.deleted, "no delete without the question being asked first")
+        vm.askDelete(); vm.cancelDelete(); assertFalse(vm.state.value.confirmDelete)
+        vm.askDelete(); vm.delete()
+        assertTrue(vm.state.first { it.deleted }.deleted)
+        assertTrue(env.vm<AdminProductsViewModel>(backgroundScope).state.first { it.signedIn && !it.loading }.items.none { it.product.id == id })
+    }
+}

@@ -45,11 +45,16 @@ class StaticUserDirectory(private val users: Map<String, UserRecord> = emptyMap(
     override suspend fun lookup(phone: String) = users[phone] ?: UserRecord.CONSUMER
 }
 
-/** Wraps a directory: [adminPhones] are always admins, results are cached briefly, and a merchant id that names no merchant is ignored. */
+/**
+ * Wraps a directory: [adminPhones] are always admins, results are cached briefly, and a merchant id that names no merchant is ignored.
+ * [ownerOf] is the last resort for a phone that the directory knows nothing about: merchants an admin created in the app are registered
+ * with the engine, not in the directory. It is deliberately not cached, so a new merchant can sign in the moment it is created.
+ */
 class ResolvedUsers(
     private val source: UserDirectory,
     private val adminPhones: Set<String>,
     private val merchantExists: suspend (String) -> Boolean,
+    private val ownerOf: suspend (String) -> String? = { null },
     private val ttlMs: Long = 60_000,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) : UserDirectory {
@@ -57,6 +62,12 @@ class ResolvedUsers(
 
     override suspend fun lookup(phone: String): UserRecord {
         if (phone in adminPhones) return UserRecord(Principal.Role.Admin)
+        val rec = fromDirectory(phone)
+        if (rec.role == Principal.Role.Consumer) ownerOf(phone)?.let { return UserRecord(Principal.Role.Merchant, it) }
+        return rec
+    }
+
+    private suspend fun fromDirectory(phone: String): UserRecord {
         cache[phone]?.let { (at, rec) -> if (nowMs() - at < ttlMs) return rec }
         var rec = source.lookup(phone)
         if (rec.role == Principal.Role.Merchant && (rec.merchantId == null || !merchantExists(rec.merchantId!!))) rec = UserRecord.CONSUMER

@@ -4,6 +4,13 @@ import com.dealradar.data.remote.DealRadarApi
 import com.dealradar.data.remote.MockBackend
 import com.dealradar.data.remote.Session
 import com.dealradar.domain.model.AdCampaign
+import com.dealradar.domain.model.AdminMerchant
+import com.dealradar.domain.model.AdminProduct
+import com.dealradar.domain.model.AdminProductDetail
+import com.dealradar.domain.model.BranchInput
+import com.dealradar.domain.model.MerchantUpdate
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.MerchantStats
 import com.dealradar.domain.model.Money
@@ -51,6 +58,21 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
     suspend fun recordPayment(merchantId: String, amount: Money, method: PayMethod, reference: String): WalletView =
         api.adminCredit(com.dealradar.data.remote.AdminCreditRequest(merchantId.trim(), amount, method, reference.trim()))
     suspend fun simulateAdTraffic() = api.devAdTraffic()
+
+    // ---- admin: catalogue ----
+    suspend fun adminMerchants(): List<AdminMerchant> = api.adminMerchants()
+    suspend fun createMerchant(input: MerchantInput): AdminMerchant = api.adminCreateMerchant(input)
+    suspend fun adminProducts(): List<AdminProduct> = api.adminProducts()
+    suspend fun createProduct(input: ProductInput): AdminProduct = api.adminCreateProduct(input)
+    suspend fun updateMerchant(id: String, input: MerchantUpdate): AdminMerchant = api.adminUpdateMerchant(id, input)
+    suspend fun setMerchantSuspended(id: String, suspended: Boolean): AdminMerchant = api.adminSuspendMerchant(id, suspended)
+    suspend fun deleteMerchant(id: String) = api.adminDeleteMerchant(id)
+    suspend fun addBranch(merchantId: String, input: BranchInput): AdminMerchant = api.adminAddBranch(merchantId, input)
+    suspend fun updateBranch(id: String, input: BranchInput): AdminMerchant = api.adminUpdateBranch(id, input)
+    suspend fun deleteBranch(id: String): AdminMerchant = api.adminDeleteBranch(id)
+    suspend fun adminProduct(id: String): AdminProductDetail = api.adminProduct(id)
+    suspend fun updateProduct(id: String, input: ProductInput): AdminProduct = api.adminUpdateProduct(id, input)
+    suspend fun deleteProduct(id: String) = api.adminDeleteProduct(id)
 
     suspend fun adminQueue(): List<Offer> = api.adminQueue()
     suspend fun review(id: String, decision: ReviewDecision, note: String): Offer = api.adminReview(id, decision, note)

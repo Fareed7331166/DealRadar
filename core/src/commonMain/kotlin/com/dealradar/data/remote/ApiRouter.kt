@@ -5,6 +5,10 @@ import com.dealradar.domain.model.AdEventBatch
 import com.dealradar.domain.model.AdRequest
 import com.dealradar.domain.model.CampaignInput
 import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.BranchInput
+import com.dealradar.domain.model.MerchantInput
+import com.dealradar.domain.model.MerchantUpdate
+import com.dealradar.domain.model.ProductInput
 import com.dealradar.domain.model.OfferDraftInput
 import com.dealradar.domain.model.OfferReport
 import com.dealradar.domain.model.TopUpRequest
@@ -57,6 +61,7 @@ object ApiRouter {
         val get = c.method == "GET"
         val post = c.method == "POST"
         val put = c.method == "PUT"
+        val delete = c.method == "DELETE"
         return when {
             get && p == listOf("feed") ->
                 ok(b.feed(q["city"] ?: "lahore", q["category"]?.let { Category.valueOf(it) }, q["cursor"], q["limit"]?.toIntOrNull() ?: 20))
@@ -99,6 +104,20 @@ object ApiRouter {
                 ok(b.adminReview(who, p[2], r.decision, r.note))
             }
             get && p == listOf("admin", "revenue") -> ok(b.adminRevenue(who))
+            get && p == listOf("admin", "merchants") -> ok(b.adminMerchants(who))
+            post && p == listOf("admin", "merchants") -> ok(b.adminCreateMerchant(who, AppJson.decodeFromString<MerchantInput>(c.body)))
+            get && p == listOf("admin", "products") -> ok(b.adminProducts(who))
+            post && p == listOf("admin", "products") -> ok(b.adminCreateProduct(who, AppJson.decodeFromString<ProductInput>(c.body)))
+            put && p.size == 3 && p[0] == "admin" && p[1] == "merchants" -> ok(b.adminUpdateMerchant(who, p[2], AppJson.decodeFromString<MerchantUpdate>(c.body)))
+            delete && p.size == 3 && p[0] == "admin" && p[1] == "merchants" -> { b.adminDeleteMerchant(who, p[2]); none }
+            post && p.size == 4 && p[0] == "admin" && p[1] == "merchants" && (p[3] == "suspend" || p[3] == "reinstate") ->
+                ok(b.adminSuspendMerchant(who, p[2], p[3] == "suspend"))
+            post && p.size == 4 && p[0] == "admin" && p[1] == "merchants" && p[3] == "branches" -> ok(b.adminAddBranch(who, p[2], AppJson.decodeFromString<BranchInput>(c.body)))
+            put && p.size == 3 && p[0] == "admin" && p[1] == "branches" -> ok(b.adminUpdateBranch(who, p[2], AppJson.decodeFromString<BranchInput>(c.body)))
+            delete && p.size == 3 && p[0] == "admin" && p[1] == "branches" -> ok(b.adminDeleteBranch(who, p[2]))
+            get && p.size == 3 && p[0] == "admin" && p[1] == "products" -> ok(b.adminProduct(who, p[2]))
+            put && p.size == 3 && p[0] == "admin" && p[1] == "products" -> ok(b.adminUpdateProduct(who, p[2], AppJson.decodeFromString<ProductInput>(c.body)))
+            delete && p.size == 3 && p[0] == "admin" && p[1] == "products" -> { b.adminDeleteProduct(who, p[2]); none }
             post && p == listOf("admin", "wallet", "credits") -> ok(b.adminCredit(who, AppJson.decodeFromString<AdminCreditRequest>(c.body)))
             else -> null
         }

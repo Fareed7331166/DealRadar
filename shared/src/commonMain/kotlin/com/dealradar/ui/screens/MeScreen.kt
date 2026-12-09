@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.MyLocation
@@ -197,6 +198,10 @@ fun MeScreen() {
                 Divider()
             }
             SettingRow(tr("Admin review queue"), subtitle = tr("Approve or reject submitted offers"), icon = Icons.Rounded.AdminPanelSettings, onClick = { nav.push(Route.AdminQueue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            Divider()
+            SettingRow(tr("Merchants"), subtitle = tr("Add a merchant and the number that signs in as it"), icon = Icons.Rounded.Storefront, onClick = { nav.push(Route.AdminMerchants) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            Divider()
+            SettingRow(tr("Products"), subtitle = tr("Add a product and what sellers charge for it"), icon = Icons.Rounded.Inventory2, onClick = { nav.push(Route.AdminProducts) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
             Divider()
             SettingRow(tr("Ad revenue"), subtitle = if (demoMode) tr("Money earned from boosted offers") else tr("Money earned from boosted offers, and recording payments"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
         } }

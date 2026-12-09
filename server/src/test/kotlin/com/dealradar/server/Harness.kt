@@ -36,6 +36,7 @@ class Harness(val store: DocStore = InMemoryDocStore(), private val seed: Boolea
     val users = ResolvedUsers(
         StaticUserDirectory(mapOf(MERCHANT to UserRecord(Principal.Role.Merchant, "m_karahi"))), setOf(ADMIN),
         merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
+        ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
     var verifier: TokenVerifier = FakeVerifier
     val deps get() = ServerDeps(persistent, verifier, users)
