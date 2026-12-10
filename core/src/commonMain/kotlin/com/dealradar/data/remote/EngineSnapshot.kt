@@ -67,6 +67,9 @@ object EngineDocs {
     const val OWNERS = "merchantOwners"
     const val AUDIT = "audit"
 
+    /** The collections that hold ads and wallet money. */
+    val AD_COLLECTIONS = listOf(CAMPAIGNS, LEDGER, TOPUP_KEYS, AD_DAYS)
+
     val collections = listOf(MERCHANTS, BRANCHES, PRODUCTS, OFFERS, SELLER_PRICES, HISTORY, REDEMPTIONS, CAMPAIGNS, LEDGER, TOPUP_KEYS, AD_DAYS, REPORTS, OWNERS, AUDIT)
 
     fun encode(s: EngineSnapshot): Map<String, String> = buildMap {
@@ -77,13 +80,18 @@ object EngineDocs {
         s.sellerPrices.forEach { put("$SELLER_PRICES/${safeId(it.id)}", AppJson.encodeToString(it)) }
         s.history.forEach { put("$HISTORY/${safeId(it.variantId)}", AppJson.encodeToString(it)) }
         s.redemptions.forEach { put("$REDEMPTIONS/${safeId(it.redemption.code)}", AppJson.encodeToString(it)) }
-        s.campaigns.forEach { put("$CAMPAIGNS/${safeId(it.id)}", AppJson.encodeToString(it)) }
-        s.ledger.forEach { put("$LEDGER/${safeId(it.entry.id)}", AppJson.encodeToString(it)) }
+        putAll(encodeAds(s.campaigns, s.ledger))
         s.topUpKeys.forEach { put("$TOPUP_KEYS/${safeId(it.key)}", AppJson.encodeToString(it)) }
         s.days.forEach { put("$AD_DAYS/${safeId(it.day)}", AppJson.encodeToString(it)) }
         s.reports.forEach { put("$REPORTS/${safeId(it.offerId + "|" + it.reporter)}", AppJson.encodeToString(it)) }
         s.owners.forEach { put("$OWNERS/${safeId(it.phone.filter { c -> c.isDigit() })}", AppJson.encodeToString(it)) }
         s.audit.forEach { put("$AUDIT/${safeId(it.id)}", AppJson.encodeToString(it)) }
+    }
+
+    /** Just the campaign and wallet-ledger documents, for adding boosts to a database that already holds a catalogue. */
+    fun encodeAds(campaigns: List<AdCampaign>, ledger: List<StoredLedger>): Map<String, String> = buildMap {
+        campaigns.forEach { put("$CAMPAIGNS/${safeId(it.id)}", AppJson.encodeToString(it)) }
+        ledger.forEach { put("$LEDGER/${safeId(it.entry.id)}", AppJson.encodeToString(it)) }
     }
 
     fun decode(docs: Map<String, String>): EngineSnapshot {

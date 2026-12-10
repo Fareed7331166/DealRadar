@@ -40,7 +40,9 @@ dashboard). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip 
 menu (*Why this ad?* and *Hide this ad*), and cards show the same Radar Score every deal gets.
 
 **More spots do not mean more revenue by themselves.** Revenue needs merchants paying for boosts. The demo build seeds eight sample campaigns so the spots fill; the real
-server starts with none, so every spot stays empty until a merchant funds a boost. The per-device daily limits (6 views per campaign in the app, 12 on the server) cap how often one campaign repeats, so
+server starts with none, so every spot stays empty until a merchant funds a boost. To see merchants' ads on a real (staging) server before any merchant has paid, the
+`seed-demo-ads` command puts the same eight made-up campaigns, with made-up wallet money, into your Firestore (see [BACKEND.md](BACKEND.md), "Putting data in"); that money shows in the
+revenue report as if it were real, so use it on a staging project only and remove it before the first real payment. The per-device daily limits (6 views per campaign in the app, 12 on the server) cap how often one campaign repeats, so
 spreading ads over more screens raises how many different ads a shopper sees before the caps bite, not how often one is shown. Too many ads also costs retention; watch it before adding more.
 
 **What ads never do.** They never change organic order or any Radar Score; an offer already listed organically on the same screen

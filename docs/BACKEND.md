@@ -244,10 +244,25 @@ The server starts with whatever Firestore holds. A new project is empty. Four wa
   4. Start the server **without** `SEED_DEMO_DATA`; it serves what is in Firestore.
 
   It **only writes when the catalogue collections are empty**: if there is anything in them it writes nothing, says so and exits with code 2 (`1` means Firestore could not be reached). It never overwrites or mixes with real data, and it
-  never creates campaigns, wallet money, codes or sign-in numbers. If an import is interrupted, delete the collections it lists in the console and run it again. The offers carry dates relative to the day you run it and expire within days, so this is for
+  never creates campaigns, wallet money, codes or sign-in numbers (sample ads are a separate command, below). If an import is interrupted, delete the collections it lists in the console and run it again. The offers carry dates relative to the day you run it and expire within days, so this is for
   trying the app, **not for a real launch**: for that, use a fresh Firestore database (or clear these collections while the server is stopped).
+- **Sample merchant ads on your Firestore (staging only).** A real server starts with **no campaigns**, so every ad spot stays empty until a merchant pays for a boost.
+  To see merchants' ads in the app right away, add made-up sample boosts **after** `seed-demo`:
+
+  ```bash
+  ./gradlew :server:run --args=seed-demo-ads        # from the packaged server: dealradar-server seed-demo-ads
+  ```
+
+  It adds eight sponsored campaigns on the sample merchants' offers (TechNest, Smash House, FitHub, Brew & Co, Playdome Arcade, Slice Society, Kulfa Corner and Gulberg Threads)
+  and the wallet entries behind them: 24 documents in `campaigns` and `ledger`, in one atomic batch (all of it or none of it). Then **restart the server**, because it
+  loads Firestore only when it starts; Home, search and the small strips fill from the sample campaigns (Home five, search four, strips four, never two from one merchant).
+  Exit codes: `0` written; `2` Firestore already holds campaigns or wallet entries (nothing written; it never mixes with real ads or money); `3` it holds none of the sample offers
+  (run `seed-demo` first; a campaign is skipped when its offer or merchant isn't in your database, so an older or edited catalogue gets the ones that fit); `1` Firestore could not be reached.
+  **The money is made up.** Each merchant gets a pretend Rs 5,000 credit (Rs 40,000 in all). In the admin **Ad revenue** screen it shows as *cash collected*, and the views and taps the sample ads
+  get are billed against it and show as *earned revenue*, so the numbers are **not real revenue**. The campaigns run for 14 days (or until the offer ends). To remove them before a real merchant pays, stop
+  the server, delete the collections `campaigns`, `ledger`, `topUpKeys` and `adDays` in the Firebase console, and start it again.
 - **Try it with sample data on deploy:** deploy once with `SEED_DEMO_DATA=true`. If, and only if, the database is empty, the server
-  imports the same made-up Lahore data. **Never use this on the real project.** It never creates campaigns or wallet money.
+  imports the same made-up Lahore data. **Never use this on the real project.** It never creates campaigns or wallet money (use `seed-demo-ads` for that, on a staging project only).
 - **Real merchants and products, in the app (recommended):** sign in with a number from `ADMIN_PHONES`, then open
   **Me → DealRadar team**.
   - **Merchants → Add a merchant:** shop name, category, an optional tagline and public contact number, the **owner's mobile
@@ -365,11 +380,11 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **73 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 64 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **78 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 68 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **9 of the 72 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **10 of the 77 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
   admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 62 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
@@ -380,6 +395,7 @@ Verified here, by running it:
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.
 
 - **Account deletion and the activity log** on the real server: the records erased and saved before the reply, other people's records untouched, a failed save or a failed Firebase step leaving things safe to retry (503 and 502), a merchant's only owner leaving the business suspended and unowned (also after a restart), the log admin-only, saved with each change and the same after a restart, and a deleted team member's number leaving it (`AccountAndAuditServerTests`). One emulator test runs the real `FirebaseAccountEraser` against the Auth and Firestore emulators: the Firebase user, the `users/{phone}` document and every Firestore document naming the person are gone, and erasing an already-deleted user counts as done. The screens that use them have never been run, and a live Firebase project has never been tried.
+- **The `seed-demo-ads` command.** 5 server tests (the sample boosts go onto the seeded catalogue and leave every catalogue document untouched; a second run, or a single wallet entry already there, refuses and writes nothing; an empty database is refused; a campaign whose offer or merchant is missing is left out together with its wallet money; a server over those documents fills Home, search and the strips from distinct merchants and reports the made-up Rs 40,000 as cash collected), and, against the Firestore emulator, the documents land in Firestore once, a server over them serves the ads and a billed view survives a restart. The packaged command was also run against the emulator (exit codes 3 before the catalogue, 0, then 2 on a repeat) and a real server over the result returned 5, 4 and 4 distinct-merchant ads for Home, banner and search.
 - **The `seed-demo` command and the 60-product sample catalogue.** 5 server tests (the sample goes into an empty store and contains no money, codes or phone numbers; a store that already holds catalogue data is left exactly as it is; a second run
   refuses; a server started on the seeded store serves the products and offers; and, against the Firestore emulator, all 625 documents land in Firestore, a second run adds nothing, and a server over that Firestore serves the products), plus 6 core tests that the sample
   data hangs together (unique ids, every price points at a real variant and branch, every variant has several sellers and a history, every product has a live offer that opens it, each such offer's price is one its own branch charges, and every offer belongs to a real merchant and its own branches). I also ran the packaged binary against the emulator: exit 0 and a per-collection summary, exit 2 on the second run, and a server started over the

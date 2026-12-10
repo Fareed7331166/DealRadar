@@ -42,7 +42,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 
 The demo build has **no admin account**, so this is also how you try the admin screens: put your own number (`+92...`, no spaces) in `ADMIN_PHONES` instead of `+923009990000` and sign in with it against that server.
 
-`./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in").
+`./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in"). `./gradlew :server:run --args=seed-demo-ads` then adds eight made-up sponsored campaigns (and made-up wallet money) to a database that already holds the catalogue, so merchants' ads show on your own server; it refuses if ads or wallet entries already exist (staging only).
 
 The server also serves the privacy policy and the web delete page (`/privacy`, `/delete-account`). They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` to be complete; without them they still render, with red "not set" markers. Edit the text in `server/src/main/resources/web/` (see [BACKEND.md](BACKEND.md) step 6), and bump `LegalPages.POLICY_UPDATED` when the policy changes.
 
@@ -87,7 +87,7 @@ shared/                     Compose Multiplatform UI
 
 server/                     The real backend (JVM): Ktor + Netty, Firebase Admin SDK, Firestore
   src/main/kotlin/com/dealradar/server/    App.kt (routes), Auth.kt (token check, roles), Persistence.kt (PersistentEngine, DocStore),
-                                           FirestoreStores.kt, Main.kt (wiring, shutdown, the seed-demo command), DemoSeeding.kt, ServerConfig.kt, Ids.kt,
+                                           FirestoreStores.kt, Main.kt (wiring, shutdown, the seed-demo and seed-demo-ads commands), DemoSeeding.kt, ServerConfig.kt, Ids.kt,
                                            LegalPages.kt (the privacy policy and web delete page; their HTML, CSS and JS are in src/main/resources/web)
   src/test/kotlin/com/dealradar/server/    contract, persistence, real-HTTP, production-mode and emulator tests
 

@@ -6,8 +6,15 @@ import com.dealradar.data.remote.EngineDocs
 import com.dealradar.data.remote.KtorDealRadarApi
 import com.dealradar.data.remote.LiveDealRadarApi
 import com.dealradar.data.remote.Principal
+import com.dealradar.domain.logic.AdPolicy
+import com.dealradar.domain.model.AdEventBatch
+import com.dealradar.domain.model.AdEventIn
+import com.dealradar.domain.model.AdEventType
+import com.dealradar.domain.model.AdPlacement
+import com.dealradar.domain.model.AdRequest
 import com.dealradar.domain.model.BidModel
 import com.dealradar.domain.model.CampaignInput
+import com.dealradar.domain.model.LedgerKind
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.PayMethod
 import com.google.firebase.auth.FirebaseAuthException
@@ -62,6 +69,34 @@ class EmulatorTests {
         application { dealRadarModule(h.deps) }
         assertTrue(client.api(null).directory("lahore").products.isNotEmpty(), "a server over that Firestore serves the products")
         h.stop()
+    }
+
+    @Test fun theSampleAdsGoIntoFirestoreOnceAndAServerServesThemAndKeepsTheirBillingAcrossARestart() = testApplication {
+        Emulators.require()
+        val db = Emulators.firestore(Emulators.app())
+        val store = FirestoreDocStore(db)
+        assertEquals(DemoSeeding.AdsOutcome.NoCatalogue(0), DemoSeeding.seedAds(store), "an empty Firestore has nothing to boost")
+        DemoSeeding.seed(store)
+        val seeded = assertIs<DemoSeeding.AdsOutcome.Seeded>(DemoSeeding.seedAds(store))
+        assertEquals(8, seeded.campaigns)
+        val docs = store.loadAll()
+        assertEquals(8, docs.keys.count { it.startsWith("campaigns/") }); assertEquals(16, docs.keys.count { it.startsWith("ledger/") })
+        assertEquals(DemoSeeding.AdsOutcome.AdsExist(24), DemoSeeding.seedAds(store), "a second run refuses")
+        assertEquals(docs.size, store.loadAll().size, "and adds nothing")
+
+        val first = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+        application { dealRadarModule(first.deps) }
+        val ads = client.api(SHOPPER).decideAds(AdRequest(AdPlacement.Home, max = 9)).ads
+        assertEquals(AdPolicy.HOME_MAX, ads.size, "a server over that Firestore fills Home with the sample ads")
+        // a view is billed and written before the server stops; the next server still has the campaign and its spend
+        val viewed = ads[0]
+        assertEquals(1, client.api(SHOPPER).recordAdEvents(AdEventBatch("device-1", listOf(AdEventIn(viewed.id, AdEventType.Impression)))).accepted)
+        first.stop()
+        val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+        assertEquals(8, second.persistent.read { it.snapshot().campaigns.size })
+        assertEquals(1, second.persistent.read { it.snapshot().campaigns.first { c -> c.id == viewed.campaignId }.impressions }, "the billed view survived the restart")
+        assertEquals(Money.rupees(40_000), second.persistent.read { e -> e.snapshot().ledger.filter { it.entry.kind == LedgerKind.TopUp }.fold(Money.ZERO) { a, l -> a + l.entry.amount } })
+        second.stop()
     }
 
     @Test fun aServerRestartOverFirestoreKeepsMoneyCampaignsAndCodes() = testApplication {
