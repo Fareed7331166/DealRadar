@@ -22,6 +22,7 @@ val UrduStrings: Map<String, String> = mapOf(
     "Admin review queue" to "ایڈمن جائزہ قطار",
     "Admin sign-in" to "ایڈمن سائن اِن",
     "Affiliate listing" to "ایفیلیایٹ لسٹنگ",
+    "Copied from a web page" to "ویب پیج سے نقل کیا گیا",
     "Alert at {p}" to "{p} پر الرٹ",
     "Alerts" to "الرٹس",
     "All" to "سب",

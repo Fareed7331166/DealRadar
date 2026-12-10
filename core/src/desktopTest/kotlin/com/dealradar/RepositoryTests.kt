@@ -81,7 +81,7 @@ class RepositoryTests {
         val after = repo.publicOffers()
         assertTrue(after.size < before)
         assertTrue(after.all { OfferRules.isPublic(it, b.now) })
-        b.now = NOW + 30.days
+        b.now = NOW + 200.days          // past the last end date in the sample (the real restaurants' offers run to 31 May 2027)
         assertTrue(repo.publicOffers().isEmpty(), "nothing stale is ever presented as active")
     }
 

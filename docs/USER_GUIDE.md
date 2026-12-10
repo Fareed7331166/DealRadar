@@ -55,6 +55,7 @@ was last checked and whether it was reviewed by DealRadar. Then terms, how to re
 
 - **Get code**: needs sign-in and a connection; gives a one-time code (shown on the **Pass** screen). **View my code** once you have one.
 - **Save** (heart), **Share**, **Remind me before it ends** / **Stop reminder**.
+- **Offers copied from a bank's page** (the sample has four, for Bank AL Habib's Platinum debit card at Jade Café, Chinatown, Bar BQ Tonight and Marco Polo) say *Unverified*, list the outlets and end date the bank gave, and have an **Open offer** button that takes you to the bank's page. Read it before you go: the bank sets the terms and can change them. There is no code, because those restaurants are not on DealRadar.
 - **Bank card discounts**, when the offer has them: a card lists each bank, credit or debit, the percentage, the most it takes off and the smallest bill that qualifies. For an *extra* discount it also shows what you would pay with that card (for example *You pay Rs 86,449*). A *card-only* offer says the discount applies only when you pay with one of the listed cards. The banks you hold a card from are marked **Your card**.
 - **Compare prices across sellers** when the offer is linked to a product, and **More like this**.
 - **Report a problem** with a reason and optional details. Three open reports pull an offer from public lists until it's checked; reporting
