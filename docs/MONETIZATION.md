@@ -30,9 +30,9 @@ discount, art and end time, so every claim in an ad is one that already passed r
 rejected, suspended) the boost ends and unspent budget goes back to the merchant's balance. An offer that is only paused or in
 re-review simply stops showing until it is live again.
 
-**Where it appears.** Home (at most 4 ads: after the "Card discounts" row, after the collections, inside "Near you" after its third deal, and before the footer) and search results (at most 4:
+**Where it appears.** Home (at most 5 ads, one after every second section: Flash deals, Hot for you, Card discounts, Price drops, each collection and Near you, counted in the order they appear) and search results (at most 4:
 after the 3rd, 8th, 13th and 18th organic result; never first; none if there are fewer than 3 results). Those are full cards. On other
-consumer screens **small one-line strips** (the `Banner` placement) show ads, each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view), Saved (saved and watching tabs) and Me, and one on
+consumer screens **small one-line strips** (the `Banner` placement) show ads, each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view) and Saved (saved and watching tabs), three on Me (after every second settings card), and one on
 Explore's idle page and the Deal Deck (under the top bar, away from the swipe card and its buttons). They are not shown on the codes tab,
 the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
 screens where an ad is distracting, risky (a QR shown at a counter) or aimed at the wrong person (a merchant looking at their own

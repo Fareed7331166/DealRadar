@@ -16,9 +16,15 @@ import kotlin.time.Duration.Companion.hours
 
 /** Placement, frequency and trust rules for ads. Everything here is a plain function of its inputs. */
 object AdPolicy {
-    /** Home carries up to four labelled ad cards between its sections. */
-    const val HOME_MAX = 4
+    /**
+     * Home carries up to five labelled ad cards, one after every [SECTIONS_PER_AD] sections: five is enough for ten sections, which is the
+     * most Home can show (flash deals, hot for you, card discounts, price drops, five collections and near you).
+     */
+    const val HOME_MAX = 5
     const val SEARCH_MAX = 4
+
+    /** On a screen made of sections (Home, Me) an ad follows every this many sections. */
+    const val SECTIONS_PER_AD = 2
 
     /**
      * A banner strip shows ONE ad, and a screen may carry two strips (a second one further down a long page): the strips take the ads in order,
@@ -46,6 +52,17 @@ object AdPolicy {
     const val VIEW_DWELL_MS = 1000L
 
     fun maxFor(p: AdPlacement) = when (p) { AdPlacement.Home -> HOME_MAX; AdPlacement.Search -> SEARCH_MAX; AdPlacement.Banner -> BANNER_MAX }
+
+    /**
+     * Which ad goes after a section: [sectionNumber] counts the sections already shown on the screen, starting at 1 for the first.
+     * After every [SECTIONS_PER_AD]th section the next ad is due, so the answer is that ad's position in the list the screen holds (0 for the
+     * first), or null when no ad is due here or the screen already used its [max] ads. Never before the first pair of sections.
+     */
+    fun adIndexAfterSection(sectionNumber: Int, max: Int): Int? {
+        if (sectionNumber < SECTIONS_PER_AD || sectionNumber % SECTIONS_PER_AD != 0) return null
+        val index = sectionNumber / SECTIONS_PER_AD - 1
+        return if (index < max) index else null
+    }
 
     fun dayKey(now: Instant): String = now.toLocalDateTime(Pkt.zone).date.toString()
 

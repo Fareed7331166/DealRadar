@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.Nearby
 import com.dealradar.domain.logic.Pkt
@@ -125,6 +126,15 @@ fun HomeScreen() {
             return@LazyColumn
         }
 
+        // An ad follows every second section (a section is a headed block of deals: the tiles and the category chips don't count).
+        var sections = 0
+        fun sectionShown() {
+            sections++
+            AdPolicy.adIndexAfterSection(sections, AdPolicy.HOME_MAX)?.let { i ->
+                homeAds.getOrNull(i)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+            }
+        }
+
         item {
             Row(Modifier.padding(horizontal = Sp.l).height(176.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RadarTile(s.radarCount, s.radiusKm, Modifier.weight(1.25f)) { nav.selectTab(Tab.Radar) }
@@ -135,63 +145,74 @@ fun HomeScreen() {
             }
         }
 
-        if (s.flash.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(tr("⚡ Flash deals"), subtitle = tr("Ending within 3 hours"))
-                LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(s.flash, key = { "f" + it.id }) { c -> CompactDealCard(c, now, { nav.openOffer(c.id) }) }
+        if (s.flash.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(tr("⚡ Flash deals"), subtitle = tr("Ending within 3 hours"))
+                    LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(s.flash, key = { "f" + it.id }) { c -> CompactDealCard(c, now, { nav.openOffer(c.id) }) }
+                    }
                 }
             }
+            sectionShown()
         }
 
         item { CategoryRow(s.categories) { nav.push(Route.Search("", it)) } }
 
-        if (s.forYou.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(tr("Hot for you"), subtitle = tr("Ranked by Radar Score"), action = tr("How it works"), onAction = { nav.push(Route.About) })
-                val st = rememberLazyListState()
-                LazyRow(state = st, flingBehavior = rememberSnapFlingBehavior(st), contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(s.forYou, key = { "h" + it.id }) { c -> HeroDealCard(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }) }
+        if (s.forYou.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(tr("Hot for you"), subtitle = tr("Ranked by Radar Score"), action = tr("How it works"), onAction = { nav.push(Route.About) })
+                    val st = rememberLazyListState()
+                    LazyRow(state = st, flingBehavior = rememberSnapFlingBehavior(st), contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(s.forYou, key = { "h" + it.id }) { c -> HeroDealCard(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }) }
+                    }
                 }
             }
+            sectionShown()
         }
 
-        if (s.cardDeals.isNotEmpty()) item {
-            val mine = LocalMyBanks.current
-            val hasMine = s.cardDeals.any { CardOffers.matching(it.offer, mine).isNotEmpty() }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(
-                    tr("💳 Card discounts"),
-                    subtitle = if (hasMine) tr("Deals for the cards you hold come first") else tr("Pay with a bank card and pay less"),
-                    action = tr("See all"), onAction = { nav.push(Route.Search("", null, true)) },
-                )
-                LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(s.cardDeals, key = { "cd" + it.id }) { c -> CardDealCard(c, now, { nav.openOffer(c.id) }) }
+        if (s.cardDeals.isNotEmpty()) {
+            item {
+                val mine = LocalMyBanks.current
+                val hasMine = s.cardDeals.any { CardOffers.matching(it.offer, mine).isNotEmpty() }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(
+                        tr("💳 Card discounts"),
+                        subtitle = if (hasMine) tr("Deals for the cards you hold come first") else tr("Pay with a bank card and pay less"),
+                        action = tr("See all"), onAction = { nav.push(Route.Search("", null, true)) },
+                    )
+                    LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(s.cardDeals, key = { "cd" + it.id }) { c -> CardDealCard(c, now, { nav.openOffer(c.id) }) }
+                    }
                 }
             }
+            sectionShown()
         }
 
-        homeAds.getOrNull(0)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
-
-        if (s.priceDrops.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(tr("Price drops"), subtitle = tr("On things you're watching"), action = tr("Watchlist"), onAction = { nav.selectTab(Tab.Saved) })
-                LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(s.priceDrops, key = { it.item.id }) { d -> DropCard(d) { d.item.productId?.let { p -> nav.push(Route.Compare(p, d.item.refId)) } } }
+        if (s.priceDrops.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(tr("Price drops"), subtitle = tr("On things you're watching"), action = tr("Watchlist"), onAction = { nav.selectTab(Tab.Saved) })
+                    LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(s.priceDrops, key = { it.item.id }) { d -> DropCard(d) { d.item.productId?.let { p -> nav.push(Route.Compare(p, d.item.refId)) } } }
+                    }
                 }
             }
+            sectionShown()
         }
 
-        items(s.collections, key = { "c" + it.id }) { col ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader("${col.glyph}  ${tr(col.title)}", subtitle = tr(col.subtitle))
-                LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(col.deals, key = { col.id + it.id }) { c -> CompactDealCard(c, now, { nav.openOffer(c.id) }) }
+        for (col in s.collections) {
+            item(key = "c" + col.id) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader("${col.glyph}  ${tr(col.title)}", subtitle = tr(col.subtitle))
+                    LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(col.deals, key = { col.id + it.id }) { c -> CompactDealCard(c, now, { nav.openOffer(c.id) }) }
+                    }
                 }
             }
+            sectionShown()
         }
-
-        homeAds.getOrNull(1)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
 
         if (s.nearby.isNotEmpty()) {
             item {
@@ -201,18 +222,11 @@ fun HomeScreen() {
                     action = tr("Radar"), onAction = { nav.selectTab(Tab.Radar) },
                 )
             }
-            items(s.nearby.take(3), key = { "n" + it.id }) { c ->
+            items(s.nearby.take(5), key = { "n" + it.id }) { c ->
                 DealRow(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }, Modifier.padding(horizontal = Sp.l))
             }
-            // the third ad sits inside the "Near you" list, after its third deal
-            homeAds.getOrNull(2)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
-            items(s.nearby.drop(3).take(2), key = { "n" + it.id }) { c ->
-                DealRow(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }, Modifier.padding(horizontal = Sp.l))
-            }
-        } else homeAds.getOrNull(2)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
-
-        // the fourth, last ad, after the deals and before the footer
-        homeAds.getOrNull(3)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+            sectionShown()
+        }
 
         item {
             Column(Modifier.padding(horizontal = Sp.l).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

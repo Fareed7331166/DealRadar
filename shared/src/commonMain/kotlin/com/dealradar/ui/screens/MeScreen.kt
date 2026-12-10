@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.AlertFrequency
 import com.dealradar.domain.model.AppLanguage
@@ -96,6 +97,7 @@ fun MeScreen() {
     val vm = koinVm<SettingsViewModel>()
     // Two strips share one view-model so they never show the same ad.
     val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
+    val bannerAds by bannerVm.state.collectAsState()
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val unread = koinGet<com.dealradar.data.repo.AlertsRepository>().events.collectAsState().value.count { !it.read }
@@ -108,6 +110,15 @@ fun MeScreen() {
     val locationOn = p.locationConsent == LocationConsent.Granted && s.locationPermission == LocationPermission.Granted
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = NavInset), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        // An ad strip follows every second settings card (the account header, the two quick tiles and "Run a business?" aren't cards).
+        // Nothing is added when there is no ad to show, so an empty page leaves no gap.
+        var sections = 0
+        fun cardShown() {
+            sections++
+            AdPolicy.adIndexAfterSection(sections, AdPolicy.BANNER_MAX)?.let { i ->
+                if (bannerAds.visible(emptySet()).getOrNull(i) != null) item(key = "banner-ad-$i") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = i, vm = bannerVm) }
+            }
+        }
         item {
             Column(Modifier.statusBarsPadding().padding(horizontal = Sp.l).padding(top = Sp.s), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(tr("Me"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
@@ -130,7 +141,6 @@ fun MeScreen() {
                 QuickTile(Icons.Rounded.Style, tr("Deal Deck"), tr("Swipe to save"), Modifier.weight(1f)) { nav.push(Route.Deck) }
             }
         }
-        item(key = "banner-ad") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = 0, vm = bannerVm) }
         item {
             DrCard(Modifier.padding(horizontal = Sp.l).fillMaxWidth(), onClick = { nav.push(Route.Merchant) }, padding = PaddingValues(Sp.l)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,6 +169,7 @@ fun MeScreen() {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(1, 3, 5, 10).forEach { km -> DrChip("$km km", p.radiusKm == km, { vm.setRadius(km) }) } }
             }
         } }
+        cardShown()
 
         item { SettingsCard(tr("Interests")) {
             Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,6 +179,7 @@ fun MeScreen() {
                 }
             }
         } }
+        cardShown()
 
         item { SettingsCard(tr("My bank cards")) {
             Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,6 +189,7 @@ fun MeScreen() {
                 }
             }
         } }
+        cardShown()
 
         item { SettingsCard(tr("Notifications")) {
             SettingRow(tr("Price drops"), subtitle = tr("When something you watch gets cheaper"), icon = Icons.Rounded.TrendingDown) { DrSwitch(p.notifyPriceDrop, vm::setNotifyPriceDrop) }
@@ -192,6 +205,7 @@ fun MeScreen() {
             }
             Text(tr("We send at most 4 pushes a day."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, modifier = Modifier.padding(horizontal = Sp.l).padding(bottom = Sp.m))
         } }
+        cardShown()
 
         item { SettingsCard(tr("Appearance")) {
             Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -202,6 +216,7 @@ fun MeScreen() {
                 if (p.language == AppLanguage.Urdu) Text("اردو ترجمہ ابھی ابتدائی ہے اور نظرثانی کا منتظر ہے۔", style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
             }
         } }
+        cardShown()
 
         item { SettingsCard(tr("About & privacy")) {
             SettingRow(tr("How DealRadar works"), subtitle = tr("Ranking, verification and data sources"), icon = Icons.Rounded.Info, onClick = { nav.push(Route.About) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
@@ -213,9 +228,9 @@ fun MeScreen() {
             }
             SettingRow(tr("Delete my data"), subtitle = tr("Your account, and your saved deals, watchlist, codes and settings"), icon = Icons.Rounded.Delete, onClick = { deleteDialog = true }) {}
         } }
+        cardShown()
 
-        // After the settings cards and before the team's corner: never beside a destructive row such as "Delete my data".
-        item(key = "banner-ad-2") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = 1, vm = bannerVm) }
+        // The last strip, if there is one, comes right after the last card and before the team's corner.
         // Admin screens are listed only for a signed-in admin, in every build: nobody becomes an admin by tapping, only by signing in with an admin number.
         // The demo build adds its developer tools for everyone; they change nothing on any server.
         val isAdmin = s.role == "admin"
