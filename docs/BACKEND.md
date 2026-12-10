@@ -47,7 +47,9 @@ app is genuine (Play Integrity on Android; silent push or reCAPTCHA on iOS) befo
   so the app refuses to use one as an owner number.
 - everyone else who signs in is a **consumer**. Anonymous visitors can browse.
 
-The number must be written exactly as Firebase reports it (`+923001234567`, no spaces): `ADMIN_PHONES` and the `users` document names are compared as written. The order the rules apply in, what each role may call, and how to add or remove an admin or merchant are in [PRODUCT_RULES.md §18](PRODUCT_RULES.md).
+**The quickest way to make your own number an admin** is the `set-admin` command, which writes that `users` document for you from your own computer (see "Making yourself an admin" below).
+
+The number must be written exactly as Firebase reports it (`+923001234567`, no spaces): `ADMIN_PHONES` and the `users` document names are compared as written (the `set-admin` command does that conversion for you). The order the rules apply in, what each role may call, and how to add or remove an admin or merchant are in [PRODUCT_RULES.md §18](PRODUCT_RULES.md).
 
 Firestore rules deny every direct read and write from apps, so nobody can promote themselves. Role changes take effect
 within about a minute, and the app shows the new role after the person signs out and in again.
@@ -222,6 +224,20 @@ check it against Pakistani law or Google's current policy text. It is in English
 
 Pages are cached for about 5 minutes in browsers and 15 minutes at Hosting's CDN, so a change can take that long to show.
 
+## Making yourself an admin
+
+Nothing makes anyone an admin until you do it. Besides the `ADMIN_PHONES` setting and adding the `users` document by hand in the console, a command does the second one for you, from your own computer, with the same credentials as `seed-demo`:
+
+```bash
+export FIREBASE_PROJECT_ID=your-project-id
+export GOOGLE_APPLICATION_CREDENTIALS=/full/path/to/service-account-key.json   # kept outside the repository
+./gradlew :server:run --args="set-admin 03001234567"       # from the packaged server: dealradar-server set-admin 03001234567
+```
+
+Write the number the way you like (`03001234567`, `+92 300 1234567`, `923001234567`): it is turned into `+923001234567` and written as the document `users/+923001234567` with `role` = `admin`. Where quoting arguments is awkward (PowerShell, for one), put the number in the `ADMIN_PHONE` environment variable and run `./gradlew :server:run --args=set-admin`. A running server picks the change up within about a minute and needs no restart; sign in to the app with that number (a real SMS code on a live project). If the app still treats you as an ordinary user, sign out and in again.
+
+Exit codes: `0` the number is now an admin (or already was; running it twice is harmless); `1` Firestore could not be reached; `2` the number is a **merchant** in `users` and nothing was written, because an admin cannot also sign in as that merchant, so it would take its merchant access away (add `--force` if you mean it); `3` no number was given, or it is not a Pakistani mobile number. It never touches any other number and keeps any other fields on the document. To remove admin rights, delete the document in the Firebase console (Firestore Database → `users`) or set `role` to `consumer`. It is the same write you could make by hand, so anyone who can run it already has write access to your Firestore.
+
 ## Putting data in
 
 The server starts with whatever Firestore holds. A new project is empty. Four ways in:
@@ -383,13 +399,13 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **82 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 72 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **88 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 77 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **10 of the 82 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **11 of the 88 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 81 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 87 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
 - **268 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).

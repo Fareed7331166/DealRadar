@@ -17,7 +17,7 @@
 
 ```bash
 ./gradlew :core:desktopTest                 # logic, repositories, view-models (268 tests)
-./gradlew :server:test                      # the real backend (72 tests; 9 of them need the Firebase emulators and are skipped without them)
+./gradlew :server:test                      # the real backend (88 tests; 11 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
@@ -40,7 +40,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 ./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app   # needs androidApp/google-services.json
 ```
 
-The demo build has **no admin account**, so this is also how you try the admin screens: put your own number (`+92...`, no spaces) in `ADMIN_PHONES` instead of `+923009990000` and sign in with it against that server.
+The demo build has **no admin account**, so this is also how you try the admin screens: put your own number (`+92...`, no spaces) in `ADMIN_PHONES` instead of `+923009990000` and sign in with it against that server. Against a real Firestore, `./gradlew :server:run --args="set-admin 03001234567"` makes a number an admin (see [BACKEND.md](BACKEND.md) "Making yourself an admin").
 
 `./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in"). `./gradlew :server:run --args=seed-demo-ads` then adds eight made-up sponsored campaigns (and made-up wallet money) to a database that already holds the catalogue, so merchants' ads show on your own server; it refuses if ads or wallet entries already exist (staging only).
 
@@ -87,7 +87,7 @@ shared/                     Compose Multiplatform UI
 
 server/                     The real backend (JVM): Ktor + Netty, Firebase Admin SDK, Firestore
   src/main/kotlin/com/dealradar/server/    App.kt (routes), Auth.kt (token check, roles), Persistence.kt (PersistentEngine, DocStore),
-                                           FirestoreStores.kt, Main.kt (wiring, shutdown, the seed-demo and seed-demo-ads commands), DemoSeeding.kt, ServerConfig.kt, Ids.kt,
+                                           FirestoreStores.kt, Main.kt (wiring, shutdown, the seed-demo, seed-demo-ads and set-admin commands), DemoSeeding.kt, AdminCommand.kt, ServerConfig.kt, Ids.kt,
                                            LegalPages.kt (the privacy policy and web delete page; their HTML, CSS and JS are in src/main/resources/web)
   src/test/kotlin/com/dealradar/server/    contract, persistence, real-HTTP, production-mode and emulator tests
 
