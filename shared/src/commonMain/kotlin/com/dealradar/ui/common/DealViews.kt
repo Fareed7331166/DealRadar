@@ -162,6 +162,7 @@ fun sourceLabel(t: SourceType): String = when (t) {
     SourceType.PartnerFeed -> tr("Partner price feed")
     SourceType.AffiliateApi -> tr("Affiliate listing")
     SourceType.Editorial -> tr("Checked by our team")
+    SourceType.WebPage -> tr("Copied from a web page")
 }
 
 // ---------------------------------------------------------------------------------------------------------------

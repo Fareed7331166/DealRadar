@@ -2,14 +2,22 @@ package com.dealradar
 
 import com.dealradar.data.remote.SeedData
 import com.dealradar.domain.logic.DraftField
+import com.dealradar.domain.logic.OfferRules
 import com.dealradar.domain.logic.OfferValidator
+import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.Discount
+import com.dealradar.domain.model.Money
+import com.dealradar.domain.model.SourceType
+import com.dealradar.domain.model.VerificationStatus
 import com.dealradar.domain.model.toDraftInput
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.SellerKind
 import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The made-up Lahore catalogue that fills the demo build and, with `seed-demo`, a new Firestore: it must hang together. */
@@ -78,5 +86,44 @@ class SampleCatalogueTests {
             assertTrue(errors.isEmpty(), "${o.id}: ${errors.map { it.message }}")
             if (o.cardOnly) assertEquals((o.discount as Discount.Percent).percent, o.cardOffers.maxOf { it.percent }, "${o.id}: a card-only offer's headline is its card discount")
         }
+    }
+
+    /**
+     * The four real restaurants copied from Bank AL Habib's own pages. They must say where they came from, claim nothing the page
+     * did not (no rating, no branches, no saves), link to that page, and stop being live on the date the bank printed. The clock is
+     * fixed so this does not turn into a time bomb once those dates pass.
+     */
+    @Test fun theBankSiteRestaurantsAreDatedUnverifiedAndLinkToTheBanksOwnPage() {
+        val december = Instant.parse("2026-12-11T10:00:00Z")
+        val s = SeedData.build(december)
+        val web = s.offers.filter { it.source.reference.startsWith("web:") }
+        // id to (percent, most off in rupees, last live day)
+        val expected = mapOf(
+            "o_bank_jade" to Triple(30, 3_000L, "2027-02-28T18:59:00Z"), "o_bank_chinatown" to Triple(30, 3_000L, "2027-02-28T18:59:00Z"),
+            "o_bank_barbq" to Triple(15, 1_500L, "2027-01-31T18:59:00Z"), "o_bank_marcopolo" to Triple(30, 3_000L, "2027-05-31T18:59:00Z"),
+        )
+        assertEquals(expected.keys, web.map { it.id }.toSet())
+        for (o in web) {
+            val (percent, cap, ends) = expected.getValue(o.id)
+            val url = o.source.reference.removePrefix("web:")
+            assertTrue(url.startsWith("https://www.bankalhabib.com/discounts-platinum/"), "${o.id}: the source is the bank's own page")
+            assertEquals(url, o.affiliateUrl, "${o.id}: “Open offer” goes to that page")
+            assertEquals(SourceType.WebPage, o.source.type); assertEquals(VerificationStatus.Unverified, o.source.verification)
+            assertTrue(o.source.checkedAt <= december, "${o.id}: never checked in the future")
+            assertTrue(o.branchIds.isEmpty() && o.saves == 0 && o.views == 0, "${o.id}: no branches, saves or views were invented")
+            assertTrue(o.cardOnly && o.cardOffers.size == 1)
+            val card = o.cardOffers.single()
+            assertEquals("Bank Al Habib", card.bank); assertEquals(CardKind.Debit, card.kind)
+            assertEquals(percent, card.percent); assertEquals(Money.rupees(cap), card.maxOff); assertEquals(percent, (o.discount as Discount.Percent).percent)
+            assertEquals(Instant.parse(ends), o.expiresAt)
+            assertTrue(OfferRules.isPublic(o, december), "${o.id}: live in December")
+            assertFalse(OfferRules.isPublic(o, Instant.parse(ends) + kotlin.time.Duration.parse("1m")), "${o.id}: over after the bank's end date")
+            assertTrue(o.terms.conditions.any { it.startsWith("Valid until") } && o.terms.conditions.any { it.contains("DealRadar has not checked") })
+            val m = s.merchants.single { it.id == o.merchantId }
+            assertTrue(m.ratingTenths == null && m.phone == null && !m.verified, "${o.id}: the restaurant has no invented rating, phone or tick")
+        }
+        // and a clock earlier than the day the page was read still shows a sensible "checked" time
+        val early = Instant.parse("2026-12-08T10:00:00Z")
+        assertTrue(SeedData.build(early).offers.filter { it.source.reference.startsWith("web:") }.all { it.source.checkedAt < early })
     }
 }

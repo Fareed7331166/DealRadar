@@ -86,6 +86,8 @@ enum class SourceType(val label: String) {
     PartnerFeed("Partner price feed"),
     AffiliateApi("Affiliate API"),
     Editorial("Checked by DealRadar team"),
+    /** Copied from a public web page (a bank's discount page, say). Nobody at DealRadar checked it with the business. */
+    WebPage("Copied from a public web page"),
 }
 
 /** `Verified` is shown only after an explicit review (see [SourceInfo.reviewedAt]). */

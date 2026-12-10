@@ -27,7 +27,11 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/** Everything the mock backend serves. All merchants/products are fictional; times are relative to `now`. */
+/**
+ * Everything the mock backend serves. The merchants, branches, products and prices are fictional and their times are
+ * relative to `now`. The one exception is `SeedData.bankSiteOffers`: four real Lahore restaurants whose card discounts were
+ * copied from a bank's own web page, with that page as the source, the date it was read and fixed end dates.
+ */
 class SeedState(
     var merchants: List<Merchant>,
     var branches: List<Branch>,
@@ -69,6 +73,12 @@ object SeedData {
         Merchant("m_loft", "Home Loft", Category.Home, "Soft furnishings & tableware", false, 9, 40, null),
         Merchant("m_kulfa", "Kulfa Corner", Category.Food, "Falooda, kulfi & Lahori sweets", true, 10, 48, null),
         Merchant("m_wrap", "Wrap Republic", Category.Food, "Wraps, rolls & loaded fries", false, 11, 42, null),
+        // Real restaurants (see bankSiteOffers): no rating, no phone, not verified. They have no branches here because the offer
+        // lists the outlets the bank names and links to the bank's page, instead of giving a DealRadar code.
+        Merchant("m_web_jade", "Jade Café", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 1, null, null),
+        Merchant("m_web_chinatown", "Chinatown", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 4, null, null),
+        Merchant("m_web_barbq", "Bar BQ Tonight", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 6, null, null),
+        Merchant("m_web_marcopolo", "Marco Polo (Pearl-Continental Lahore)", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 9, null, null),
     )
 
     private fun branches() = listOf(
@@ -105,22 +115,25 @@ object SeedData {
         sponsored: Boolean = false, affiliate: String? = null, productId: String? = null,
         state: OfferState = OfferState.Active, minSpend: Long? = null, startedHoursAgo: Int = 30,
         views: Int = saves * 14, flags: Int = 0, note: String? = null,
+        ref: String? = null, checkedOn: Instant? = null, endsAt: Instant? = null,
     ): Offer {
-        val checked = now - checkedMinAgo.minutes
+        // checkedOn is a real date (the day a web page was read). A clock earlier than that, as in the tests, reads "just now".
+        val checked = checkedOn?.let { minOf(it, now - 1.minutes) } ?: (now - checkedMinAgo.minutes)
         return Offer(
             id = id, title = title, subtitle = sub, merchantId = m, branchIds = b, category = c, discount = d,
             originalPrice = orig?.let(Money::rupees), offerPrice = price?.let(Money::rupees),
             terms = OfferTerms(conds, steps, minSpend?.let(Money::rupees)),
             source = SourceInfo(
-                type = src, reference = when (src) {
+                type = src, reference = ref ?: when (src) {
                     SourceType.MerchantSubmitted -> "merchant:$m"; SourceType.Editorial -> "editor:lahore-desk"
                     SourceType.PartnerFeed -> "feed:partner-$m"; SourceType.AffiliateApi -> "affiliate:$m"
+                    SourceType.WebPage -> "web:$m"   // a real page always passes its own `ref`
                 },
-                checkedAt = checked, updatedAt = checked - 2.hours, verification = ver,
+                checkedAt = checked, updatedAt = if (checkedOn != null) checked else checked - 2.hours, verification = ver,
                 reviewedAt = if (ver == VerificationStatus.Verified) checked - 1.hours else null,
                 reviewedBy = if (ver == VerificationStatus.Verified) "DealRadar review team" else null,
             ),
-            startsAt = now - startedHoursAgo.hours, expiresAt = now + (hoursLeft * 60).toInt().minutes,
+            startsAt = now - startedHoursAgo.hours, expiresAt = endsAt ?: (now + (hoursLeft * 60).toInt().minutes),
             state = state, sponsored = sponsored, affiliateUrl = affiliate, productId = productId,
             saves = saves, views = views, flagCount = flags, reviewNote = note,
             art = art(palette, glyph), tags = tags,
@@ -136,6 +149,7 @@ object SeedData {
     /**
      * Bank-card discounts on some of the sample offers. These are MADE UP, like everything in the sample catalogue: the bank
      * names are real because the app's bank list is, but no bank offers these deals. Do not seed this into a real, public database.
+     * (The four restaurants in `bankSiteOffers` are the exception: those were copied from a bank's web page.)
      * Triple = the card discounts, whether the offer is only for those cards, and a new title when the old one wouldn't say so.
      */
     private fun withCardOffers(list: List<Offer>): List<Offer> {
@@ -375,7 +389,52 @@ object SeedData {
             o(now, "o_wrap_flagged", "m_wrap", listOf("b_wrap_gt"), Category.Food, "Unlimited wraps for Rs 499", "Reported as not honoured",
                 Discount.FixedPrice(Money.rupees(499)), 1500, 499, 40.0, 60, MS, U, 12, "wrap", 11, listOf("wrap", "unlimited"),
                 listOf("While stocks last"), flags = 3, state = OfferState.Active),
-        ))
+        )) + bankSiteOffers(now)
+    }
+
+    /**
+     * Four real Lahore restaurants and the card discount Bank AL Habib lists for each on its own "Platinum Debit Card Discounts"
+     * pages (www.bankalhabib.com/discounts-platinum/...). They were read on 10 December 2026, so each one carries that page as its
+     * source (type `WebPage`, which the app labels "Copied from a web page", never "Checked by our team"), `Unverified`, no saves or views, and the end date the bank prints; they stop being live on their own after it.
+     * Only offers whose page gave a percentage, a cap, an end date and a Lahore outlet are here. Nothing is guessed: there is no
+     * rating, no opening hours and no coordinates, so the offers have no branches and the outlets are named in the conditions.
+     * "Open offer" takes the shopper to the bank's page, because a restaurant that is not on DealRadar cannot confirm a code.
+     * These are a snapshot, not a feed: the bank can change or withdraw them at any time.
+     */
+    private fun bankSiteOffers(now: Instant): List<Offer> {
+        val read = Instant.parse("2026-12-10T00:00:00Z")   // the day (10 December 2026); the time of day was not recorded
+        val page = "https://www.bankalhabib.com/discounts-platinum/"
+        val card = "Bank AL Habib Platinum debit card"
+        val steps = listOf(
+            "Pay with your $card at the restaurant.",
+            "Ask for the card discount before you pay. If the bank requires a card-machine (POS) payment, don't pay in cash.",
+            "Tap “Open offer” to read the bank's current terms before you go.",
+        )
+        fun rs(n: Long) = if (n >= 1000) "${n / 1000},${(n % 1000).toString().padStart(3, '0')}" else "$n"
+        fun offer(
+            id: String, merchant: String, slug: String, name: String, percent: Int, cap: Long, until: String, endsAt: String,
+            outlets: String, palette: Int, extra: List<String> = emptyList(),
+        ): Offer = o(
+            now, id, merchant, emptyList(), Category.Food, "$percent% off at $name with a Bank AL Habib Platinum debit card",
+            "Up to Rs ${rs(cap)} off · until $until", Discount.Percent(percent), null, null, 0.0, 0,
+            SourceType.WebPage, VerificationStatus.Unverified, 0, "plate", palette,
+            listOf("dining", "restaurant", "bank al habib", "platinum", "debit card"),
+            listOf("$card only", "The bank takes off at most Rs ${rs(cap)}", "Valid until $until", outlets) + extra +
+                "Set by the bank, which may change or withdraw it. DealRadar has not checked it with the bank or the restaurant.",
+            steps, affiliate = "$page$slug", ref = "web:$page$slug", checkedOn = read, endsAt = Instant.parse(endsAt),
+        ).copy(cardOffers = listOf(CardOffer("Bank Al Habib", CardKind.Debit, percent, Money.rupees(cap), null)), cardOnly = true)
+
+        return listOf(
+            offer("o_bank_jade", "m_web_jade", "jade_cafe", "Jade Café", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlets the bank lists in Lahore: Packages Mall (Shop 1021, first floor, Walton Road), Emporium Mall (Abdul Haque Road, Johar Town) and MM Alam Road, Gulberg III", 1),
+            offer("o_bank_chinatown", "m_web_chinatown", "chinatown", "Chinatown", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlets the bank lists in Lahore: Packages Mall (Shop 1021, first floor, Walton Road), Emporium Mall (Abdul Haque Road, Johar Town) and an address in Gulberg III", 4),
+            offer("o_bank_barbq", "m_web_barbq", "bar_bq_tonight", "Bar BQ Tonight", 15, 1_500, "31 January 2027", "2027-01-31T18:59:00Z",
+                "Outlet the bank lists in Lahore: Emporium Mall, Johar Town. Its page may name others", 6),
+            offer("o_bank_marcopolo", "m_web_marcopolo", "marco_polo", "Marco Polo", 30, 3_000, "31 May 2027", "2027-05-31T18:59:00Z",
+                "Pearl-Continental Lahore (the bank's page says Pearl-Continental hotels only)", 9,
+                extra = listOf("Card-machine (POS) payments only", "At most four transactions a calendar month, and not with other promotions")),
+        )
     }
 
     // ------------------------------------------------------------------------------------------------ products
