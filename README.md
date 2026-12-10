@@ -11,7 +11,7 @@ It can also run against a **real backend**: the `:server` module (Ktor on Cloud 
 [docs/BACKEND.md](docs/BACKEND.md) for what you must set up and what is untested.
 
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
-> and tested (257 core tests and 72 server tests, 0 failures; 9 of the server tests need the Firebase emulators); the Compose UI is
+> and tested (258 core tests and 73 server tests, 0 failures; 9 of the server tests need the Firebase emulators); the Compose UI is
 > type-checked but has **never been run**; the Android and iOS projects, including their Firebase code, are written but have
 > **never been built**; the real backend has run only against the Firebase emulators, never a live Firebase project.
 
@@ -24,8 +24,8 @@ SDK or macOS. That decides what could be checked:
 
 | Part | State | Evidence |
 |---|---|---|
-| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 257 tests, 0 failures |
-| `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 72 tests, 0 failures (63 run anywhere; the other 9 need the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
+| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 258 tests, 0 failures |
+| `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 73 tests, 0 failures (64 run anywhere; the other 9 need the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
 | Firebase phone sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, the Swift bridge and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity and APNs are untested |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
@@ -110,8 +110,8 @@ Added on top:
   with a suggested alert target.
 - **Transparent Radar Score** with its five components shown (discount depth, verification, freshness, closeness, popularity), and *honest-discount* rules (a headline "% off" is shown only when it can
   be derived honestly; sponsored listings are labelled and never boosted).
-- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots (cards on Home and in search, plus a small one-line strip on
-  offer detail, Radar, Saved, Alerts, Compare and Me), from a
+- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots (cards on Home and in search, plus small one-line strips on
+  Explore, offer detail, Radar, Saved, Alerts, Compare, Me and the Deal Deck, up to four cards on Home and in search), from a
   prepaid ad balance (CPM or CPC, budget, daily limit, pause/stop with unused budget returned). Ads are contextual only (city,
   search words, category), never change ranking or the Radar Score, and can be hidden. An admin revenue screen separates
   earned revenue from cash held for merchants. **Payments are mocked**; [docs/MONETIZATION.md](docs/MONETIZATION.md) explains how to
@@ -169,13 +169,13 @@ androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host
 
 ### Tests
 
-**`:core` (257).** 195 in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API; 31 cover merchant and product creation, editing, suspension and deletion; 11 cover the admin activity log and server-side account deletion; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
+**`:core` (258).** 195 in `commonTest` (pure logic; 34 of them cover the ad rules and the ad API; 31 cover merchant and product creation, editing, suspension and deletion; 11 cover the admin activity log and server-side account deletion; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
 alert evaluator, price insight, offer validation, QR encoder, the food pictures (every drawing well-formed, the right dish picked from a title, look-alike words not matched), bank-card discounts and the Home and Trending card rows, who may call which route (every route of the shared URL table called as a visitor, a shopper, a merchant and an admin), and the `/v1` API contract (rate limits, merchant lifecycle,
-single-use codes, OTP). 62 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
+single-use codes, OTP). 63 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
 expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,
 sign-in, onboarding, account deletion, merchant editor → admin approval, cashier redeem, ads: hide / daily cap / offline queue, boost → wallet → launch, revenue report, the merchant and product forms and their edit and delete screens, the activity log screen, deleting an account with the server first), live mode (manual payments, sign-out, the policy links), the Home and Trending card rows, and app startup (plus one preview exporter for the food pictures that does nothing unless you ask it to).
 
-**`:server` (72).** The whole API through the app's own client, roles and auth failures, persistence and rollback (including edits and deletes surviving a restart), production rules, a real Netty server over TCP, the privacy policy and delete page (15: what they say, escaping, headers, what is missing when unconfigured), how a phone number becomes a role (9), the `seed-demo` command (4), and 9 tests against the
+**`:server` (73).** The whole API through the app's own client, roles and auth failures, persistence and rollback (including edits and deletes surviving a restart), production rules, a real Netty server over TCP, the privacy policy and delete page (15: what they say, escaping, headers, what is missing when unconfigured), how a phone number becomes a role (9), the `seed-demo` command (4), and 9 tests against the
 Firebase Auth and Firestore emulators (skipped unless `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` are set). Details in [docs/TESTING.md](docs/TESTING.md).
 
 ---

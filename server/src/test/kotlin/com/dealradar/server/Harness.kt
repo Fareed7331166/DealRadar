@@ -39,12 +39,12 @@ fun demoSnapshot(): EngineSnapshot =
     BackendEngine({ Clock.System.now() }, SeedData.build(Clock.System.now()), EngineConfig.Production, ::randomId).snapshot()
 
 /** A real server's engine + persistence + users, wired like Main.kt but with an in-memory (or emulator) database. */
-class Harness(val store: DocStore = InMemoryDocStore(), private val seed: Boolean = true, flushMs: Long = 25) {
+class Harness(val store: DocStore = InMemoryDocStore(), private val seed: Boolean = true, flushMs: Long = 25, extraMerchants: Map<String, String> = emptyMap()) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val engine = BackendEngine({ Clock.System.now() }, SeedData.empty(), EngineConfig.Production, ::randomId, secure.asKotlinRandom())
     val persistent = PersistentEngine(engine, store, flushMs)
     val users = ResolvedUsers(
-        StaticUserDirectory(mapOf(MERCHANT to UserRecord(Principal.Role.Merchant, "m_karahi"))), setOf(ADMIN),
+        StaticUserDirectory(mapOf(MERCHANT to UserRecord(Principal.Role.Merchant, "m_karahi")) + extraMerchants.mapValues { (_, id) -> UserRecord(Principal.Role.Merchant, id) }), setOf(ADMIN),
         merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )

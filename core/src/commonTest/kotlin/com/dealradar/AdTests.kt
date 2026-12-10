@@ -76,11 +76,15 @@ class AdRulesTests {
         assertEquals(emptyList(), AdPolicy.searchSlots(0, 2))
         assertEquals(emptyList(), AdPolicy.searchSlots(2, 2), "fewer than 3 results: no ads")
         assertEquals(listOf(3), AdPolicy.searchSlots(3, 2))
-        assertEquals(listOf(3), AdPolicy.searchSlots(10, 2), "second slot needs 11 organic results before it")
-        assertEquals(listOf(3, 11), AdPolicy.searchSlots(11, 2))
-        assertEquals(listOf(3, 11), AdPolicy.searchSlots(40, 5), "never more than the placement allows")
+        assertEquals(listOf(3), AdPolicy.searchSlots(7, 2), "second slot needs 8 organic results before it")
+        assertEquals(listOf(3, 8), AdPolicy.searchSlots(8, 2))
+        assertEquals(listOf(3, 8), AdPolicy.searchSlots(12, 4), "third slot needs 13 organic results before it")
+        assertEquals(listOf(3, 8, 13), AdPolicy.searchSlots(13, 4))
+        assertEquals(listOf(3, 8, 13, 18), AdPolicy.searchSlots(40, 9), "never more than the placement allows")
+        assertEquals(AdPolicy.SEARCH_MAX, AdPolicy.searchSlots(40, 9).size)
         assertEquals(emptyList(), AdPolicy.searchSlots(40, 0))
-        assertTrue(AdPolicy.searchSlots(40, 2).none { it == 0 }, "never first")
+        assertTrue(AdPolicy.searchSlots(40, 4).none { it == 0 }, "never first")
+        assertTrue(AdPolicy.searchSlots(40, 4).zipWithNext().all { (a, b) -> b - a >= AdPolicy.SEARCH_EVERY }, "ads are never closer together than the spacing")
     }
 
     // ---- pricing ---------------------------------------------------------------------------------------------------
@@ -170,9 +174,10 @@ class AdRulesTests {
         val cs = listOf(
             camp("brew1", "m_brew", "o_brew_bogo", bid = rs(300)), camp("brew2", "m_brew", "o_brew_cold", bid = rs(200)),
             camp("tech", "m_technest", "o_tech_pods"), camp("kulfa", "m_kulfa", "o_kulfa_falooda"),
+            camp("slice", "m_slice", "o_slice_combo"), camp("smash", "m_smash", "o_smash_double"), camp("threads", "m_threads", "o_threads_lawn"),
         )
-        val got = pick(cs)
-        assertEquals(AdPolicy.HOME_MAX, got.size)
+        val got = pick(cs, req(max = 9))
+        assertEquals(AdPolicy.HOME_MAX, got.size, "six merchants are eligible but Home takes only its limit")
         assertEquals(1, got.count { it.startsWith("brew") }.coerceAtMost(1))
         assertEquals(got.size, got.map { id -> cs.first { it.id == id }.merchantId }.toSet().size, "never two ads from one merchant")
         assertEquals(1, pick(cs, req(max = 1)).size)
@@ -181,7 +186,10 @@ class AdRulesTests {
     }
 
     @Test fun aBannerOffersTwoCandidatesSoAScreenCanSkipARepeat() {
-        val cs = listOf(camp("brew", "m_brew", "o_brew_bogo"), camp("tech", "m_technest", "o_tech_pods"), camp("kulfa", "m_kulfa", "o_kulfa_falooda"))
+        val cs = listOf(
+            camp("brew", "m_brew", "o_brew_bogo"), camp("tech", "m_technest", "o_tech_pods"), camp("kulfa", "m_kulfa", "o_kulfa_falooda"),
+            camp("slice", "m_slice", "o_slice_combo"), camp("smash", "m_smash", "o_smash_double"),
+        )
         assertEquals(AdPolicy.BANNER_MAX, pick(cs, req(AdPlacement.Banner, max = 9)).size, "max is capped by the placement")
         assertEquals(1, pick(cs, req(AdPlacement.Banner, max = 1)).size)
         val top = pick(cs, req(AdPlacement.Banner, max = 9))
@@ -224,10 +232,11 @@ class AdApiTests {
 
     // ---- delivery --------------------------------------------------------------------------------------------------------
 
-    @Test fun homeShowsAtMostTwoDistinctLiveAdsFromDifferentMerchants() = runTest {
-        val ads = api.decideAds(AdRequest(AdPlacement.Home)).ads
-        assertEquals(AdPolicy.HOME_MAX, ads.size)
-        assertEquals(2, ads.map { it.offer.merchantId }.toSet().size)
+    @Test fun homeShowsUpToItsLimitOfDistinctLiveAdsFromDifferentMerchants() = runTest {
+        assertEquals(2, api.decideAds(AdRequest(AdPlacement.Home)).ads.size, "a request that names no limit gets the conservative default of two")
+        val ads = api.decideAds(AdRequest(AdPlacement.Home, max = 9)).ads
+        assertEquals(AdPolicy.HOME_MAX, ads.size, "eight demo campaigns are live, but the server never returns more than the placement allows")
+        assertEquals(ads.size, ads.map { it.offer.merchantId }.toSet().size, "never two ads from one merchant")
         assertTrue(ads.all { OfferRules.isPublic(it.offer, NOW) })
         assertTrue(ads.all { it.id.isNotBlank() && it.campaignId.isNotBlank() })
         assertEquals(emptyList(), api.decideAds(AdRequest(AdPlacement.Home, city = "karachi")).ads, "no ads in unlaunched cities")

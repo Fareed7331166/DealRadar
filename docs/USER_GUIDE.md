@@ -41,14 +41,14 @@ Food offers show a **picture of the dish** (a pizza on a pizza deal, a burger on
 
 ## Ads
 
-Some deals are paid promotions. They appear in their own spots on Home and after the 3rd and 11th result in search, always marked **Ad**
+Some deals are paid promotions. They appear in their own spots on Home (up to four) and after the 3rd, 8th, 13th and 18th result in search, always marked **Ad**
 with "Sponsored by {merchant}". They show the same Radar Score as any deal and never change how other deals are ranked. Tap **⋮ → Why this
 ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this device). Ads are chosen from your city, your search words and the
 category filters only. An ad that fails to load is simply absent.
 
-Offer detail, Radar, Saved (saved and watching), Alerts, Compare and Me also carry a **small one-line strip** with the same **Ad** label,
-the merchant's name and the same ⋮ menu. It never advertises the offer you are looking at, and there is none on the codes tab, the Deal
-Deck, your pass, sign-in, or any merchant or admin screen.
+Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Compare, Me and the Deal Deck also carry **small one-line strips** (two on most of them) with the same **Ad** label,
+the merchant's name and the same ⋮ menu. Two strips on one screen never show the same ad. A strip never advertises the offer you are looking at, and there is none on the codes tab,
+your pass, sign-in, or any merchant or admin screen.
 
 ## Offer detail
 

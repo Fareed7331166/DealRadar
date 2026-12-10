@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.AlertFrequency
 import com.dealradar.domain.model.AppLanguage
 import com.dealradar.domain.model.Banks
@@ -66,6 +67,7 @@ import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.LocationConsent
 import com.dealradar.domain.model.ThemeMode
 import com.dealradar.platform.LocationPermission
+import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
 import com.dealradar.presentation.SettingsViewModel
@@ -92,6 +94,8 @@ import com.dealradar.ui.theme.categoryIcon
 @Composable
 fun MeScreen() {
     val vm = koinVm<SettingsViewModel>()
+    // Two strips share one view-model so they never show the same ad.
+    val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val unread = koinGet<com.dealradar.data.repo.AlertsRepository>().events.collectAsState().value.count { !it.read }
@@ -126,7 +130,7 @@ fun MeScreen() {
                 QuickTile(Icons.Rounded.Style, tr("Deal Deck"), tr("Swipe to save"), Modifier.weight(1f)) { nav.push(Route.Deck) }
             }
         }
-        item(key = "banner-ad") { BannerAd(Modifier.padding(horizontal = Sp.l)) }
+        item(key = "banner-ad") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = 0, vm = bannerVm) }
         item {
             DrCard(Modifier.padding(horizontal = Sp.l).fillMaxWidth(), onClick = { nav.push(Route.Merchant) }, padding = PaddingValues(Sp.l)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,6 +214,8 @@ fun MeScreen() {
             SettingRow(tr("Delete my data"), subtitle = tr("Your account, and your saved deals, watchlist, codes and settings"), icon = Icons.Rounded.Delete, onClick = { deleteDialog = true }) {}
         } }
 
+        // After the settings cards and before the team's corner: never beside a destructive row such as "Delete my data".
+        item(key = "banner-ad-2") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = 1, vm = bannerVm) }
         // Against a real backend this is the team's corner: nobody else is shown admin screens, and there are no demo controls.
         if (demoMode || s.role == "admin") item { SettingsCard(if (demoMode) tr("Demo tools") else tr("DealRadar team")) {
             if (demoMode) {

@@ -324,6 +324,10 @@ class AdServer(private val clock: () -> Instant, private val s: SeedState, priva
             Triple("o_tech_pods", BidModel.Cpc, Money.rupees(18)),
             Triple("o_kulfa_falooda", BidModel.Cpm, Money.rupees(180)),
             Triple("o_arcade_tokens", BidModel.Cpc, Money.rupees(12)),
+            Triple("o_slice_combo", BidModel.Cpm, Money.rupees(220)),
+            Triple("o_smash_double", BidModel.Cpc, Money.rupees(15)),
+            Triple("o_threads_lawn", BidModel.Cpm, Money.rupees(200)),
+            Triple("o_fit_month", BidModel.Cpc, Money.rupees(14)),
         ).forEach { (offerId, model, bid) ->
             val o: Offer = offer(offerId) ?: return@forEach
             val budget = Money.rupees(2500)

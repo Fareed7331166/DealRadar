@@ -16,18 +16,20 @@ import kotlin.time.Duration.Companion.hours
 
 /** Placement, frequency and trust rules for ads. Everything here is a plain function of its inputs. */
 object AdPolicy {
-    const val HOME_MAX = 2
-    const val SEARCH_MAX = 2
+    /** Home carries up to four labelled ad cards between its sections. */
+    const val HOME_MAX = 4
+    const val SEARCH_MAX = 4
 
     /**
-     * A banner strip shows ONE ad. The server offers up to two candidates so a screen can skip one that repeats an offer it already
-     * shows (the detail page of that very offer, for instance) and still have something to display.
+     * A banner strip shows ONE ad, and a screen may carry two strips (a second one further down a long page): the strips take the ads in order,
+     * so no ad appears twice on a screen. The server offers up to four candidates so a screen can also skip one that repeats an offer it
+     * already shows (the detail page of that very offer, for instance) and still have something to display.
      */
-    const val BANNER_MAX = 2
+    const val BANNER_MAX = 4
 
     /** In search results the first ad goes after this many organic results, then one every [SEARCH_EVERY]. */
     const val SEARCH_FIRST_AFTER = 3
-    const val SEARCH_EVERY = 8
+    const val SEARCH_EVERY = 5
 
     /** Fewer organic results than this and the page carries no ads at all. */
     const val MIN_RESULTS_FOR_ADS = 3

@@ -193,6 +193,8 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.trendingCards, key = { "tc" + it.id }) { c -> CardDealCard(c, now, { nav.openOffer(c.id) }) } }
                     }
                 }
+                // an ad strip between the trending rows and the product comparisons (never for a deal already in the trending row)
+                item("banner-ad") { BannerAd(organic = remember(s.trendingCards) { s.trendingCards.map { it.id }.toSet() }) }
                 if (s.products.isNotEmpty()) item("compare") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr("Compare prices"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)

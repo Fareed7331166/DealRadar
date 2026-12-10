@@ -109,7 +109,7 @@ class AdsPresentationTests {
         val env = Env(); env.sync()
         val vm = env.vm<AdsViewModel>(backgroundScope, AdPlacement.Banner)
         val s = vm.state.first { it.loaded && it.ads.isNotEmpty() }
-        assertEquals(AdPolicy.BANNER_MAX, s.ads.size, "two candidates, one is shown")
+        assertEquals(AdPolicy.BANNER_MAX, s.ads.size, "the server offers its limit of candidates and the screen's strips pick from them")
         val onScreen = s.ads.first().offer.id        // e.g. the detail page of that very offer
         val shown = s.visible(setOf(onScreen)).firstOrNull()
         assertTrue(shown != null && shown.offer.id != onScreen, "the screen still gets an ad, just not a repeat")
@@ -118,6 +118,22 @@ class AdsPresentationTests {
         vm.tapped(shown)
         vm.hide(shown)
         assertTrue(shown.campaignId in env.get<AdsRepository>().hiddenIds())
+    }
+
+    @Test fun twoStripsOnOneScreenShowDifferentAdsFromDifferentMerchantsAndNeverARepeatOfTheScreen() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        val vm = env.vm<AdsViewModel>(backgroundScope, AdPlacement.Banner)       // one view-model shared by the screen's strips, as the screens do
+        val s = vm.state.first { it.loaded && it.ads.isNotEmpty() }
+        val onScreen = s.ads.take(1).map { it.offer.id }.toSet()                  // e.g. an organic card with the same offer
+        val strips = s.visible(onScreen)
+        val a = strips.getOrNull(0); val b = strips.getOrNull(1)
+        assertTrue(a != null && b != null, "a screen with two strips gets two ads")
+        assertTrue(a!!.campaignId != b!!.campaignId && a.offer.merchantId != b.offer.merchantId, "the two strips never show the same ad or the same merchant")
+        assertTrue(strips.none { it.offer.id in onScreen }, "and neither repeats an offer the screen already shows")
+        assertEquals(null, strips.getOrNull(strips.size), "a strip whose slot has no ad shows nothing")
+        // Each strip reports its own impression; one device view per ad, however often either recomposes.
+        vm.shown(a); vm.shown(a); vm.shown(b)
+        assertEquals(setOf(a.campaignId, b.campaignId).size, 2)
     }
 
     @Test fun searchAdsFollowTheQuery() = runTest(timeout = limit) {

@@ -88,6 +88,8 @@ fun DeckScreen() {
             Spacer(Modifier.width(6.dp))
             Pill(tr("{n} skipped", "n" to s.skippedThisSession), icon = Icons.Rounded.Close)
         }
+        // Under the top bar, far from the swipe card and the Skip/Save buttons so a swipe or a tap can't land on it. Never an ad for a card in the deck.
+        BannerAd(Modifier.padding(horizontal = Sp.l), organic = remember(s.cards) { s.cards.map { it.id }.toSet() })
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Sp.l, vertical = Sp.s), contentAlignment = Alignment.Center) {
             if (s.cards.isEmpty()) {
                 EmptyState(Icons.Rounded.Style, tr("You're all caught up"), tr("No more deals to triage right now. Skipped deals can be brought back."), action = tr("Bring back skipped deals"), onAction = vm::resetSkipped)

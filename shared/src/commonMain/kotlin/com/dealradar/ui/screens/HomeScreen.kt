@@ -201,10 +201,18 @@ fun HomeScreen() {
                     action = tr("Radar"), onAction = { nav.selectTab(Tab.Radar) },
                 )
             }
-            items(s.nearby.take(5), key = { "n" + it.id }) { c ->
+            items(s.nearby.take(3), key = { "n" + it.id }) { c ->
                 DealRow(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }, Modifier.padding(horizontal = Sp.l))
             }
-        }
+            // the third ad sits inside the "Near you" list, after its third deal
+            homeAds.getOrNull(2)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+            items(s.nearby.drop(3).take(2), key = { "n" + it.id }) { c ->
+                DealRow(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }, Modifier.padding(horizontal = Sp.l))
+            }
+        } else homeAds.getOrNull(2)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+
+        // the fourth, last ad, after the deals and before the footer
+        homeAds.getOrNull(3)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
 
         item {
             Column(Modifier.padding(horizontal = Sp.l).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

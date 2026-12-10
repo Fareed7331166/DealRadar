@@ -48,6 +48,7 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.Geo
 import com.dealradar.domain.logic.Nearby
 import com.dealradar.domain.logic.OfferRules
+import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.RadarMode
 import com.dealradar.presentation.RadarViewModel
@@ -69,12 +70,15 @@ import com.dealradar.ui.theme.ArtBox
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
 import com.dealradar.ui.theme.categoryIcon
+import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.Category
 import kotlinx.datetime.Instant
 
 @Composable
 fun RadarScreen() {
     val vm = koinVm<RadarViewModel>()
+    // Two strips share one view-model so they never show the same ad (the second sits at the end of the list view).
+    val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow(1000)
@@ -102,7 +106,8 @@ fun RadarScreen() {
             }
         }
         Spacer(Modifier.height(8.dp))
-        BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), organic = remember(s.blips) { s.blips.map { it.offer.id }.toSet() })
+        val shown = remember(s.blips) { s.blips.map { it.offer.id }.toSet() }
+        BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), organic = shown, slot = 0, vm = bannerVm)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (s.mode) {
@@ -119,6 +124,7 @@ fun RadarScreen() {
                 RadarMode.List -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Sp.l, end = Sp.l, bottom = NavInset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (s.blips.isEmpty()) item { EmptyState(Icons.Rounded.Radar, tr("Nothing within {r} km", "r" to s.radiusKm), tr("Try a wider radius or fewer filters.")) }
                     items(s.blips, key = { it.offer.id + it.branch.id }) { b -> BlipRow(b, now) { nav.openOffer(b.offer.id) } }
+                    if (s.blips.isNotEmpty()) item(key = "banner-ad-2") { BannerAd(organic = shown, slot = 1, vm = bannerVm) }
                 }
             }
             if (selected != null && s.mode != RadarMode.List) {

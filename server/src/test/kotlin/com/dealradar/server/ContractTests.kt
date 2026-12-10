@@ -146,6 +146,35 @@ class ContractTests {
         h.stop()
     }
 
+    @Test fun manyFundedBoostsFillEveryAdSpotUpToItsLimitWithDifferentMerchants() = testApplication {
+        // Five merchants each fund and start one boost on their own live offer: more campaigns than any placement shows.
+        val owners = mapOf(
+            "+923009000001" to ("m_brew" to "o_brew_bogo"), "+923009000002" to ("m_technest" to "o_tech_pods"),
+            "+923009000003" to ("m_kulfa" to "o_kulfa_falooda"), "+923009000004" to ("m_slice" to "o_slice_combo"),
+        )
+        val h = Harness(extraMerchants = owners.mapValues { it.value.first }).also { it.start() }
+        application { dealRadarModule(h.deps) }
+        val admin = client.api(ADMIN); val shopper = client.api(SHOPPER)
+        admin.adminCredit(AdminCreditRequest("m_karahi", rs(5000), PayMethod.Raast, "R-0"))
+        client.api(MERCHANT).createCampaign(CampaignInput("o_karahi_family", BidModel.Cpm, rs(250), rs(2000), rs(500), 7))
+        owners.entries.forEachIndexed { i, (phone, m) ->
+            admin.adminCredit(AdminCreditRequest(m.first, rs(5000), PayMethod.Raast, "R-${i + 1}"))
+            client.api(phone).createCampaign(CampaignInput(m.second, BidModel.Cpm, rs(200), rs(2000), rs(500), 7))
+        }
+
+        for ((placement, limit) in listOf(AdPlacement.Home to 4, AdPlacement.Search to 4, AdPlacement.Banner to 4)) {
+            val ads = shopper.decideAds(AdRequest(placement, max = 9)).ads
+            assertEquals(limit, ads.size, "$placement: five campaigns are live, the placement still stops at its limit")
+            assertEquals(ads.size, ads.map { it.offer.merchantId }.toSet().size, "$placement: never two ads from one merchant")
+        }
+        // A screen with two strips takes the first two candidates; hiding one on the device (the app sends it as an exclusion) brings the next one in.
+        val first = shopper.decideAds(AdRequest(AdPlacement.Banner, max = 9)).ads
+        val without = shopper.decideAds(AdRequest(AdPlacement.Banner, exclude = setOf(first[0].campaignId), max = 9)).ads
+        assertEquals(4, without.size, "the fifth campaign replaces the excluded one")
+        assertTrue(first[0].campaignId !in without.map { it.campaignId })
+        h.stop()
+    }
+
     @Test fun reportsNeedSignInAndCountOncePerPersonPerOffer() = testApplication {
         val h = Harness().also { it.start() }
         application { dealRadarModule(h.deps) }

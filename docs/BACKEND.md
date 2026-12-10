@@ -365,7 +365,7 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **72 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 63 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **73 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 64 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
@@ -374,7 +374,7 @@ Verified here, by running it:
   admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 62 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **257 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
+- **258 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.

@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.dealradar.domain.logic.Fmt
+import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.AlertEvent
 import com.dealradar.domain.model.AlertType
+import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.AlertsViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.ui.common.DrChip
@@ -80,6 +82,8 @@ fun AlertsScreen() {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow(30_000)
+    // Two strips share one view-model so they never show the same ad.
+    val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Alerts"), { nav.back() }) { if (s.unread > 0) GhostButton(tr("Mark all read"), vm::markAllRead, icon = Icons.Rounded.DoneAll) }
         LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -88,11 +92,12 @@ fun AlertsScreen() {
                 DrChip(tr(t.label()), s.filter == t, { vm.setFilter(if (s.filter == t) null else t) }, badge = s.counts[t]?.toString())
             }
         }
-        BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 10.dp))
+        BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 10.dp), slot = 0, vm = bannerVm)
         if (s.events.isEmpty()) {
             EmptyState(Icons.Rounded.NotificationsNone, tr("No alerts yet"), tr("Watch a product's price or tap the bell on a deal. Alerts land here, and we cap pushes at 4 a day."))
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Sp.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(s.events, key = { it.id }) { e -> AlertRow(e, Fmt.timeAgo(now - e.createdAt)) { vm.open(e)?.let(nav::push) } }
+            item(key = "banner-ad-2") { BannerAd(slot = 1, vm = bannerVm) }
         }
     }
 }

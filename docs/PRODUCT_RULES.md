@@ -141,10 +141,11 @@ The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`)
 [MONETIZATION.md](MONETIZATION.md).
 
 - **What can be advertised:** one **live** offer (public per §1) with at least an hour left. No free-form creative: the ad *is* the offer.
-- **Where:** Home shows at most 2 ads; search shows at most 2, after the 3rd and the 11th organic result, never first, and none when there
-  are fewer than 3 results. Other consumer screens (Offer detail, Radar, Saved (saved and watching tabs), Alerts, Compare and Me) show **one small strip** (the server offers up to 2 candidates so a screen
-  can skip one it already shows, such as the detail page of that very offer). No ads on: the Saved codes tab, Deal Deck, pass, sign-in,
-  onboarding, About, city picker, developer tools, and every merchant, admin, boost, ad-balance and revenue screen. At most one ad per merchant per response. An offer already listed organically on the same screen is not also shown as an ad.
+- **Where:** Home shows at most 4 ad cards (after the *Card discounts* row, after the collections, inside *Near you* after its third deal, and before the footer); search shows at most 4,
+  after the 3rd, 8th, 13th and 18th organic result, never first, and none when there are fewer than 3 results. Other consumer screens carry **small one-line
+  strips**: Explore's idle page one; Offer detail, Compare, Alerts, Radar (list view), Saved (saved and watching tabs) and Me two each; the Deal Deck one, under the top bar, away from the swipe
+  card and its buttons. The server offers up to 4 candidates and the strips on a screen share them (each takes a different one), so a screen can also skip one it already shows, such as the detail page of that very
+  offer. No ads on: the Saved codes tab, pass, sign-in, onboarding, About, city picker, developer tools, and every merchant, admin, boost, ad-balance and revenue screen. At most one ad per merchant per response. An offer already listed organically on the same screen is not also shown as an ad.
 - **Labelling:** every ad carries an **Ad** label and the merchant's name ("Sponsored by {merchant}" on cards and in the *Why this ad?* sheet), has a *Why this ad?* sheet and a *Hide this ad* action. Hidden
   campaigns stay hidden on that device.
 - **Never:** ads do not change organic order, any Radar Score, or the search results themselves. They show the score the offer already has.
