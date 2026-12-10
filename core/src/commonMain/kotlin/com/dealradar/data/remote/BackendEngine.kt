@@ -75,6 +75,9 @@ data class Principal(val role: Role, val phone: String? = null, val merchantId: 
  * @param reservedOwnerPhones phone numbers (digits only, with the country code) that already mean something else, such as the
  *   operator's own admin numbers. An admin can't make one of them a new merchant's sign-in: the admin role would win and the
  *   merchant could never sign in.
+ * @param demoAdminPhones phone numbers (digits only, with the country code) that the demo sign-in ([BackendEngine.verifyOtp], fixed code)
+ *   signs in as an admin. **None by default: the app's demo has no admin account**, so nobody can become an admin by signing in to it.
+ *   Only tests turn one on, to exercise the admin rules. A real deployment signs in through Firebase, never through this path.
  */
 data class EngineConfig(
     val selfServeTopUp: Boolean = true,
@@ -82,6 +85,7 @@ data class EngineConfig(
     /** Reports can hide an offer (see FLAG_SUSPEND_THRESHOLD), so on a real server only signed-in phones may file them. */
     val reportsNeedSignIn: Boolean = false,
     val reservedOwnerPhones: Set<String> = emptySet(),
+    val demoAdminPhones: Set<String> = emptySet(),
 ) {
     companion object {
         /** Settings for a real deployment: no free money, no fake campaigns, no anonymous reports. */
@@ -121,7 +125,7 @@ class BackendEngine(
     private var tickCount = 0
     private val ads = AdServer(clock, s, ::nextId, config)
     private val catalog = CatalogAdmin(
-        s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_ADMIN_DIGITS, DEMO_MERCHANT_DIGITS) + config.reservedOwnerPhones,
+        s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_MERCHANT_DIGITS) + config.demoAdminPhones + config.reservedOwnerPhones,
         historyOf = { merchantId, offerIds -> when {
             redemptions.values.any { it.offerId in offerIds } -> "customers have already claimed codes for its offers"
             ads.hasHistory(merchantId) -> "it has ad balance or boost history"
@@ -181,7 +185,7 @@ class BackendEngine(
         if (code != DEMO_OTP) throw BackendError(401, "invalid_code", "That code is incorrect. Use $DEMO_OTP in this demo.")
         val digits = phone.filter { it.isDigit() }
         return when (digits) {
-            DEMO_ADMIN_DIGITS -> Session(token(Principal.Role.Admin, phone, null), "admin")
+            in config.demoAdminPhones -> Session(token(Principal.Role.Admin, phone, null), "admin")
             DEMO_MERCHANT_DIGITS -> Session(token(Principal.Role.Merchant, phone, SeedData.DEMO_MERCHANT_ID), "merchant", SeedData.DEMO_MERCHANT_ID)
             else -> merchantOwnedBy(phone)?.let { Session(token(Principal.Role.Merchant, phone, it), "merchant", it) }
                 ?: Session(token(Principal.Role.Consumer, phone, null), "consumer")
@@ -670,11 +674,9 @@ class BackendEngine(
 
     companion object {
         const val DEMO_OTP = "123456"
-        /** Demo accounts (digits only): merchant "Karahi Junction" and an admin reviewer. */
+        /** The one demo account: merchant "Karahi Junction". There is no demo admin (see [EngineConfig.demoAdminPhones]). */
         const val DEMO_MERCHANT_PHONE = "+92 300 0000001"
-        const val DEMO_ADMIN_PHONE = "+92 300 0000000"
         private const val DEMO_MERCHANT_DIGITS = "923000000001"
-        private const val DEMO_ADMIN_DIGITS = "923000000000"
         /** The log keeps this many entries; older ones are dropped. */
         const val MAX_AUDIT = 5000
         private const val MAX_AUDIT_PAGE = 500

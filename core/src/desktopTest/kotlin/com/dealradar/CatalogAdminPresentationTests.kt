@@ -79,6 +79,20 @@ class CatalogAdminPresentationTests {
         for (sc in screens) { sc.waitUntilOpen(); assertTrue(sc.signedIn(), "${sc.name} opens for an admin") }
     }
 
+    @Test fun theDemoAppHasNoAdminAccountSoSigningInWithTheOldDemoNumberUnlocksNothing() = runTest(timeout = limit) {
+        val env = Env(shippedDemo = true)          // the demo server exactly as the app ships it
+        val queue = env.vm<com.dealradar.presentation.AdminViewModel>(backgroundScope)
+        val merchants = env.vm<AdminMerchantsViewModel>(backgroundScope)
+        val revenue = env.vm<com.dealradar.presentation.AdminRevenueViewModel>(backgroundScope)
+        val auth = env.get<AuthRepository>()
+        auth.requestOtp("+92 300 0000000")
+        assertEquals("consumer", auth.verify("+92 300 0000000", com.dealradar.data.remote.MockBackend.DEMO_OTP).role, "the old demo admin number is a shopper now")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(400) }   // let every screen react to the new session
+        assertFalse(queue.state.value.signedIn); assertFalse(merchants.state.value.signedIn); assertFalse(revenue.state.value.signedIn)
+        // and the test-only admin of the other test servers does not leak into the shipped one
+        assertEquals("consumer", auth.verify("+92 300 0000000", com.dealradar.data.remote.MockBackend.DEMO_OTP).role)
+    }
+
     @Test fun theMerchantFormExplainsWhatIsWrongAndSendsNothingUntilItIsRight() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)

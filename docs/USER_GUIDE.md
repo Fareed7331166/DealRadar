@@ -129,15 +129,17 @@ tools and merchant/admin entries.
 - **Redeem code:** type the customer's code (formatting is automatic); success shows what they saved. Used, expired, unknown or
   other-merchant codes give a clear error.
 
-## Admin queue (demo)
+## Admin screens (need a backend)
 
-Sign in from **Me → Sign in** with `+92 300 0000000` and code `123456` (there is no one-tap admin button, and the admin screens are listed in Me only once you are signed in as an admin),
-then open **Me → DealRadar team → Admin review queue**. Pick a submitted offer, read its details, then **Approve and publish**,
-**Request changes** or **Reject**. The last two need a note of at least 10 characters, which the merchant sees.
+**The demo build has no admin account**, so none of these screens can be opened in it. They appear in **Me → DealRadar team** only when you are signed in as an admin of a real
+server (a number in the server's `ADMIN_PHONES` list, or a `users/{phone}` document with `role` set to `admin`; see [BACKEND.md](BACKEND.md)). To try them, run the server against the
+Firebase emulators with your own number in `ADMIN_PHONES` ([DEVELOPMENT.md](DEVELOPMENT.md)) and point the app at it.
 
-**Me → Ad revenue** (demo admin) shows what the ads have earned, cash collected, and money *held for merchants* (not revenue yet), views,
-taps, tap rate, revenue per 1,000 views, a 14-day chart and a per-merchant table. **Simulate some traffic** adds made-up views and taps through the
-real counting rules so the numbers move.
+**Admin review queue:** pick a submitted offer, read its details, then **Approve and publish**, **Request changes** or **Reject**. The last two need a note of at least 10 characters,
+which the merchant sees.
+
+**Ad revenue** shows what the ads have earned, cash collected, and money *held for merchants* (not revenue yet), views, taps, tap rate, revenue per 1,000 views, a 14-day chart and a
+per-merchant table. On a server that runs the demo traffic endpoint, **Simulate some traffic** adds made-up views and taps through the real counting rules so the numbers move.
 
 ## Adding merchants and products (admin)
 
@@ -209,9 +211,8 @@ A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves different
    code now reads *Redeemed*.
 5. **Compare:** open a product, set a price alert just under today's price. **Me → Developer tools → Tick the market** until it fires; check **Alerts**.
 6. **Go offline** in the dev tools: Home and Search keep working from cache and say so. **Move the server clock +24 h** and watch short offers end.
-7. **Admin:** create an offer as the merchant (see the live preview and validation), submit it, approve it as the demo admin, and see it
-   appear on Home.
+7. **Admin:** create an offer as the merchant (see the live preview and validation), submit it (it then waits for review: the demo has no admin to approve it, so to see it appear on Home use a backend with an admin, see *Admin screens*).
 8. **Ads:** on Home find an *Ad* card, open **⋮ → Why this ad?** and hide it. As the demo merchant tap **Boost this offer** on a live offer, start it
-   (add funds if asked); as the demo admin open **Me → Ad revenue** and press *Simulate some traffic*.
+   (add funds if asked). The revenue screen is for admins only, so it needs a backend with an admin.
 9. **Me → Language → اردو** to see right-to-left layout.
-10. **Catalogue:** as the demo admin open **Me → DealRadar team → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with the owner's number and code `123456`: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.
+10. **Catalogue** (needs a backend with an admin): as an admin open **Me → DealRadar team → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with the owner's number and code `123456`: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.

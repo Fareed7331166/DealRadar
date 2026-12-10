@@ -44,7 +44,11 @@ internal class NoopActions : PlatformActions {
 }
 
 /** One "device": its own Koin graph over a (possibly shared) database and a controllable clock. */
-internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBackend? = null, val startOnboarding: Boolean = false, val extraModule: org.koin.core.module.Module? = null) {
+/**
+ * [shippedDemo]: use the demo server exactly as the app ships it (no admin account). Without it the test server has the test-only admin
+ * ([TestAccounts]), so tests can exercise the admin screens.
+ */
+internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBackend? = null, val startOnboarding: Boolean = false, val extraModule: org.koin.core.module.Module? = null, val shippedDemo: Boolean = false) {
     var now: Instant = NOW
     var devNow: Instant = NOW
     val notifier = FakeNotifier()
@@ -59,16 +63,21 @@ internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBac
             single { DevClock { devNow } }
             single { NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0) }
             seedBackend?.let { b -> single { b } }
+            if (seedBackend == null && !shippedDemo) single { MockBackend(clock = { get<DevClock>().now() }, config = TestAccounts.config) }
         }, *listOfNotNull(extraModule).toTypedArray())
     }.koin
 
     inline fun <reified T : Any> get(): T = koin.get()
     inline fun <reified T : Any> vm(scope: CoroutineScope, vararg args: Any?): T = koin.get { parametersOf(scope, *args) }
     /**
-     * Signs this device in as the demo admin of the in-app mock server, the way a real admin signs in: with a phone number and a code, through the session.
-     * No screen offers this any more (nobody becomes an admin by tapping a button); every admin view-model follows the session, as it does for a real admin.
+     * Signs this device in as the test-only admin of the test server, the way a real admin signs in: with a phone number and a code, through the session.
+     * The app's demo has no admin account and no screen offers one; every admin view-model follows the session, as it does for a real admin.
      */
-    suspend fun signInAsAdmin() = get<com.dealradar.data.repo.MerchantRepository>().signInDemoAdmin()
+    suspend fun signInAsAdmin(): com.dealradar.data.remote.Session {
+        val auth = get<com.dealradar.data.repo.AuthRepository>()
+        auth.requestOtp(TestAccounts.ADMIN_PHONE)
+        return auth.verify(TestAccounts.ADMIN_PHONE, MockBackend.DEMO_OTP)
+    }
     val actions get() = get<PlatformActions>() as NoopActions
     val conditions get() = get<NetworkConditions>()
 
