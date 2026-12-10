@@ -185,6 +185,6 @@ class ApiTests {
         val after = api.compare("p_nova", "v_nova_128_black")
         assertTrue(after.history.size > before.history.size)
         assertTrue(before.prices.map { it.price } != after.prices.map { it.price })
-        assertTrue(api.feed("lahore", null, null, 50).offers.any { it.id.startsWith("o_flash") }, "a flash offer appears every second tick")
+        assertTrue(api.allLiveOffers().any { it.id.startsWith("o_flash") }, "a flash offer appears every second tick")
     }
 }

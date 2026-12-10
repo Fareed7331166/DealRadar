@@ -71,7 +71,7 @@ class CatalogAdminServerTests {
         ))
         owner.submitOffer(draft.id)
         admin.adminReview(draft.id, ReviewDecision.Approve, "")
-        assertTrue(client.api(null).feed("lahore", null, null, 50).offers.any { it.id == draft.id })
+        assertTrue(client.api(null).allLiveOffers().any { it.id == draft.id })
         assertEquals(1, admin.adminMerchants().single { it.merchant.id == made.merchant.id }.liveOffers)
         // the admin's own number can't become someone's merchant sign-in
         assertEquals(409, assertFailsWith<ApiException.Http> { admin.adminCreateMerchant(newMerchant("Other", owner = ADMIN)) }.status)

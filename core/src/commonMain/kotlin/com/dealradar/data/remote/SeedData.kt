@@ -246,6 +246,89 @@ object SeedData {
                 Discount.Percent(20), 2500, 2000, -26.0, 1800, MS, V, 330, "flame", 0, listOf("iftar"),
                 listOf(dineIn), state = OfferState.Active, startedHoursAgo = 24 * 14),
 
+            // ---- Product-linked deals: each one opens Compare, so every sample product can be reached from the app
+            o(now, "o_deal_vista", "m_technest", listOf("b_tech_emp"), Category.Electronics, "VistaView 43\" 4K TV: 12% off", "Rs 58,999 at the shop · compare with online sellers",
+                Discount.Percent(12), 67044, 58999, 60.0, 90, PF, V, 210, "laptop", 6, listOf("tv", "vistaview", "4k", "television"),
+                listOf("Official warranty card", "Wall-mount extra"), productId = "p_vista"),
+            o(now, "o_deal_pulse", "m_technest", listOf("b_tech_hafeez"), Category.Electronics, "Pulse Watch 41mm: 10% off", "Rs 31,999 at the shop · compare with online sellers",
+                Discount.Percent(10), 35554, 31999, 48.0, 20, PF, V, 175, "bolt", 6, listOf("smartwatch", "pulse", "watch"),
+                listOf("Original box & warranty card", "Cash or card"), productId = "p_pulse"),
+            o(now, "o_deal_charge", "m_technest", listOf("b_tech_hafeez"), Category.Electronics, "ChargeMax 20W fast charger: 20% off", "Rs 6,499 at the shop · compare with online sellers",
+                Discount.Percent(20), 8124, 6499, 36.0, 15, PF, V, 96, "bolt", 6, listOf("charger", "fast charging", "usb-c"),
+                listOf("While stocks last"), productId = "p_charge"),
+            o(now, "o_deal_boom", "m_technest", listOf("b_tech_emp"), Category.Electronics, "BoomBox Mini speaker: 15% off", "Rs 8,999 at the shop · compare with online sellers",
+                Discount.Percent(15), 10587, 8999, 72.0, 60, PF, P, 64, "headphones", 6, listOf("speaker", "bluetooth", "boombox"),
+                listOf("Colour while stocks last"), productId = "p_boom"),
+            o(now, "o_deal_crisp", "m_loft", listOf("b_loft_g3"), Category.Home, "CrispAir Air Fryer 5L: 18% off", "Rs 17,999 at the shop · compare with online sellers",
+                Discount.Percent(18), 21950, 17999, 96.0, 120, MS, V, 142, "flame", 9, listOf("air fryer", "kitchen", "crispair"),
+                listOf("1-year brand warranty", "While stocks last"), productId = "p_crisp"),
+            o(now, "o_deal_stride", "m_threads", listOf("b_threads_lib", "b_threads_emp"), Category.Fashion, "Stride Cloud Sneakers: 20% off", "Rs 12,999 at the shop · compare with online sellers",
+                Discount.Percent(20), 16249, 12999, 120.0, 200, MS, V, 188, "shirt", 3, listOf("sneakers", "shoes", "stride"),
+                listOf("Exchange within 7 days with receipt", "Sizes 40–45"), productId = "p_stride"),
+            o(now, "o_deal_sela", "m_fresh", listOf("b_fresh_dha"), Category.Grocery, "Sela Basmati Rice 5 kg: 8% off", "Rs 2,650 at the shop · compare with online sellers",
+                Discount.Percent(8), 2880, 2650, 60.0, 45, MS, V, 77, "bag", 7, listOf("rice", "basmati", "pantry", "sela"),
+                listOf("Limit 3 bags per customer"), productId = "p_sela"),
+            o(now, "o_deal_gold", "m_fresh", listOf("b_fresh_dha"), Category.Grocery, "GoldDrop Cooking Oil 5 L: 10% off", "Rs 3,699 at the shop · compare with online sellers",
+                Discount.Percent(10), 4110, 3699, 48.0, 45, MS, V, 58, "bottle", 7, listOf("cooking oil", "pantry", "golddrop"),
+                listOf("Limit 2 per customer"), productId = "p_gold"),
+            o(now, "o_deal_flex", "m_fithub", listOf("b_fit_g"), Category.Fitness, "FlexMat Yoga Mat 6mm: 15% off", "Rs 3,499 at the shop · compare with online sellers",
+                Discount.Percent(15), 4116, 3499, 120.0, 300, MS, V, 49, "dumbbell", 5, listOf("yoga", "mat", "flexmat"),
+                listOf("While stocks last"), productId = "p_flex"),
+            o(now, "o_deal_tabby", "m_technest", listOf("b_tech_hafeez"), Category.Electronics, "Tabby A9 Tablet 64GB: 10% off", "Rs 38,999 at the shop · compare with online sellers",
+                Discount.Percent(10), 43332, 38999, 72.0, 60, PF, V, 120, "phone", 6, listOf("tablet", "tabby", "android"),
+                listOf("Official warranty card", "Cash or card"), productId = "p_tabby"),
+            o(now, "o_deal_aurora", "m_technest", listOf("b_tech_emp"), Category.Electronics, "Aurora Over-Ear Headphones: 15% off", "Rs 14,999 at the shop · compare with online sellers",
+                Discount.Percent(15), 17646, 14999, 60.0, 60, PF, V, 133, "headphones", 6, listOf("headphones", "aurora", "wireless"),
+                listOf("1-year brand warranty"), productId = "p_aurora"),
+            o(now, "o_deal_viewpro", "m_technest", listOf("b_tech_emp"), Category.Electronics, "ViewPro 27\" QHD Monitor: 12% off", "Rs 42,999 at the shop · compare with online sellers",
+                Discount.Percent(12), 48862, 42999, 84.0, 60, PF, V, 88, "laptop", 6, listOf("monitor", "viewpro", "display", "qhd"),
+                listOf("3-year official warranty"), productId = "p_viewpro"),
+            o(now, "o_deal_netlink", "m_technest", listOf("b_tech_hafeez"), Category.Electronics, "NetLink AX3000 Router: 10% off", "Rs 17,999 at the shop · compare with online sellers",
+                Discount.Percent(10), 19999, 17999, 90.0, 60, PF, P, 61, "bolt", 6, listOf("router", "wifi", "netlink", "internet"),
+                listOf("2-year official warranty"), productId = "p_netlink"),
+            o(now, "o_deal_quest", "m_technest", listOf("b_tech_hafeez"), Category.Entertainment, "Quest Game Console 512GB: 8% off", "Rs 119,999 at the shop · compare with online sellers",
+                Discount.Percent(8), 130434, 119999, 66.0, 60, PF, V, 302, "gamepad", 6, listOf("console", "gaming", "quest", "games"),
+                listOf("Official warranty card", "Limited stock"), productId = "p_quest"),
+            o(now, "o_deal_keyforge", "m_technest", listOf("b_tech_emp"), Category.Electronics, "KeyForge Wireless Keyboard: 20% off", "Rs 4,999 at the shop · compare with online sellers",
+                Discount.Percent(20), 6249, 4999, 48.0, 60, PF, V, 54, "laptop", 6, listOf("keyboard", "wireless", "keyforge"),
+                listOf("While stocks last"), productId = "p_keyforge"),
+            o(now, "o_deal_volt", "m_loft", listOf("b_loft_g3"), Category.Home, "VoltBrew Electric Kettle: 15% off", "Rs 5,499 at the shop · compare with online sellers",
+                Discount.Percent(15), 6469, 5499, 100.0, 120, MS, V, 71, "flame", 9, listOf("kettle", "kitchen", "voltbrew"),
+                listOf("1-year brand warranty"), productId = "p_volt"),
+            o(now, "o_deal_airpure", "m_loft", listOf("b_loft_g3"), Category.Home, "AirPure Room Purifier: 12% off", "Rs 21,999 at the shop · compare with online sellers",
+                Discount.Percent(12), 24999, 21999, 110.0, 120, MS, V, 66, "leaf", 9, listOf("air purifier", "airpure", "smog", "home"),
+                listOf("1-year brand warranty"), productId = "p_airpure"),
+            o(now, "o_deal_cozy", "m_loft", listOf("b_loft_g3"), Category.Home, "CozyNest Bedsheet Set (King): 15% off", "Rs 6,999 at the shop · compare with online sellers",
+                Discount.Percent(15), 8234, 6999, 130.0, 120, MS, V, 92, "sofa", 9, listOf("bedsheet", "cozynest", "bedding", "cotton"),
+                listOf("While stocks last"), productId = "p_cozy"),
+            o(now, "o_deal_swift", "m_loft", listOf("b_loft_g3"), Category.Home, "SwiftVac Cordless Vacuum: 10% off", "Rs 32,999 at the shop · compare with online sellers",
+                Discount.Percent(10), 36666, 32999, 80.0, 120, MS, P, 47, "bolt", 9, listOf("vacuum", "swiftvac", "cleaning"),
+                listOf("1-year brand warranty"), productId = "p_swift"),
+            o(now, "o_deal_trek", "m_threads", listOf("b_threads_lib"), Category.Fashion, "Trek Daypack 25L: 15% off", "Rs 7,499 at the shop · compare with online sellers",
+                Discount.Percent(15), 8822, 7499, 150.0, 200, MS, V, 84, "bag", 3, listOf("backpack", "daypack", "trek", "bag"),
+                listOf("Exchange within 7 days with receipt"), productId = "p_trek"),
+            o(now, "o_deal_zarposh", "m_threads", listOf("b_threads_lib", "b_threads_emp"), Category.Fashion, "Zarposh Lawn 3-Piece: 25% off", "Rs 6,990 at the shop · compare with online sellers",
+                Discount.Percent(25), 9320, 6990, 140.0, 200, MS, V, 260, "shirt", 3, listOf("lawn", "zarposh", "unstitched", "suit"),
+                listOf("Unstitched · while stocks last"), productId = "p_zarposh"),
+            o(now, "o_deal_glowly", "m_glow", listOf("b_glow_dha"), Category.Beauty, "Glowly Vitamin C Serum 30 ml: 12% off", "Rs 3,299 at the shop · compare with online sellers",
+                Discount.Percent(12), 3749, 3299, 90.0, 90, MS, V, 118, "sparkle", 4, listOf("serum", "vitamin c", "skincare", "glowly"),
+                listOf("While stocks last"), productId = "p_glowly"),
+            o(now, "o_deal_oud", "m_glow", listOf("b_glow_dha"), Category.Beauty, "Oud Royale Perfume 50 ml: 10% off", "Rs 5,999 at the shop · compare with online sellers",
+                Discount.Percent(10), 6666, 5999, 100.0, 90, MS, V, 73, "bottle", 4, listOf("perfume", "oud", "fragrance"),
+                listOf("While stocks last"), productId = "p_oud"),
+            o(now, "o_deal_chai", "m_fresh", listOf("b_fresh_dha"), Category.Grocery, "Chai Garden Black Tea 475 g: 10% off", "Rs 990 at the shop · compare with online sellers",
+                Discount.Percent(10), 1100, 990, 60.0, 45, MS, V, 39, "coffee", 7, listOf("tea", "chai", "black tea", "pantry"),
+                listOf("Limit 4 per customer"), productId = "p_chai"),
+            o(now, "o_deal_cream", "m_fresh", listOf("b_fresh_dha"), Category.Grocery, "Cream Cloud Milk Powder 900 g: 8% off", "Rs 1,950 at the shop · compare with online sellers",
+                Discount.Percent(8), 2120, 1950, 60.0, 45, MS, V, 44, "bag", 7, listOf("milk powder", "cream cloud", "pantry"),
+                listOf("Limit 3 per customer"), productId = "p_cream"),
+            o(now, "o_deal_iron", "m_fithub", listOf("b_fit_g"), Category.Fitness, "IronGrip Dumbbell Set 20 kg: 12% off", "Rs 17,999 at the shop · compare with online sellers",
+                Discount.Percent(12), 20453, 17999, 160.0, 300, MS, V, 57, "dumbbell", 5, listOf("dumbbells", "irongrip", "weights", "home gym"),
+                listOf("Collect from the gym desk"), productId = "p_iron"),
+            o(now, "o_deal_power", "m_fithub", listOf("b_fit_mt"), Category.Fitness, "PowerPulse Whey Protein 2 lb: 10% off", "Rs 9,999 at the shop · compare with online sellers",
+                Discount.Percent(10), 11110, 9999, 140.0, 300, MS, P, 68, "bottle", 5, listOf("protein", "whey", "powerpulse", "supplement"),
+                listOf("Sealed tubs only"), productId = "p_power"),
+
             // ---- Awaiting admin review (other merchants)
             o(now, "o_loft_flash", "m_loft", listOf("b_loft_g3"), Category.Home, "Flash sale: 60% off everything", "Storewide",
                 Discount.Percent(60), null, null, 48.0, 5, MS, U, 0, "sofa", 9, listOf("sale"),
@@ -414,7 +497,132 @@ object SeedData {
             sp("v_flex_8mm_black", "FitHub Gym · Gulberg", SellerKind.LocalShop, 3999, null, ItemCondition.New, null, true, 300, SourceType.MerchantSubmitted, branch = "b_fit_g"),
             sp("v_flex_8mm_black", "MegaMart Online", SellerKind.OnlineStore, 3799, 200, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
         )
-        return listOf(nova, pods, aero, vista, pulse, charge, boom, crisp, stride, sela, gold, flex) to (prices + morePrices)
+
+        // A second batch, so every category has something to compare. Same rule: brands, prices and stock are made up.
+        val tabby = Product("p_tabby", "Tabby A9 Tablet", "Tabby", Category.Electronics, listOf(
+            variant("p_tabby", "v_tabby_64", "Tabby A9 64GB Grey", "Storage" to "64 GB", "Colour" to "Grey"),
+            variant("p_tabby", "v_tabby_128", "Tabby A9 128GB Grey", "Storage" to "128 GB", "Colour" to "Grey"),
+        ), OfferArt(0, "phone"))
+        val aurora = Product("p_aurora", "Aurora Over-Ear Headphones", "Aurora", Category.Electronics, listOf(
+            variant("p_aurora", "v_aurora_black", "Aurora Over-Ear Black", "Colour" to "Black"),
+            variant("p_aurora", "v_aurora_silver", "Aurora Over-Ear Silver", "Colour" to "Silver"),
+        ), OfferArt(1, "headphones"))
+        val viewpro = Product("p_viewpro", "ViewPro 27 Monitor", "ViewPro", Category.Electronics, listOf(
+            variant("p_viewpro", "v_viewpro_qhd", "ViewPro 27\" QHD 75Hz", "Resolution" to "QHD", "Refresh" to "75 Hz"),
+            variant("p_viewpro", "v_viewpro_4k", "ViewPro 27\" 4K 60Hz", "Resolution" to "4K", "Refresh" to "60 Hz"),
+        ), OfferArt(2, "laptop"))
+        val netlink = Product("p_netlink", "NetLink AX3000 Router", "NetLink", Category.Electronics, listOf(
+            variant("p_netlink", "v_netlink_1", "NetLink AX3000 single", "Pack" to "1 router"),
+            variant("p_netlink", "v_netlink_2", "NetLink AX3000 mesh 2-pack", "Pack" to "2 routers"),
+        ), OfferArt(3, "bolt"))
+        val quest = Product("p_quest", "Quest Game Console", "Quest", Category.Entertainment, listOf(
+            variant("p_quest", "v_quest_512", "Quest Console 512GB", "Storage" to "512 GB"),
+            variant("p_quest", "v_quest_1tb", "Quest Console 1TB with 2 controllers", "Storage" to "1 TB", "Controllers" to "2"),
+        ), OfferArt(5, "gamepad"))
+        val keyforge = Product("p_keyforge", "KeyForge Wireless Keyboard", "KeyForge", Category.Electronics, listOf(
+            variant("p_keyforge", "v_keyforge_black", "KeyForge Wireless Keyboard Black", "Colour" to "Black"),
+            variant("p_keyforge", "v_keyforge_white", "KeyForge Wireless Keyboard White", "Colour" to "White"),
+        ), OfferArt(4, "laptop"))
+        val volt = Product("p_volt", "VoltBrew Electric Kettle", "VoltBrew", Category.Home, listOf(
+            variant("p_volt", "v_volt_steel", "VoltBrew Kettle 1.7L Steel", "Capacity" to "1.7 L", "Finish" to "Steel"),
+            variant("p_volt", "v_volt_black", "VoltBrew Kettle 1.7L Black", "Capacity" to "1.7 L", "Finish" to "Black"),
+        ), OfferArt(9, "flame"))
+        val airpure = Product("p_airpure", "AirPure Room Purifier", "AirPure", Category.Home, listOf(
+            variant("p_airpure", "v_airpure_s", "AirPure Purifier small room", "Room" to "Up to 25 m²"),
+            variant("p_airpure", "v_airpure_l", "AirPure Purifier large room", "Room" to "Up to 50 m²"),
+        ), OfferArt(10, "leaf"))
+        val cozy = Product("p_cozy", "CozyNest Bedsheet Set", "CozyNest", Category.Home, listOf(
+            variant("p_cozy", "v_cozy_king_grey", "CozyNest Cotton Bedsheet King Grey", "Size" to "King", "Colour" to "Grey"),
+            variant("p_cozy", "v_cozy_queen_blue", "CozyNest Cotton Bedsheet Queen Blue", "Size" to "Queen", "Colour" to "Blue"),
+        ), OfferArt(9, "sofa"))
+        val swift = Product("p_swift", "SwiftVac Cordless Vacuum", "SwiftVac", Category.Home, listOf(
+            variant("p_swift", "v_swift_v1", "SwiftVac V1", "Battery" to "1 battery"),
+            variant("p_swift", "v_swift_v2", "SwiftVac V2 with spare battery", "Battery" to "2 batteries"),
+        ), OfferArt(11, "bolt"))
+        val trek = Product("p_trek", "Trek Daypack 25L", "Trek", Category.Fashion, listOf(
+            variant("p_trek", "v_trek_black", "Trek Daypack 25L Black", "Colour" to "Black"),
+            variant("p_trek", "v_trek_navy", "Trek Daypack 25L Navy", "Colour" to "Navy"),
+        ), OfferArt(7, "bag"))
+        val zarposh = Product("p_zarposh", "Zarposh Lawn 3-Piece", "Zarposh", Category.Fashion, listOf(
+            variant("p_zarposh", "v_zarposh_sage", "Zarposh Lawn 3-Piece Unstitched Sage", "Colour" to "Sage"),
+            variant("p_zarposh", "v_zarposh_maroon", "Zarposh Lawn 3-Piece Unstitched Maroon", "Colour" to "Maroon"),
+        ), OfferArt(7, "shirt"))
+        val glowly = Product("p_glowly", "Glowly Vitamin C Serum", "Glowly", Category.Beauty, listOf(
+            variant("p_glowly", "v_glowly_30", "Glowly Vitamin C Serum 30 ml", "Size" to "30 ml"),
+            variant("p_glowly", "v_glowly_50", "Glowly Vitamin C Serum 50 ml", "Size" to "50 ml"),
+        ), OfferArt(4, "sparkle"))
+        val oud = Product("p_oud", "Oud Royale Perfume", "Oud Royale", Category.Beauty, listOf(
+            variant("p_oud", "v_oud_50", "Oud Royale Perfume 50 ml", "Size" to "50 ml"),
+            variant("p_oud", "v_oud_100", "Oud Royale Perfume 100 ml", "Size" to "100 ml"),
+        ), OfferArt(4, "bottle"))
+        val chai = Product("p_chai", "Chai Garden Black Tea", "Chai Garden", Category.Grocery, listOf(
+            variant("p_chai", "v_chai_475", "Chai Garden Black Tea 475 g", "Pack" to "475 g"),
+            variant("p_chai", "v_chai_950", "Chai Garden Black Tea 950 g", "Pack" to "950 g"),
+        ), OfferArt(10, "coffee"))
+        val cream = Product("p_cream", "Cream Cloud Milk Powder", "Cream Cloud", Category.Grocery, listOf(
+            variant("p_cream", "v_cream_900", "Cream Cloud Milk Powder 900 g", "Pack" to "900 g"),
+            variant("p_cream", "v_cream_1800", "Cream Cloud Milk Powder 1.8 kg", "Pack" to "1.8 kg"),
+        ), OfferArt(10, "bag"))
+        val iron = Product("p_iron", "IronGrip Dumbbell Set", "IronGrip", Category.Fitness, listOf(
+            variant("p_iron", "v_iron_20", "IronGrip Dumbbell Set 20 kg", "Weight" to "20 kg"),
+            variant("p_iron", "v_iron_30", "IronGrip Dumbbell Set 30 kg", "Weight" to "30 kg"),
+        ), OfferArt(8, "dumbbell"))
+        val power = Product("p_power", "PowerPulse Whey Protein", "PowerPulse", Category.Fitness, listOf(
+            variant("p_power", "v_power_choc", "PowerPulse Whey Protein 2 lb Chocolate", "Pack" to "2 lb", "Flavour" to "Chocolate"),
+            variant("p_power", "v_power_van", "PowerPulse Whey Protein 2 lb Vanilla", "Pack" to "2 lb", "Flavour" to "Vanilla"),
+        ), OfferArt(8, "bottle"))
+
+        fun shop(variant: String, seller: String, branch: String, price: Long, warranty: String?, ageMin: Int = 60, src: SourceType = SourceType.PartnerFeed) =
+            sp(variant, seller, SellerKind.LocalShop, price, null, ItemCondition.New, warranty, true, ageMin, src, branch = branch)
+        fun online(variant: String, price: Long, delivery: Long, warranty: String?) =
+            sp(variant, "MegaMart Online", SellerKind.OnlineStore, price, delivery, ItemCondition.New, warranty, true, 35, SourceType.AffiliateApi, url = mega)
+        fun market(variant: String, price: Long, delivery: Long, warranty: String?) =
+            sp(variant, "ShopSphere Marketplace", SellerKind.Marketplace, price, delivery, ItemCondition.New, warranty, true, 140, SourceType.AffiliateApi, url = sphere)
+        val techH = "TechNest · Hafeez Centre"; val techE = "TechNest · Emporium"; val loft = "Home Loft · Gulberg III"
+        val threadsL = "Gulberg Threads · Liberty Market"; val threadsE = "Gulberg Threads · Emporium Mall"; val glow = "Glow Studio · DHA Phase 5"
+        val fresh = "FreshMart Express · DHA Phase 4"; val fitG = "FitHub Gym · Gulberg"; val fitM = "FitHub Gym · Model Town"
+        val mer = SourceType.MerchantSubmitted
+        val evenMorePrices = listOf(
+            shop("v_tabby_64", techH, "b_tech_hafeez", 38999, "1 yr official"), online("v_tabby_64", 37500, 250, "1 yr official"), market("v_tabby_64", 35999, 0, "6 months seller"),
+            shop("v_tabby_128", techH, "b_tech_hafeez", 46999, "1 yr official"), online("v_tabby_128", 45500, 250, "1 yr official"),
+            shop("v_aurora_black", techE, "b_tech_emp", 14999, "1 yr brand"), online("v_aurora_black", 14200, 200, "1 yr brand"), market("v_aurora_black", 13499, 0, "No brand warranty"),
+            shop("v_aurora_silver", techE, "b_tech_emp", 14999, "1 yr brand"), online("v_aurora_silver", 14200, 200, "1 yr brand"),
+            shop("v_viewpro_qhd", techE, "b_tech_emp", 42999, "3 yr official"), online("v_viewpro_qhd", 41000, 500, "3 yr official"), market("v_viewpro_qhd", 39500, 0, "1 yr seller"),
+            shop("v_viewpro_4k", techE, "b_tech_emp", 64999, "3 yr official"), online("v_viewpro_4k", 62500, 500, "3 yr official"),
+            shop("v_netlink_1", techH, "b_tech_hafeez", 17999, "2 yr official"), online("v_netlink_1", 17200, 250, "2 yr official"), market("v_netlink_1", 16500, 0, "6 months seller"),
+            shop("v_netlink_2", techH, "b_tech_hafeez", 31999, "2 yr official"), online("v_netlink_2", 30500, 250, "2 yr official"),
+            shop("v_quest_512", techH, "b_tech_hafeez", 119999, "1 yr official"), online("v_quest_512", 117500, 500, "1 yr official"), market("v_quest_512", 114999, 0, "6 months seller"),
+            shop("v_quest_1tb", techH, "b_tech_hafeez", 139999, "1 yr official"), online("v_quest_1tb", 136500, 500, "1 yr official"),
+            shop("v_keyforge_black", techE, "b_tech_emp", 4999, "6 months brand"), online("v_keyforge_black", 4750, 200, "6 months brand"), market("v_keyforge_black", 4399, 0, "No brand warranty"),
+            shop("v_keyforge_white", techE, "b_tech_emp", 4999, "6 months brand"), online("v_keyforge_white", 4750, 200, "6 months brand"),
+            shop("v_volt_steel", loft, "b_loft_g3", 5499, "1 yr brand", 120, mer), online("v_volt_steel", 5200, 200, "1 yr brand"), market("v_volt_steel", 4799, 0, "6 months seller"),
+            shop("v_volt_black", loft, "b_loft_g3", 5699, "1 yr brand", 120, mer), online("v_volt_black", 5400, 200, "1 yr brand"),
+            shop("v_airpure_s", loft, "b_loft_g3", 21999, "1 yr brand", 120, mer), online("v_airpure_s", 20800, 300, "1 yr brand"), market("v_airpure_s", 19999, 0, "6 months seller"),
+            shop("v_airpure_l", loft, "b_loft_g3", 34999, "1 yr brand", 120, mer), online("v_airpure_l", 33200, 300, "1 yr brand"),
+            shop("v_cozy_king_grey", loft, "b_loft_g3", 6999, null, 120, mer), online("v_cozy_king_grey", 6500, 250, null), market("v_cozy_king_grey", 5999, 0, null),
+            shop("v_cozy_queen_blue", loft, "b_loft_g3", 6499, null, 120, mer), online("v_cozy_queen_blue", 5999, 250, null),
+            shop("v_swift_v1", loft, "b_loft_g3", 32999, "1 yr brand", 120, mer), online("v_swift_v1", 31500, 400, "1 yr brand"), market("v_swift_v1", 29999, 0, "6 months seller"),
+            shop("v_swift_v2", loft, "b_loft_g3", 38999, "1 yr brand", 120, mer), online("v_swift_v2", 37200, 400, "1 yr brand"),
+            shop("v_trek_black", threadsL, "b_threads_lib", 7499, null, 200, mer), online("v_trek_black", 6999, 250, null), market("v_trek_black", 6499, 0, null),
+            shop("v_trek_navy", threadsE, "b_threads_emp", 7499, null, 200, mer), online("v_trek_navy", 6999, 250, null),
+            shop("v_zarposh_sage", threadsL, "b_threads_lib", 6990, null, 200, mer), shop("v_zarposh_sage", threadsE, "b_threads_emp", 6990, null, 200, mer), online("v_zarposh_sage", 6490, 250, null),
+            shop("v_zarposh_maroon", threadsL, "b_threads_lib", 6990, null, 200, mer), online("v_zarposh_maroon", 6490, 250, null),
+            shop("v_glowly_30", glow, "b_glow_dha", 3299, null, 90, mer), online("v_glowly_30", 2999, 199, null), market("v_glowly_30", 2799, 0, null),
+            shop("v_glowly_50", glow, "b_glow_dha", 4999, null, 90, mer), online("v_glowly_50", 4650, 199, null),
+            shop("v_oud_50", glow, "b_glow_dha", 5999, null, 90, mer), online("v_oud_50", 5650, 250, null),
+            shop("v_oud_100", glow, "b_glow_dha", 8999, null, 90, mer), online("v_oud_100", 8499, 250, null), market("v_oud_100", 7999, 0, null),
+            shop("v_chai_475", fresh, "b_fresh_dha", 990, null, 45, mer), online("v_chai_475", 959, 149, null), market("v_chai_475", 925, 150, null),
+            shop("v_chai_950", fresh, "b_fresh_dha", 1790, null, 45, mer), online("v_chai_950", 1740, 199, null),
+            shop("v_cream_900", fresh, "b_fresh_dha", 1950, null, 45, mer), online("v_cream_900", 1890, 199, null), market("v_cream_900", 1829, 150, null),
+            shop("v_cream_1800", fresh, "b_fresh_dha", 3750, null, 45, mer), online("v_cream_1800", 3650, 199, null),
+            shop("v_iron_20", fitG, "b_fit_g", 17999, null, 300, mer), shop("v_iron_20", fitM, "b_fit_mt", 18499, null, 300, mer), online("v_iron_20", 16999, 400, null), market("v_iron_20", 15999, 0, null),
+            shop("v_iron_30", fitG, "b_fit_g", 25999, null, 300, mer), online("v_iron_30", 24500, 500, null),
+            shop("v_power_choc", fitM, "b_fit_mt", 9999, null, 300, mer), online("v_power_choc", 9500, 250, null), market("v_power_choc", 8999, 0, null),
+            shop("v_power_van", fitM, "b_fit_mt", 9999, null, 300, mer), online("v_power_van", 9500, 250, null),
+        )
+        return listOf(nova, pods, aero, vista, pulse, charge, boom, crisp, stride, sela, gold, flex,
+            tabby, aurora, viewpro, netlink, quest, keyforge, volt, airpure, cozy, swift, trek, zarposh, glowly, oud, chai, cream, iron, power) to
+            (prices + morePrices + evenMorePrices)
     }
 
     /** 90 daily "lowest price" points ending at today's actual lowest, with a deterministic, mildly downward drift. */
