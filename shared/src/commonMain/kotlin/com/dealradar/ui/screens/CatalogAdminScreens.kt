@@ -93,7 +93,7 @@ import com.dealradar.ui.theme.categoryIcon
 
 /** Shows [content] to a signed-in admin, and a sign-in prompt to anyone else. The server enforces the role regardless. */
 @Composable
-private fun AdminGate(signedIn: Boolean, demo: Boolean, error: String?, onDemo: () -> Unit, content: @Composable () -> Unit) {
+private fun AdminGate(signedIn: Boolean, error: String?, content: @Composable () -> Unit) {
     if (signedIn) { content(); return }
     val nav = koinGet<Navigator>()
     val reason = tr("Only DealRadar's team can open this.")
@@ -105,8 +105,7 @@ private fun AdminGate(signedIn: Boolean, demo: Boolean, error: String?, onDemo: 
         Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
         Text(reason, style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
         error?.let { Banner(it, tone = Tone.Error) }
-        if (demo) PrimaryButton(tr("Use the demo admin"), onDemo, Modifier.fillMaxWidth())
-        else PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
+        PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -134,7 +133,7 @@ fun AdminMerchantsScreen() {
     val s by vm.state.collectAsState()
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Merchants"), { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             when {
                 s.loading && s.items.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Skeleton(Modifier.fillMaxWidth().height(56.dp)); Skeleton(Modifier.fillMaxWidth().height(120.dp)); Skeleton(Modifier.fillMaxWidth().height(120.dp))
@@ -187,7 +186,7 @@ fun AdminNewMerchantScreen() {
     val s by vm.state.collectAsState()
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(tr("Add a merchant"), { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             val made = s.created
             if (made != null) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Sp.l), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -258,7 +257,7 @@ fun AdminProductsScreen() {
     val s by vm.state.collectAsState()
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Products"), { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             when {
                 s.loading && s.items.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Skeleton(Modifier.fillMaxWidth().height(56.dp)); Skeleton(Modifier.fillMaxWidth().height(100.dp)); Skeleton(Modifier.fillMaxWidth().height(100.dp))
@@ -306,7 +305,7 @@ fun AdminNewProductScreen() {
     val s by vm.state.collectAsState()
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(tr("Add a product"), { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             val made = s.created
             if (made != null) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Sp.l), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -431,7 +430,7 @@ fun AdminEditProductScreen(productId: String) {
     LaunchedEffect(s.deleted) { if (s.deleted) nav.back() }
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(s.name.ifBlank { tr("Edit product") }, { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             when {
                 s.loading && s.name.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Skeleton(Modifier.fillMaxWidth().height(56.dp)); Skeleton(Modifier.fillMaxWidth().height(160.dp)); Skeleton(Modifier.fillMaxWidth().height(160.dp))
@@ -469,7 +468,7 @@ fun AdminMerchantDetailScreen(merchantId: String) {
     LaunchedEffect(s.deleted) { if (s.deleted) nav.back() }
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(s.merchant?.merchant?.name ?: tr("Merchant"), { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             val a = s.merchant
             when {
                 s.loading && a == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -601,7 +600,7 @@ fun AdminAuditScreen() {
     val s by vm.state.collectAsState()
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Activity log"), { nav.back() })
-        AdminGate(s.signedIn, s.demo, s.error, vm::signInDemo) {
+        AdminGate(s.signedIn, s.error) {
             when {
                 s.loading && s.entries.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Skeleton(Modifier.fillMaxWidth().height(72.dp)); Skeleton(Modifier.fillMaxWidth().height(72.dp)); Skeleton(Modifier.fillMaxWidth().height(72.dp))

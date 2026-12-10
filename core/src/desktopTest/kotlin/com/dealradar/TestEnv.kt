@@ -64,6 +64,11 @@ internal class Env(val driver: SqlDriver = newDriver(), val seedBackend: MockBac
 
     inline fun <reified T : Any> get(): T = koin.get()
     inline fun <reified T : Any> vm(scope: CoroutineScope, vararg args: Any?): T = koin.get { parametersOf(scope, *args) }
+    /**
+     * Signs this device in as the demo admin of the in-app mock server, the way a real admin signs in: with a phone number and a code, through the session.
+     * No screen offers this any more (nobody becomes an admin by tapping a button); every admin view-model follows the session, as it does for a real admin.
+     */
+    suspend fun signInAsAdmin() = get<com.dealradar.data.repo.MerchantRepository>().signInDemoAdmin()
     val actions get() = get<PlatformActions>() as NoopActions
     val conditions get() = get<NetworkConditions>()
 

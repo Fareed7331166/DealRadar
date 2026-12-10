@@ -325,7 +325,6 @@ class AdminViewModel(scope: CoroutineScope, private val repo: MerchantRepository
         }
     }
 
-    fun signInDemo() { scope.launch { try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) }; reload() } catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } } } }
 
     fun reload() {
         scope.launch {

@@ -391,7 +391,6 @@ val UrduStrings: Map<String, String> = mapOf(
     "Undo" to "واپس کریں",
     "Update alert" to "الرٹ اپڈیٹ کریں",
     "Use my location" to "میری لوکیشن استعمال کریں",
-    "Use the demo admin" to "ڈیمو ایڈمن استعمال کریں",
     "Use your location?" to "اپنی لوکیشن استعمال کریں؟",
     "Using your location" to "آپ کی لوکیشن استعمال ہو رہی ہے",
     "Usual price" to "عام قیمت",

@@ -78,7 +78,7 @@ class LiveModeTests {
     @Test fun anAdminCanRecordAPaymentFromTheDashboard() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminRevenueViewModel>(backgroundScope)
-        vm.signInDemo()
+        env.signInAsAdmin()
         val before = vm.state.first { it.signedIn && it.report != null && !it.loading }.report!!.cashCollected
         assertFalse(vm.state.value.creditOk, "needs a merchant and a reference first")
         vm.onCreditMerchant("m_karahi"); vm.onCreditAmount(Money.rupees(1500)); vm.onCreditReference("BANK-77")
@@ -92,7 +92,7 @@ class LiveModeTests {
     @Test fun anUnknownMerchantIsRefusedWithAReadableMessage() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminRevenueViewModel>(backgroundScope)
-        vm.signInDemo(); vm.state.first { it.signedIn && it.report != null }
+        env.signInAsAdmin(); vm.state.first { it.signedIn && it.report != null }
         vm.onCreditMerchant("m_nobody"); vm.onCreditReference("X"); vm.recordPayment()
         val msg = env.get<com.dealradar.data.repo.MessageBus>().messages.first()
         assertEquals(com.dealradar.data.repo.UiMessage.Kind.Error, msg.kind)
