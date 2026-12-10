@@ -25,3 +25,4 @@ hs_err_pid*.log
 *-firebase-adminsdk-*.json
 service-account*.json
 serviceAccount*.json
+dealradar.json

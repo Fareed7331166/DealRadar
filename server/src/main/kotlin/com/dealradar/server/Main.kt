@@ -27,7 +27,24 @@ private val log = LoggerFactory.getLogger("com.dealradar.server.Main")
 fun main(args: Array<String>) {
     val config = ServerConfig.fromEnv()
     val emulated = System.getenv("FIRESTORE_EMULATOR_HOST") != null || System.getenv("FIREBASE_AUTH_EMULATOR_HOST") != null
-    val credentials = if (emulated) GoogleCredentials.create(AccessToken("emulator", Date(Long.MAX_VALUE))) else GoogleCredentials.getApplicationDefault()
+    val credentials = if (emulated) {
+        GoogleCredentials.create(AccessToken("emulator", Date(Long.MAX_VALUE)))
+    } else {
+        val envPath = System.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        val file = when {
+            !envPath.isNullOrBlank() && java.io.File(envPath).exists() -> java.io.File(envPath)
+            !envPath.isNullOrBlank() && java.io.File("../$envPath").exists() -> java.io.File("../$envPath")
+            else -> listOf("dealradar.json", "../dealradar.json", "service-account.json", "../service-account.json")
+                .map { java.io.File(it) }
+                .firstOrNull { it.exists() }
+        }
+        if (file != null) {
+            log.info("Loading Google credentials from {}", file.canonicalPath)
+            java.io.FileInputStream(file).use { GoogleCredentials.fromStream(it) }
+        } else {
+            GoogleCredentials.getApplicationDefault()
+        }
+    }
     val app = FirebaseApp.initializeApp(FirebaseOptions.builder().setProjectId(config.projectId).setCredentials(credentials).build())
     val db = FirestoreClient.getFirestore(app)
 
