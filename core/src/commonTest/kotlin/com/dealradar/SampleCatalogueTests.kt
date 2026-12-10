@@ -1,6 +1,10 @@
 package com.dealradar
 
 import com.dealradar.data.remote.SeedData
+import com.dealradar.domain.logic.DraftField
+import com.dealradar.domain.logic.OfferValidator
+import com.dealradar.domain.model.Discount
+import com.dealradar.domain.model.toDraftInput
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.SellerKind
 import kotlinx.datetime.Clock
@@ -60,6 +64,19 @@ class SampleCatalogueTests {
         for (o in seed.offers) {
             assertTrue(seed.merchants.any { it.id == o.merchantId }, "${o.id} has a merchant")
             assertTrue(o.branchIds.all { b -> seed.branches.any { it.id == b && it.merchantId == o.merchantId } }, "${o.id} lists only its merchant's branches")
+        }
+    }
+
+    @Test fun theSampleHasBankCardDiscountsOfBothKindsThatPassAMerchantsOwnRules() {
+        val now = Clock.System.now()
+        val withCards = seed.offers.filter { it.cardOffers.isNotEmpty() }
+        assertTrue(withCards.size >= 12, "enough card offers to try the filter and the card chips")
+        assertTrue(withCards.any { it.cardOnly } && withCards.any { !it.cardOnly }, "both extras on top of an offer and card-only offers")
+        assertTrue(withCards.map { c -> c.cardOffers.map { it.bank } }.flatten().toSet().size >= 8, "from several banks")
+        for (o in withCards) {
+            val errors = OfferValidator.validate(o.toDraftInput(), now).filter { it.field == DraftField.Cards }
+            assertTrue(errors.isEmpty(), "${o.id}: ${errors.map { it.message }}")
+            if (o.cardOnly) assertEquals((o.discount as Discount.Percent).percent, o.cardOffers.maxOf { it.percent }, "${o.id}: a card-only offer's headline is its card discount")
         }
     }
 }

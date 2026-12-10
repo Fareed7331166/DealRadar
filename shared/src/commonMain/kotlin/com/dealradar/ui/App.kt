@@ -70,6 +70,7 @@ import com.dealradar.presentation.Route
 import com.dealradar.presentation.Tab
 import com.dealradar.ui.common.PlatformBackHandler
 import com.dealradar.ui.common.LocalKoin
+import com.dealradar.ui.common.LocalMyBanks
 import com.dealradar.ui.common.bounceClick
 import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
@@ -121,9 +122,11 @@ private fun AppRoot() {
     val s by vm.state.collectAsState()
     DealRadarTheme(s.prefs.theme) {
         LanguageProvider(s.prefs.language) {
-            Box(Modifier.fillMaxSize().background(Dr.c.bg)) {
-                Shell(unread = s.unreadAlerts)
-                ToastHost(vm)
+            CompositionLocalProvider(LocalMyBanks provides s.prefs.myBanks) {
+                Box(Modifier.fillMaxSize().background(Dr.c.bg)) {
+                    Shell(unread = s.unreadAlerts)
+                    ToastHost(vm)
+                }
             }
         }
     }

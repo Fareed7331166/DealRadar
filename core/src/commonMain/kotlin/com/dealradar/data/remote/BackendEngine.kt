@@ -353,6 +353,7 @@ class BackendEngine(
             originalPrice = input.originalPriceRupees?.let(Money::rupees), offerPrice = input.offerPriceRupees?.let(Money::rupees),
             terms = OfferTerms(input.conditions.filter { it.isNotBlank() }, input.steps.filter { it.isNotBlank() }, input.minSpendRupees?.let(Money::rupees)),
             branchIds = input.branchIds, startsAt = input.startsAt, expiresAt = input.expiresAt, art = input.art,
+            cardOffers = input.cardOffers, cardOnly = input.cardOnly && input.cardOffers.isNotEmpty(),
             tags = (input.title.lowercase().split(' ').filter { it.length > 3 } + merchant.name.lowercase()).take(6),
             // Editing anything live pulls it back to Draft: a merchant can't swap terms under an approved listing.
             state = OfferState.Draft, source = src, reviewNote = null, flagCount = base?.flagCount ?: 0,

@@ -1,6 +1,8 @@
 package com.dealradar.data.remote
 
 import com.dealradar.domain.model.Branch
+import com.dealradar.domain.model.CardKind
+import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.Discount
 import com.dealradar.domain.model.GeoPoint
@@ -131,6 +133,39 @@ object SeedData {
         "The cashier confirms it in the DealRadar merchant app — done.",
     )
 
+    /**
+     * Bank-card discounts on some of the sample offers. These are MADE UP, like everything in the sample catalogue: the bank
+     * names are real because the app's bank list is, but no bank offers these deals. Do not seed this into a real, public database.
+     * Triple = the card discounts, whether the offer is only for those cards, and a new title when the old one wouldn't say so.
+     */
+    private fun withCardOffers(list: List<Offer>): List<Offer> {
+        fun c(bank: String, percent: Int, kind: CardKind = CardKind.Any, maxOff: Long? = null, minSpend: Long? = null) =
+            CardOffer(bank, kind, percent, maxOff?.let(Money::rupees), minSpend?.let(Money::rupees))
+        data class Cards(val cards: List<CardOffer>, val only: Boolean = false, val title: String? = null)
+        val table = mapOf(
+            // on top of the offer, for anyone paying with the card
+            "o_karahi_family" to Cards(listOf(c("HBL", 10, maxOff = 1_000, minSpend = 3_000), c("Meezan Bank", 10, CardKind.Debit, maxOff = 1_000))),
+            "o_tech_nova" to Cards(listOf(c("HBL", 5, CardKind.Credit, maxOff = 5_000), c("Standard Chartered", 6, CardKind.Credit, maxOff = 5_000, minSpend = 50_000))),
+            "o_tech_aero" to Cards(listOf(c("Bank Alfalah", 7, CardKind.Credit, maxOff = 10_000), c("UBL", 5, CardKind.Credit, maxOff = 8_000))),
+            "o_threads_lawn" to Cards(listOf(c("Meezan Bank", 10, maxOff = 1_500, minSpend = 5_000))),
+            "o_glow_keratin" to Cards(listOf(c("Allied Bank", 10, CardKind.Credit, maxOff = 2_000))),
+            "o_fit_month" to Cards(listOf(c("Bank of Punjab", 10, maxOff = 500))),
+            "o_arcade_bowl" to Cards(listOf(c("UBL", 10, maxOff = 800), c("MCB", 10, CardKind.Debit, maxOff = 800))),
+            "o_loft_dinner" to Cards(listOf(c("UBL", 10, CardKind.Credit, maxOff = 3_000, minSpend = 10_000))),
+            "o_deal_tabby" to Cards(listOf(c("HBL", 8, CardKind.Credit, maxOff = 3_000))),
+            "o_deal_quest" to Cards(listOf(c("Standard Chartered", 5, CardKind.Credit, maxOff = 8_000, minSpend = 100_000))),
+            "o_deal_crisp" to Cards(listOf(c("Bank Al Habib", 10, CardKind.Credit, maxOff = 2_000))),
+            "o_deal_stride" to Cards(listOf(c("Meezan Bank", 10, maxOff = 1_200), c("Faysal Bank", 10, CardKind.Credit, maxOff = 1_200))),
+            // the whole offer is for these cards only
+            "o_slice_brunch" to Cards(listOf(c("Bank Alfalah", 20, CardKind.Credit, maxOff = 2_000), c("Faysal Bank", 20, maxOff = 2_000)), only = true,
+                title = "20% off Sunday brunch buffet with selected bank cards"),
+            "o_kulfa_falooda" to Cards(listOf(c("JS Bank", 25, maxOff = 500)), only = true, title = "25% off Kulfa Falooda with a JS Bank card"),
+            "o_brew_pastry" to Cards(listOf(c("HBL", 15, CardKind.Debit, maxOff = 400), c("Askari Bank", 15, maxOff = 400)), only = true,
+                title = "15% off weekday pastries with selected bank cards"),
+        )
+        return list.map { o -> table[o.id]?.let { t -> o.copy(cardOffers = t.cards, cardOnly = t.only, title = t.title ?: o.title) } ?: o }
+    }
+
     private fun offers(now: Instant): List<Offer> {
         val V = VerificationStatus.Verified
         val P = VerificationStatus.Pending
@@ -142,7 +177,7 @@ object SeedData {
         val dineIn = "Dine-in only"
         val noMix = "Cannot be combined with other offers"
 
-        return listOf(
+        return withCardOffers(listOf(
             // ---- Food
             o(now, "o_karahi_family", "m_karahi", listOf("b_karahi_g3", "b_karahi_dha"), Category.Food, "Flat 30% off Family Karahi", "Serves 4–5 · naan basket included",
                 Discount.Percent(30), 3200, 2240, 7.5, 6, MS, V, 412, "flame", 0, listOf("karahi", "dinner", "family", "naan"),
@@ -340,7 +375,7 @@ object SeedData {
             o(now, "o_wrap_flagged", "m_wrap", listOf("b_wrap_gt"), Category.Food, "Unlimited wraps for Rs 499", "Reported as not honoured",
                 Discount.FixedPrice(Money.rupees(499)), 1500, 499, 40.0, 60, MS, U, 12, "wrap", 11, listOf("wrap", "unlimited"),
                 listOf("While stocks last"), flags = 3, state = OfferState.Active),
-        )
+        ))
     }
 
     // ------------------------------------------------------------------------------------------------ products

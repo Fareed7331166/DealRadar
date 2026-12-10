@@ -247,6 +247,7 @@ class SettingsViewModel(
     fun setQuietHours(v: Boolean) = prefs.update { it.copy(quietHours = v) }
     fun setFrequency(f: AlertFrequency) = prefs.update { it.copy(alertFrequency = f) }
     fun toggleInterest(c: Category) = prefs.update { it.copy(interests = if (c in it.interests) it.interests - c else it.interests + c) }
+    fun toggleBank(bank: String) = prefs.update { it.copy(myBanks = if (bank in it.myBanks) it.myBanks - bank else it.myBanks + bank) }
 
     fun enableLocation() { scope.launch {
         val p = location.enable()

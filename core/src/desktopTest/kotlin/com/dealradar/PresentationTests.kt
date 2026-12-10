@@ -310,6 +310,15 @@ class PresentationTests {
         assertEquals(com.dealradar.domain.model.UserPrefs(), env.get<PrefsRepository>().value)
     }
 
+    @Test fun theBanksAPersonHoldsCardsFromAreKeptAndCanBeTakenOffAgain() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        val vm = env.vm<SettingsViewModel>(backgroundScope)
+        vm.toggleBank("HBL"); vm.toggleBank("Meezan Bank")
+        assertEquals(setOf("HBL", "Meezan Bank"), env.get<PrefsRepository>().value.myBanks)
+        vm.toggleBank("HBL")
+        assertEquals(setOf("Meezan Bank"), env.get<PrefsRepository>().value.myBanks)
+    }
+
     @Test fun signedOutDeletionOnlyClearsTheDeviceAndSaysSo() = runTest(timeout = limit) {
         val env = Env(); env.sync()
         env.get<SavedRepository>().toggle(env.get<CatalogRepository>().publicOffers().first())

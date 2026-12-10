@@ -29,7 +29,7 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 |---|---|---|
 | `GET /v1/feed?city&category&cursor&limit` | → `FeedPage` | Public (live) offers only; unlaunched cities return none |
 | `GET /v1/directory?city` | → `Directory` | Merchants, branches, products |
-| `POST /v1/search` | `SearchRequest` → `SearchPage` | Filters, sort, typo tolerance, pagination |
+| `POST /v1/search` | `SearchRequest` → `SearchPage` | Filters (including `cardOffersOnly` and `banks[]` for bank-card discounts), sort, typo tolerance, pagination; a bank's name is searchable text |
 | `GET /v1/offers/{id}` | → `Offer` | Non-public offers are not fetchable; an ended offer answers **410** |
 | `GET /v1/compare/{productId}?variant` | → `ProductComparison` | Prices per seller for one variant, plus price history |
 | `POST /v1/reports` | `OfferReport` → 204 | **Rate limited: 429 after 3 per minute.** Three open reports pull an offer from public lists |
@@ -49,7 +49,7 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 |---|---|
 | `GET /v1/merchant/offers` | → the merchant's offers (any state) |
 | `GET /v1/merchant/stats` | → `MerchantStats` (daily views / saves / redemptions) |
-| `PUT /v1/merchant/offers` | `OfferDraftInput` → `Offer` (create or update a draft) |
+| `PUT /v1/merchant/offers` | `OfferDraftInput` → `Offer` (create or update a draft). `cardOffers[]` (`{bank, kind: Any/Credit/Debit, percent, maxOff?, minSpend?}`, at most 4) and `cardOnly` carry the bank-card discounts; checked at submit (422), see [PRODUCT_RULES §16](PRODUCT_RULES.md) |
 | `POST /v1/merchant/offers/{id}/submit` | → `Offer` (runs server-side validation) |
 | `POST /v1/merchant/offers/{id}/pause` · `/resume` | → `Offer` |
 | `POST /v1/merchant/redeem` | `{code}` → `Redemption` |

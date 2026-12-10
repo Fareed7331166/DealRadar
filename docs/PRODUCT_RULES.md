@@ -85,7 +85,8 @@ The cashier can also type the code, with automatic formatting.
   restaurant; *sasta* → sale, deal, discount; *chai* → tea, cafe; *karhai/kadai* → karahi; *pitza* → pizza; *mobile* ↔ phone, smartphone;
   *salon* → beauty, hair, spa; *gym* → fitness, workout.
 - If no offer contains every word, results that match some of them are returned and the UI says so.
-- Filters: category, price range, verified-only, distance, expiry window. Sorts include nearest. Results are paginated.
+- Filters: category, price range, verified-only, distance, expiry window, bank-card discounts (any, or for chosen banks; §16). Sorts include nearest. Results are paginated.
+- A bank's name is searchable (*hbl*, *meezan*), and so is *card*, for offers that have a card discount.
 - Works **offline** against the cached catalogue.
 - Suggestions as you type, plus de-duplicated, capped, clearable recent searches.
 
@@ -210,10 +211,25 @@ The same validator and the same "admin only, all or nothing" rules apply as when
 Two public pages, `/privacy` and `/delete-account`, served by `:server` (`LegalPages.kt`, text in `server/src/main/resources/web`).
 
 - **The policy states what the code does, nothing more.** It is a list of facts that must stay true: a phone number is collected only at sign-in; codes and reports are
-  linked to it; the ad request carries only the city, the search words, the categories and a random install id; location never leaves the phone; merchants see a code and an offer
+  linked to it; the ad request carries only the city, the search words, the categories and a random install id; location never leaves the phone; the banks a person holds cards from stay on the phone (only banks picked in a search filter are sent, with that search), and no card number is ever asked for; merchants see a code and an offer
   but never a phone number; owner numbers are visible to admins only; the database can be reached only through the server; the Android and iOS apps contain no analytics, advertising or crash-reporting
   software of other companies. **If you change any of these, change the policy and `LegalPages.POLICY_UPDATED` in the same pull request**, and re-check Google Play's Data safety form.
 - **Who runs the service is not guessed.** `OPERATOR_NAME` and `CONTACT_EMAIL` fill it in. Missing, the page shows a red "not set" marker and tells search engines not to index it.
 - **The delete page does exactly what the app's button does** (§13), after proving the number with a one-time code: it shows the number back, needs a ticked box, and calls `DELETE /v1/me`. It never deletes
   on a page load, never from a link, and cannot be framed by another site. It does not touch the phone's own data, and says so. Only Pakistani mobile numbers are accepted, the same rule as the app.
 - **Not covered:** a person who no longer has their number can only email the operator; there is no admin tool to delete someone else's account (docs/BACKEND.md, "Limits").
+
+## 16. Bank-card discounts (`CardOffers.kt`, `OfferValidator.kt`)
+
+An offer can carry up to four **card discounts**: "pay with this bank's card and get this much off".
+
+- **What a card discount is:** a bank from the app's list (`Banks.all`, 15 Pakistani banks), credit, debit or either, a percentage from 5 to 50, an optional **most off** and an optional **minimum bill**.
+  The same bank and card type can be listed once. The merchant enters them in the offer editor; the same checks run on the device and again when the offer is submitted (422 with the reason).
+- **Two meanings, set by one switch (`cardOnly`).** Off: the discount is *extra*, on top of the offer, for anyone paying with that card. On: the offer's own discount applies *only* when paying with one of the listed cards.
+  Switching it on with no card listed is not kept.
+- **The card price** (extra discounts only): the offer price, minus the percentage rounded down to a whole paisa, but never more than *most off*, and none at all if the bill is under the minimum.
+  With no offer price to start from, or on a card-only offer (whose own price is already the card price), no card price is shown.
+- **Reviewed like everything else a merchant writes.** Card terms go to the admin with the offer; editing a live offer's card discounts pulls it back to draft, like any other change to its terms.
+- **DealRadar does not check with the bank.** The merchant states the card discount and the usual reporting and review rules apply; nothing says a bank agreed to it.
+- **"Your card" is private.** Which banks a person holds a card from is kept on their phone only (`UserPrefs.myBanks`); the list itself is never sent. Banks picked in the Explore filter are sent with that search, like the other filters (the policy says so). No card number, expiry or name is ever asked for or stored.
+- **The sample catalogue's card discounts are made up.** The bank names are real because the list is, but no bank offers those deals. Do not put the sample into a real, public database.

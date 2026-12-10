@@ -62,11 +62,16 @@ data class SearchFilters(
     val expiry: ExpiryFilter = ExpiryFilter.Any,
     val verifiedOnly: Boolean = false,
     val sort: SortOrder = SortOrder.Relevance,
+    /** Only offers with a bank-card discount. */
+    val cardOffersOnly: Boolean = false,
+    /** Only offers with a discount for one of these banks (implies [cardOffersOnly]); empty means any bank. */
+    val banks: Set<String> = emptySet(),
 ) {
     val activeCount: Int
         get() = listOfNotNull(
             categories.takeIf { it.isNotEmpty() }, minPrice, maxPrice, maxDistanceKm,
             expiry.takeIf { it != ExpiryFilter.Any }, verifiedOnly.takeIf { it },
+            (cardOffersOnly || banks.isNotEmpty()).takeIf { it },
         ).size
 }
 
@@ -120,6 +125,10 @@ object SearchEngine {
             .filter { it.offer.city == req.city }
             .filter { f.categories.isEmpty() || it.offer.category in f.categories }
             .filter { !f.verifiedOnly || OfferRules.isVerified(it.offer.source) }
+            .filter { d ->
+                val wantsCards = f.cardOffersOnly || f.banks.isNotEmpty()
+                !wantsCards || d.offer.cardOffers.any { f.banks.isEmpty() || it.bank in f.banks }
+            }
             .filter { d ->
                 val p = effectivePrice(d.offer)
                 (f.minPrice == null || (p != null && p >= f.minPrice)) && (f.maxPrice == null || (p != null && p <= f.maxPrice))
@@ -200,6 +209,8 @@ object SearchEngine {
         Field(TextUtil.tokens(d.merchant?.name.orEmpty()), 8.0, 6.0, 4.0),
         Field(d.offer.tags.flatMap { TextUtil.tokens(it) } + TextUtil.tokens(d.offer.category.label), 6.0, 5.0, 3.0),
         Field(TextUtil.tokens(d.offer.subtitle) + d.branches.flatMap { TextUtil.tokens(it.area) }, 3.0, 2.0, 1.0),
+        // "hbl", "meezan" and "card" find the offers that take that bank's card
+        Field(d.offer.cardOffers.flatMap { TextUtil.tokens(it.bank) } + (if (d.offer.cardOffers.isEmpty()) emptyList() else listOf("card", "cards")), 6.0, 5.0, 3.0),
     )
 
     private fun scoreToken(qt: String, fs: List<Field>): Double {

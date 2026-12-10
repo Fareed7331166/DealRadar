@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.SolidColor
 import com.dealradar.domain.logic.ExpiryFilter
 import com.dealradar.domain.logic.SearchFilters
 import com.dealradar.domain.logic.SortOrder
+import com.dealradar.domain.model.Banks
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.Product
@@ -79,6 +81,7 @@ import com.dealradar.ui.common.DealRow
 import com.dealradar.ui.common.DealRowSkeleton
 import com.dealradar.ui.common.DrCard
 import com.dealradar.ui.common.DrChip
+import com.dealradar.ui.common.LocalMyBanks
 import com.dealradar.ui.common.DrSwitch
 import com.dealradar.ui.common.DrTextField
 import com.dealradar.ui.common.EmptyState
@@ -327,6 +330,23 @@ private fun FilterSheet(initial: SearchFilters, onApply: (SearchFilters) -> Unit
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Ends"), style = MaterialTheme.typography.titleSmall, color = Dr.c.textDim)
                     Segmented(ExpiryFilter.entries, f.expiry, { tr(it.label) }, { f = f.copy(expiry = it) })
+                }
+            }
+            item {
+                val mine = LocalMyBanks.current
+                val cardsOn = f.cardOffersOnly || f.banks.isNotEmpty()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Bank card discounts"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text)
+                            Text(tr("Only deals you get by paying with a bank card."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+                        }
+                        DrSwitch(cardsOn) { on -> f = if (on) f.copy(cardOffersOnly = true) else f.copy(cardOffersOnly = false, banks = emptySet()) }
+                    }
+                    if (cardsOn) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (mine.isNotEmpty()) DrChip(tr("My cards"), f.banks == mine, { f = f.copy(banks = if (f.banks == mine) emptySet() else mine) }, icon = Icons.Rounded.CreditCard)
+                        Banks.all.forEach { b -> DrChip(b, b in f.banks, { f = f.copy(banks = if (b in f.banks) f.banks - b else f.banks + b) }) }
+                    }
                 }
             }
             item {

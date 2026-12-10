@@ -224,6 +224,7 @@ The server starts with whatever Firestore holds. A new project is empty. Four wa
 - **Put the sample catalogue into your own Firestore, from your computer (no deploy, works on the free plan):**
   30 made-up products across electronics, entertainment, home, fashion, beauty, grocery and fitness, each with 2 or 3 variants, prices from a local shop, an online store and a marketplace, and a 90-day price history;
   12 merchants, 18 branches and 60 offers (52 of them live). Every product has a live offer that links to it, because the price comparison opens only from an offer; the offer's price is what the shop charges. In all, **342 documents**.
+  15 of the offers carry **bank-card discounts** (3 of them card-only), inside the offer documents, so the document count is unchanged. **They are made up**: the bank names are real because the app's bank list is, but no bank offers these deals. Seed a demo or test project, never one real shoppers use.
   The public feed returns at most 50 offers a page, so the app and any client you write must follow `nextCursor` to see all 52.
   1. Firebase console → **Firestore Database → Create database** (production mode; the location cannot be changed later).
   2. **Project settings → Service accounts → Generate new private key.** Save the JSON file **outside the repository**: it is a secret that can write to your database (`.gitignore` blocks the usual file names, as a safety net).
@@ -360,16 +361,16 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **62 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 53 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **63 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 54 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **9 of the 62 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **9 of the 63 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 61 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 62 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **224 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
+- **240 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.

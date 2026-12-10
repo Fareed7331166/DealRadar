@@ -110,6 +110,7 @@ AdCard, AdSlot, AdBanner, BannerAd, BoostScreen, WalletScreen, AdminRevenueScree
 
 ```
 CatalogValidator / PhoneNumbers               domain/logic/        pure rules, run on the device for quick feedback and again on the server
+CardOffer / CardKind / Banks / CardOffers      domain/model/Models.kt, domain/logic/CardOffers.kt   bank-card discounts on an offer: the model, the card-price maths, the checks (in OfferValidator). `Offer.cardOffers` and `Offer.cardOnly` ride along in the stored offer JSON; older documents without them still load
 MerchantInput / MerchantUpdate / ProductInput / AdminMerchant / AdminProduct / AdminProductDetail   domain/model/CatalogInput.kt
 CatalogAdmin                                  data/remote/CatalogAdmin.kt   creates, edits, suspends and deletes the entities and the owner mapping (inside BackendEngine)
 GET/POST/PUT/DELETE /v1/admin/merchants, /branches, /products   data/remote/ApiRouter.kt

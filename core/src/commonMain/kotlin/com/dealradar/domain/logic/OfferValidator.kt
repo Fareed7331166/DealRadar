@@ -1,12 +1,13 @@
 package com.dealradar.domain.logic
 
+import com.dealradar.domain.model.Banks
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.OfferDraftInput
 import kotlinx.datetime.Instant
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
-enum class DraftField { Title, Discount, Prices, Dates, Terms, Steps, Branches }
+enum class DraftField { Title, Discount, Prices, Dates, Terms, Steps, Branches, Cards }
 
 data class FieldError(val field: DraftField, val message: String)
 
@@ -21,6 +22,20 @@ object OfferValidator {
     const val EVIDENCE_PERCENT = 50
     val MAX_DURATION = 90.days
     private val bannedPhrases = listOf("guaranteed", "100% free", "risk free", "lowest price in pakistan", "no terms")
+
+    private fun validateCards(d: OfferDraftInput, e: MutableList<FieldError>) {
+        val cards = d.cardOffers
+        if (cards.isEmpty()) {
+            if (d.cardOnly) e += FieldError(DraftField.Cards, "Pick at least one bank card, or turn off “only with a card”.")
+            return
+        }
+        if (cards.size > CardOffers.MAX_PER_OFFER) e += FieldError(DraftField.Cards, "Add at most ${CardOffers.MAX_PER_OFFER} bank cards to one offer.")
+        if (cards.any { it.bank !in Banks.all }) e += FieldError(DraftField.Cards, "Pick each bank from the list.")
+        if (cards.map { it.bank to it.kind }.toSet().size != cards.size) e += FieldError(DraftField.Cards, "Each bank and card type can be added only once.")
+        if (cards.any { it.percent < CardOffers.MIN_PERCENT || it.percent > CardOffers.MAX_PERCENT })
+            e += FieldError(DraftField.Cards, "A card discount must be between ${CardOffers.MIN_PERCENT}% and ${CardOffers.MAX_PERCENT}%.")
+        if (cards.any { (it.maxOff?.minor ?: 1) <= 0 || (it.minSpend?.minor ?: 0) < 0 }) e += FieldError(DraftField.Cards, "The most off and the minimum bill must be amounts above zero.")
+    }
 
     fun validate(d: OfferDraftInput, now: Instant): List<FieldError> {
         val e = mutableListOf<FieldError>()
@@ -60,6 +75,7 @@ object OfferValidator {
         if (d.conditions.any { it.length > 140 }) e += FieldError(DraftField.Terms, "Each term must be 140 characters or fewer.")
         if (d.steps.none { it.isNotBlank() }) e += FieldError(DraftField.Steps, "Explain how the customer redeems this offer.")
         if (d.branchIds.isEmpty()) e += FieldError(DraftField.Branches, "Pick at least one branch where this is valid.")
+        validateCards(d, e)
         return e
     }
 }
