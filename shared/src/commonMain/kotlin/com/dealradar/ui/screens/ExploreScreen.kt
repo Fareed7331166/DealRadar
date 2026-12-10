@@ -78,6 +78,7 @@ import com.dealradar.presentation.DealCard
 import com.dealradar.presentation.SearchViewModel
 import com.dealradar.ui.common.Banner
 import com.dealradar.ui.common.DealRow
+import com.dealradar.ui.common.CardDealCard
 import com.dealradar.ui.common.DealRowSkeleton
 import com.dealradar.ui.common.DrCard
 import com.dealradar.ui.common.DrChip
@@ -104,8 +105,8 @@ import com.dealradar.ui.theme.Sp
 import com.dealradar.ui.theme.categoryIcon
 
 @Composable
-fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, onBack: (() -> Unit)? = null) {
-    val vm = koinVm<SearchViewModel>(initialQuery, initialCategory)
+fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, initialCardsOnly: Boolean = false, onBack: (() -> Unit)? = null) {
+    val vm = koinVm<SearchViewModel>(initialQuery, initialCategory, initialCardsOnly)
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow(1000)
@@ -180,6 +181,16 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.trending.forEach { q -> DrChip(q, false, { vm.pick(q) }, icon = Icons.Rounded.TrendingUp) }
                         }
+                    }
+                }
+                if (s.trendingCards.isNotEmpty()) item("trending-cards") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.CreditCard, null, tint = Dr.c.info, modifier = Modifier.size(20.dp))
+                            Text(tr("Trending card deals"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
+                        }
+                        Text(tr("The most saved deals that take a bank card's discount."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.trendingCards, key = { "tc" + it.id }) { c -> CardDealCard(c, now, { nav.openOffer(c.id) }) } }
                     }
                 }
                 if (s.products.isNotEmpty()) item("compare") {

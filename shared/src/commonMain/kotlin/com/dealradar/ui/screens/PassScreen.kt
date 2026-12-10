@@ -65,6 +65,7 @@ import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.common.shortDateTime
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.ArtBox
+import com.dealradar.ui.theme.PicturePlace
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
 
@@ -83,7 +84,7 @@ fun PassScreen(redemptionId: String) {
         val art = catalog.catalog.value.offer(r.offerId)?.art ?: OfferArt(r.offerId.hashCode(), "tag")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Dr.c.surface)) {
-                ArtBox(art, Modifier.fillMaxWidth().height(130.dp), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 0.dp, bottomEnd = 0.dp), glyphSize = 120.dp) {
+                ArtBox(art, Modifier.fillMaxWidth().height(130.dp), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 0.dp, bottomEnd = 0.dp), glyphSize = 120.dp, picture = PicturePlace.None) {
                     Column(Modifier.align(Alignment.BottomStart).padding(Sp.l)) {
                         Text(r.offerTitle, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 2)
                         Text(listOfNotNull(r.merchantName, r.branchName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))

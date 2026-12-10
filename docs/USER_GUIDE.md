@@ -24,12 +24,14 @@ a swipe in from the left edge on any platform (needed on iOS).
 A time-of-day greeting, your city and whether distances are exact ("near you") or approximate (city centre), a bell with your unread
 count, and a search pill that takes you to Explore. Below that, sections that appear only when they have something to show:
 **⚡ Flash deals** (≤ 3 h left), **Hot for you** (ranked by Radar Score, nudged by your interests), a watchlist **Price drops** strip,
-themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**. Up to two cards marked **Ad** may sit between sections (see *Ads* below). There are also shortcuts to the **Radar** and the
+themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**. A **💳 Card discounts** row (below *Hot for you*) lists the deals that take a bank card's discount, with the cards you ticked in *Me → My bank cards* first and the price you would pay; *See all* opens Explore with the bank-card filter on. Up to two cards marked **Ad** may sit between sections (see *Ads* below). There are also shortcuts to the **Radar** and the
 **Deal Deck**. When you're offline a banner says deals are cached.
+
+Food offers show a **picture of the dish** (a pizza on a pizza deal, a burger on a burger deal). They are drawings, not photographs.
 
 ## Explore (search)
 
-- Type anything; suggestions appear as you type, recent searches are kept (and can be cleared). With an empty box you see *Trending in Lahore* and *All live deals*. Try `karhai`, `pitza`, `sasta khana`,
+- Type anything; suggestions appear as you type, recent searches are kept (and can be cleared). With an empty box you see *Trending in Lahore*, **Trending card deals** (the most saved deals that take a bank card's discount) and *All live deals*. Try `karhai`, `pitza`, `sasta khana`,
   `mobile`: typos and Roman-Urdu spellings are understood.
 - If no deal matches every word, results matching some of them are shown, with a note saying so.
 - **Filters:** category, price range (applies to deals that show a price), verified-only, distance, ending window, and **bank card discounts** (switch it on for deals you get by paying with a bank card, then pick the banks, or tap **My cards**). **Sort** is a menu next to the filters (it includes nearest).
@@ -116,7 +118,7 @@ tools and merchant/admin entries.
 - **Dashboard:** views / saves / redeemed over the last days (tap a number to switch the chart), and your offers grouped as *Needs your
   attention*, *Live*, *In review*, *Drafts*, *Paused*, *Ended*, with Edit / Submit / Pause / Resume. A reviewer's note is shown on offers that
   need changes.
-- **New offer / Edit:** title, category, discount type, prices, **bank card discounts** (up to four: bank, credit or debit, percent, an optional most-off and minimum bill, and *Only with these cards*), start and duration, branches, conditions, redemption steps, artwork, with a
+- **New offer / Edit:** title, category, discount type, prices, **bank card discounts** (up to four: bank, credit or debit, percent, an optional most-off and minimum bill, and *Only with these cards*), start and duration, branches, conditions, redemption steps, artwork (colour plus a picture: for a food or café offer pick a pizza, burger, fries, coffee, dish, karahi, naan, ice cream, cake or wrap; leave the default and the server picks one when the title names the dish), with a
   **live preview** and the honest-discount rules checked as you type ([Product rules §2](PRODUCT_RULES.md)). *Save draft* accepts an
   incomplete offer; *Submit for review* needs everything valid.
 - **Advertising (Boost):** the dashboard shows your **ad balance** (*Add funds*) and your boosts with spend, views, taps and tap rate; *Pause*,

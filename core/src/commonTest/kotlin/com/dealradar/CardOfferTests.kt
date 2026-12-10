@@ -190,6 +190,38 @@ class CardOfferTests {
         val prefs = AppJson.decodeFromString<UserPrefs>("""{"city":"lahore","onboardingDone":true}""")
         assertEquals(emptySet(), prefs.myBanks)
     }
+
+    // ---- the card-deal rows on Home and in Trending
+    private fun cardOffer(id: String, saves: Int, vararg cards: CardOffer, sponsored: Boolean = false) =
+        SeedData.build(NOW).offers.first().copy(id = id, saves = saves, cardOffers = cards.toList(), sponsored = sponsored, cardOnly = false)
+    private fun card(bank: String, percent: Int) = CardOffer(bank, CardKind.Any, percent)
+
+    @Test fun homeShowsCardDealsWithTheCardsThePersonHoldsFirstThenTheBiggestPercentage() {
+        val plain = SeedData.build(NOW).offers.first().copy(id = "o_plain", saves = 9999, cardOffers = emptyList())
+        val offers = listOf(
+            cardOffer("o_big", 10, card("UBL", 40)), cardOffer("o_mine_small", 0, card("HBL", 10)),
+            cardOffer("o_mine_big", 0, card("HBL", 25), card("UBL", 5)), cardOffer("o_mid", 500, card("MCB", 20)), plain,
+        )
+        assertEquals(listOf("o_mine_big", "o_mine_small", "o_big", "o_mid"), CardOffers.forYou(offers, setOf("HBL")).map { it.id }, "own cards first (their biggest percentage first), then the rest by percentage; nothing without a card")
+        assertEquals(listOf("o_big", "o_mine_big", "o_mid", "o_mine_small"), CardOffers.forYou(offers, emptySet()).map { it.id }, "with no cards held, the biggest percentage first")
+        assertEquals(CardOffers.forYou(offers, setOf("HBL")).map { it.id }, CardOffers.forYou(offers.reversed(), setOf("HBL")).map { it.id }, "the order does not depend on the order they arrive in")
+    }
+
+    @Test fun aSponsoredOfferGetsNoLiftInTheCardRows() {
+        val sponsored = cardOffer("o_ad", 0, card("UBL", 10), sponsored = true)
+        val organic = cardOffer("o_organic", 0, card("UBL", 10))
+        assertEquals(listOf("o_ad", "o_organic"), CardOffers.forYou(listOf(organic, sponsored), emptySet()).map { it.id }, "a tie is broken by id, never by being an ad")
+        assertEquals(listOf("o_ad", "o_organic"), CardOffers.trending(listOf(organic, sponsored)).map { it.id })
+    }
+
+    @Test fun trendingCardDealsAreTheMostSavedThenTheBiggestPercentage() {
+        val offers = listOf(cardOffer("o_a", 10, card("UBL", 10)), cardOffer("o_b", 300, card("UBL", 5)), cardOffer("o_c", 10, card("HBL", 30)), cardOffer("o_d", 0, card("HBL", 50)))
+        assertEquals(listOf("o_b", "o_c", "o_a", "o_d"), CardOffers.trending(offers).map { it.id })
+        val many = (1..25).map { cardOffer("o_%02d".format(it), it, card("UBL", 10)) }
+        assertEquals(CardOffers.SHOWCASE, CardOffers.trending(many).size, "capped")
+        assertEquals(CardOffers.SHOWCASE, CardOffers.forYou(many, emptySet()).size)
+        assertTrue(CardOffers.trending(emptyList()).isEmpty())
+    }
 }
 
 private fun Json.encodeToJsonElementWithout(o: Offer, vararg keys: String): String {

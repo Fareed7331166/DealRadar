@@ -16,7 +16,7 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (241 tests)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (253 tests)
 ./gradlew :server:test                      # the real backend (63 tests; 9 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
@@ -59,6 +59,7 @@ If you work on Android, put `sdk.dir=/path/to/Android/sdk` in `local.properties`
 core/                       Compose-free Kotlin Multiplatform library (JVM "desktop", Android, iOS)
   commonMain/kotlin/com/dealradar/
     domain/model/           Models.kt (Offer, Merchant, Product, Redemption, â€¦), Draft.kt (merchant input), Ads.kt (campaigns, wallet, revenue)
+    art/                    FoodArt.kt (the ten food pictures as path data; no Compose)
     domain/logic/           pure rules: OfferRules, DealScore, SearchEngine, ProductMatcher, AlertEvaluator, PriceInsights,
                             OfferValidator, Nearby, GeoAndFormat, QrCode, AdEngine (AdPolicy, AdPricing, AdBilling, AdEngine)
     data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), ApiRouter.kt (the URL table), BackendEngine.kt (the rules),
@@ -74,7 +75,7 @@ core/                       Compose-free Kotlin Multiplatform library (JVM "desk
 shared/                     Compose Multiplatform UI
   commonMain/kotlin/com/dealradar/ui/
     App.kt                  DealRadarApp: shell, tabs, route host, nav pill, toasts
-    theme/                  Theme.kt (tokens, typography, shapes), Art.kt (procedural artwork)
+    theme/                  Theme.kt (tokens, typography, shapes), Art.kt (procedural artwork, `FoodPicture`, `PicturePlace`)
     common/                 reusable components, charts, QR view, Koin access (koinVm), back handling
     screens/                one file per area
     i18n/                   Strings.kt (tr, LanguageProvider), Urdu.kt
@@ -142,6 +143,18 @@ there, update `AdTests.kt`, and keep [docs/PRODUCT_RULES.md](PRODUCT_RULES.md) Â
 
 Edit the rule in `domain/logic`, update or add the test in `LogicTests.kt`, and update `docs/PRODUCT_RULES.md` and any user-facing explanation (About
 screen, `docs/USER_GUIDE.md`). The numbers in the docs are copied from code, so keep them in step.
+
+### Add or change a food picture
+
+A picture is a list of shapes in `core/.../art/FoodArt.kt`: an absolute-coordinate SVG path (`M L Q C A Z` only), a fill and/or an outline, on a 100 x 100 box, with colours as `0xAARRGGBB`. Add the name to `FoodArt.names`, give it keywords in `FoodArt.suggest` (whole words; add a look-alike to the "does not match" cases in `FoodArtTests`), add its glyph to the offer editor's picker in `MerchantScreens.kt`, and use it in `SeedData` if a sample offer sells it (a test fails if a picture is used by no sample offer, or on a non-food offer).
+
+To look at them without running the app (the Compose UI cannot be rendered in some environments):
+
+```
+DEALRADAR_ART_DIR=/tmp/art ./gradlew :core:desktopTest --tests '*FoodArtPreview*'
+```
+
+writes one SVG per picture and a `sheet.html` into that folder; open the sheet in a browser. Without the variable the test does nothing.
 
 ### Add a platform binding
 

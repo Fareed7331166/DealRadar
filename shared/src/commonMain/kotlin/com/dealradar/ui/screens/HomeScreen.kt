@@ -65,6 +65,9 @@ import com.dealradar.presentation.HomeViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.PriceDrop
 import com.dealradar.presentation.Route
+import com.dealradar.domain.logic.CardOffers
+import com.dealradar.ui.common.CardDealCard
+import com.dealradar.ui.common.LocalMyBanks
 import com.dealradar.presentation.Tab
 import com.dealradar.ui.common.AnimatedAmount
 import com.dealradar.ui.common.CircleIconButton
@@ -101,8 +104,8 @@ fun HomeScreen() {
     val adsVm = koinVm<AdsViewModel>(AdPlacement.Home)
     val adState by adsVm.state.collectAsState()
     // An offer that is already on this screen as a normal deal is never also shown as an ad.
-    val organicIds = remember(s.forYou, s.flash, s.nearby, s.collections) {
-        buildSet { s.forYou.forEach { add(it.id) }; s.flash.forEach { add(it.id) }; s.nearby.take(5).forEach { add(it.id) }; s.collections.forEach { c -> c.deals.forEach { add(it.id) } } }
+    val organicIds = remember(s.forYou, s.flash, s.nearby, s.collections, s.cardDeals) {
+        buildSet { s.cardDeals.forEach { add(it.id) }; s.forYou.forEach { add(it.id) }; s.flash.forEach { add(it.id) }; s.nearby.take(5).forEach { add(it.id) }; s.collections.forEach { c -> c.deals.forEach { add(it.id) } } }
     }
     val homeAds = adState.visible(organicIds)
     val adWhy = tr("It's a boosted deal in your city.")
@@ -149,6 +152,21 @@ fun HomeScreen() {
                 val st = rememberLazyListState()
                 LazyRow(state = st, flingBehavior = rememberSnapFlingBehavior(st), contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(s.forYou, key = { "h" + it.id }) { c -> HeroDealCard(c, now, { nav.openOffer(c.id) }, { vm.toggleSave(c.offer) }) }
+                }
+            }
+        }
+
+        if (s.cardDeals.isNotEmpty()) item {
+            val mine = LocalMyBanks.current
+            val hasMine = s.cardDeals.any { CardOffers.matching(it.offer, mine).isNotEmpty() }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(
+                    tr("💳 Card discounts"),
+                    subtitle = if (hasMine) tr("Deals for the cards you hold come first") else tr("Pay with a bank card and pay less"),
+                    action = tr("See all"), onAction = { nav.push(Route.Search("", null, true)) },
+                )
+                LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(s.cardDeals, key = { "cd" + it.id }) { c -> CardDealCard(c, now, { nav.openOffer(c.id) }) }
                 }
             }
         }

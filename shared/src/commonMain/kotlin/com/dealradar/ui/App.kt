@@ -184,7 +184,7 @@ private fun RouteContent(route: Route) {
         Route.Onboarding -> OnboardingScreen()
         is Route.OfferDetail -> OfferDetailScreen(route.offerId)
         is Route.Compare -> CompareScreen(route.productId, route.variantId)
-        is Route.Search -> ExploreScreen(route.query, route.category, onBack = { nav.back() })
+        is Route.Search -> ExploreScreen(route.query, route.category, route.cardsOnly, onBack = { nav.back() })
         Route.Alerts -> AlertsScreen()
         Route.Deck -> DeckScreen()
         is Route.Pass -> PassScreen(route.redemptionId)

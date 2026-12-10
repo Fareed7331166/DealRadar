@@ -38,16 +38,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dealradar.art.FoodArt
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.OfferArt
 
 /**
  * Procedural artwork: every offer carries a palette index + a glyph name, so the app needs no bundled or remote images
- * (nothing to license, nothing to load, works offline). Swap [ArtBox] for an image loader when real photos exist.
+ * (nothing to license, nothing to load, works offline). Food and café offers get a drawn picture of the dish (a pizza, a burger,
+ * a cup of coffee ... see [FoodArt]); every other glyph is a simple icon. They are illustrations, not photographs: swap [ArtBox]
+ * for an image loader when real photos exist.
  */
 object ArtPalettes {
     val list: List<Pair<Color, Color>> = listOf(
@@ -99,15 +108,72 @@ fun categoryIcon(c: Category): ImageVector = when (c) {
 
 fun storeIcon() = Icons.Rounded.Storefront
 
-/** Gradient tile with an oversized, faint glyph and soft highlights. [content] is drawn on top. */
+/**
+ * Where a food picture sits in an [ArtBox]. [fraction] is the picture's side as a share of the box's shorter side,
+ * [hx] and [vy] say where it is anchored (0 = start/top, 0.5 = centre, 1 = end/bottom) and [inset] pulls it in from that edge,
+ * as a share of the shorter side. Pick the one that keeps it clear of the text and badges that are drawn on the box.
+ */
+class PicturePlace(val fraction: Float, val hx: Float = 0.5f, val vy: Float = 0.5f, val inset: Float = 0f, val show: Boolean = true) {
+    companion object {
+        /** Thumbnails and list rows: the picture fills the tile. */
+        val Fill = PicturePlace(0.84f)
+        /** Wide, short banners with a badge at the top-left: the picture sits at the right. */
+        val Right = PicturePlace(0.86f, hx = 1f, inset = 0.07f)
+        /** Cards with a block of text across the bottom: the picture takes the top, centred. */
+        fun Top(fraction: Float) = PicturePlace(fraction, vy = 0f, inset = 0.06f)
+        /** Keep the simple icon: used where text is drawn straight on the art. */
+        val None = PicturePlace(0f, show = false)
+    }
+}
+
+private class Drawn(val path: Path, val fill: Color?, val stroke: Color?, val strokeWidth: Float)
+
+private val drawnCache = HashMap<String, List<Drawn>>()
+
+private fun drawn(glyph: String): List<Drawn>? {
+    drawnCache[glyph]?.let { return it }
+    val shapes = FoodArt.shapes(glyph) ?: return null
+    val list = shapes.map { s -> Drawn(PathParser().parsePathString(s.d).toPath(), s.fill?.let { Color(it) }, s.stroke?.let { Color(it) }, s.strokeWidth) }
+    drawnCache[glyph] = list
+    return list
+}
+
+/** One food picture, [glyph] being one of [FoodArt.names], on whatever is behind it. Draws nothing for any other name. */
 @Composable
-fun ArtBox(art: OfferArt, modifier: Modifier = Modifier, shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), glyphSize: Dp = 120.dp, content: @Composable BoxScope.() -> Unit = {}) {
+fun FoodPicture(glyph: String, modifier: Modifier = Modifier, place: PicturePlace = PicturePlace.Fill) {
+    val parts = drawn(glyph) ?: return
+    if (!place.show) return
+    Canvas(modifier) {
+        val short = minOf(size.width, size.height)
+        val side = short * place.fraction
+        val x = (size.width - side) * place.hx - if (place.hx >= 1f) place.inset * short else 0f
+        val y = (size.height - side) * place.vy + if (place.vy <= 0f) place.inset * short else 0f
+        withTransform({ translate(x, y); scale(side / 100f, side / 100f, Offset.Zero) }) {
+            for (p in parts) {
+                p.fill?.let { drawPath(p.path, it) }
+                p.stroke?.let { drawPath(p.path, it, style = Stroke(width = p.strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            }
+        }
+    }
+}
+
+/**
+ * Gradient tile with, behind [content], a picture of the dish for food glyphs or else an oversized, faint icon, plus soft highlights.
+ * [glyphSize] is the faint icon's size; [picture] says where a food picture goes.
+ */
+@Composable
+fun ArtBox(
+    art: OfferArt, modifier: Modifier = Modifier, shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), glyphSize: Dp = 120.dp,
+    picture: PicturePlace = PicturePlace.Fill, content: @Composable BoxScope.() -> Unit = {},
+) {
+    val food = picture.show && FoodArt.has(art.glyph)
     Box(modifier.clip(shape).background(ArtPalettes.brush(art.palette))) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(Color.White.copy(alpha = 0.14f), radius = size.minDimension * 0.55f, center = Offset(size.width * 0.95f, size.height * 0.05f))
             drawCircle(Color.Black.copy(alpha = 0.10f), radius = size.minDimension * 0.45f, center = Offset(size.width * 0.05f, size.height * 1.0f))
         }
-        Icon(glyphIcon(art.glyph), null, tint = Color.White.copy(alpha = 0.28f), modifier = Modifier.align(Alignment.BottomEnd).size(glyphSize).offset(x = glyphSize * 0.18f, y = glyphSize * 0.12f))
+        if (food) FoodPicture(art.glyph, Modifier.fillMaxSize(), picture)
+        else Icon(glyphIcon(art.glyph), null, tint = Color.White.copy(alpha = 0.28f), modifier = Modifier.align(Alignment.BottomEnd).size(glyphSize).offset(x = glyphSize * 0.18f, y = glyphSize * 0.12f))
         content()
     }
 }

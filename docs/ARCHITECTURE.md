@@ -38,6 +38,7 @@ data/remote/    DealRadarApi, Ktor client, BackendEngine (the rules), ApiRouter 
 data/local/     LocalStore (SQLDelight wrapper)
 domain/model/   serialisable models              (Offer, Product, Redemption, UserPrefs, …)
 domain/logic/   pure rules                       (visibility, score, search, alerts, validator, QR, …)
+art/            FoodArt: the ten food pictures as plain path data (no drawing code, so any target can use it)
 platform/       interfaces + expect declarations (location, actions, notifier, DB driver, clocks)
 di/             Koin modules + createAppKoin()
 ```
@@ -110,7 +111,8 @@ AdCard, AdSlot, AdBanner, BannerAd, BoostScreen, WalletScreen, AdminRevenueScree
 
 ```
 CatalogValidator / PhoneNumbers               domain/logic/        pure rules, run on the device for quick feedback and again on the server
-CardOffer / CardKind / Banks / CardOffers      domain/model/Models.kt, domain/logic/CardOffers.kt   bank-card discounts on an offer: the model, the card-price maths, the checks (in OfferValidator). `Offer.cardOffers` and `Offer.cardOnly` ride along in the stored offer JSON; older documents without them still load
+CardOffer / CardKind / Banks / CardOffers      domain/model/Models.kt, domain/logic/CardOffers.kt   bank-card discounts on an offer: the model, the card-price maths, the checks (in OfferValidator). `Offer.cardOffers` and `Offer.cardOnly` ride along in the stored offer JSON; older documents without them still load. `CardOffers.forYou` and `CardOffers.trending` order the Home and Explore card rows; `HomeState.cardDeals` and `SearchState.trendingCards` carry them to the screens, and `Route.Search(cardsOnly = true)` opens Explore with the card filter on
+FoodArt / ArtShape                             art/FoodArt.kt   the ten food pictures (SVG path strings, fills, outlines) and `suggest(text)`, which picks one for a title by whole words. `BackendEngine.artFor` uses it to give a default-icon Food or Café draft the picture its title names. `FoodPicture` in `:shared` (`theme/Art.kt`) parses the paths with Compose's `PathParser` once, caches them, and draws them; `toSvg` exports the same shapes as an SVG for previews
 MerchantInput / MerchantUpdate / ProductInput / AdminMerchant / AdminProduct / AdminProductDetail   domain/model/CatalogInput.kt
 CatalogAdmin                                  data/remote/CatalogAdmin.kt   creates, edits, suspends and deletes the entities and the owner mapping (inside BackendEngine)
 GET/POST/PUT/DELETE /v1/admin/merchants, /branches, /products   data/remote/ApiRouter.kt

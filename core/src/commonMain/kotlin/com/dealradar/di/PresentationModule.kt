@@ -18,7 +18,7 @@ fun presentationModule(startOnboarding: Boolean): Module = module {
     factory { (s: CoroutineScope) -> SettingsViewModel(s, get(), get(), get(), get(), get(), get()) }
     factory { (s: CoroutineScope) -> DevToolsViewModel(s, get(), get(), get(), get(), get(), get(), get()) }
     factory { (s: CoroutineScope) -> HomeViewModel(s, get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    factory { (s: CoroutineScope, q: String, c: com.dealradar.domain.model.Category?) -> SearchViewModel(s, get(), get(), get(), get(), get(), get(), get(), q, c) }
+    factory { (s: CoroutineScope, q: String, c: com.dealradar.domain.model.Category?, cards: Boolean) -> SearchViewModel(s, get(), get(), get(), get(), get(), get(), get(), q, c, cards) }
     factory { (s: CoroutineScope) -> RadarViewModel(s, get(), get(), get(), get()) }
     factory { (s: CoroutineScope) -> DeckViewModel(s, get(), get(), get(), get(), get(), get(), get()) }
     factory { (s: CoroutineScope, id: String) -> OfferDetailViewModel(s, id, get(), get(), get(), get(), get(), get(), get(), get(), get()) }

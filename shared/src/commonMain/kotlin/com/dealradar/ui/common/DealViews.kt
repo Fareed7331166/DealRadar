@@ -60,6 +60,7 @@ import com.dealradar.domain.model.SourceType
 import com.dealradar.presentation.DealCard
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.ArtBox
+import com.dealradar.ui.theme.PicturePlace
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
 import kotlinx.datetime.Instant
@@ -173,7 +174,7 @@ fun sourceLabel(t: SourceType): String = when (t) {
 @Composable
 fun HeroDealCard(card: DealCard, now: Instant, onClick: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
     val o = card.offer
-    ArtBox(o.art, modifier.width(300.dp).height(214.dp).bounceClick(role = null, onClick = onClick), RoundedCornerShape(28.dp), glyphSize = 150.dp) {
+    ArtBox(o.art, modifier.width(300.dp).height(250.dp).bounceClick(role = null, onClick = onClick), RoundedCornerShape(28.dp), glyphSize = 150.dp, picture = PicturePlace.Top(0.38f)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)), startY = 120f)))
         Row(Modifier.padding(14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             DiscountBadge(o)
@@ -205,7 +206,7 @@ fun HeroDealCard(card: DealCard, now: Instant, onClick: () -> Unit, onSave: () -
 fun CompactDealCard(card: DealCard, now: Instant, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 172.dp) {
     val o = card.offer
     DrCard(modifier.width(width), onClick = onClick, shape = RoundedCornerShape(22.dp)) {
-        ArtBox(o.art, Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 0.dp, bottomEnd = 0.dp), glyphSize = 80.dp) {
+        ArtBox(o.art, Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 0.dp, bottomEnd = 0.dp), glyphSize = 80.dp, picture = PicturePlace.Right) {
             Box(Modifier.padding(10.dp)) { DiscountBadge(o) }
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

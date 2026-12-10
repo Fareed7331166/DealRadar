@@ -110,7 +110,10 @@ import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.common.rememberNow
 import com.dealradar.ui.common.shortDateTime
 import com.dealradar.ui.i18n.tr
+import com.dealradar.art.FoodArt
 import com.dealradar.ui.theme.ArtBox
+import com.dealradar.ui.theme.FoodPicture
+import com.dealradar.ui.theme.PicturePlace
 import com.dealradar.ui.theme.ArtPalettes
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
@@ -291,7 +294,7 @@ fun MerchantEditorScreen(offerId: String?) {
             // live preview, exactly what shoppers will see
             s.preview?.let { p ->
                 Text(tr("Preview"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
-                ArtBox(p.art, Modifier.fillMaxWidth().height(150.dp), RoundedCornerShape(24.dp), glyphSize = 110.dp) {
+                ArtBox(p.art, Modifier.fillMaxWidth().height(150.dp), RoundedCornerShape(24.dp), glyphSize = 110.dp, picture = PicturePlace.Top(0.40f)) {
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)), startY = 60f)))
                     Box(Modifier.padding(12.dp)) { DiscountBadge(p) }
                     Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
@@ -393,10 +396,10 @@ fun MerchantEditorScreen(offerId: String?) {
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("tag", "pizza", "coffee", "shirt", "dumbbell", "gamepad", "phone", "laptop", "leaf", "cake", "bread", "icecream", "sofa", "sparkle", "bag", "bolt", "flame").forEach { g ->
+                    listOf("tag", "pizza", "burger", "fries", "wrap", "plate", "flame", "bread", "icecream", "cake", "coffee", "shirt", "dumbbell", "gamepad", "phone", "laptop", "leaf", "sofa", "sparkle", "bag", "bolt").forEach { g ->
                         val on = i.art.glyph == g
                         Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Dr.c.accent.copy(alpha = 0.18f) else Dr.c.surfaceHigh).border(1.dp, if (on) Dr.c.accent else Color.Transparent, RoundedCornerShape(14.dp)).clickable { vm.edit { it.copy(art = it.art.copy(glyph = g)) } }, contentAlignment = Alignment.Center) {
-                            Icon(glyphIcon(g), null, tint = if (on) Dr.c.accent else Dr.c.textDim)
+                            if (FoodArt.has(g)) FoodPicture(g, Modifier.size(36.dp)) else Icon(glyphIcon(g), null, tint = if (on) Dr.c.accent else Dr.c.textDim)
                         }
                     }
                 }
@@ -529,7 +532,7 @@ fun AdminQueueScreen() {
                 }
                 s.selected?.let { o ->
                     val merchant = catalog.merchants[o.merchantId]
-                    ArtBox(o.art, Modifier.fillMaxWidth().height(130.dp), RoundedCornerShape(24.dp), glyphSize = 100.dp) {
+                    ArtBox(o.art, Modifier.fillMaxWidth().height(130.dp), RoundedCornerShape(24.dp), glyphSize = 100.dp, picture = PicturePlace.Right) {
                         Box(Modifier.padding(12.dp)) { DiscountBadge(o) }
                     }
                     Text(o.title, style = MaterialTheme.typography.titleLarge, color = Dr.c.text)
