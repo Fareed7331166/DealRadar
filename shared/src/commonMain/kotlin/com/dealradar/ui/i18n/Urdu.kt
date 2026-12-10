@@ -701,4 +701,6 @@ val UrduStrings: Map<String, String> = mapOf(
     "Remove this card" to "یہ کارڈ ہٹائیں",
     "Most off (optional)" to "زیادہ سے زیادہ رعایت (اختیاری)",
     "Minimum bill (optional)" to "کم از کم بل (اختیاری)",
+    "Ads from Google" to "گوگل کے اشتہارات",
+    "Where no merchant has bought an ad spot, the app may show an ad from Google AdMob, marked “Ad”. Google's ad software runs on your phone and can collect device information such as your network address and, on Android, your advertising ID. We ask for non-personalised ads, so they aren't tailored to your interests. We never receive that information; the privacy policy has the details." to "جہاں کسی تاجر نے اشتہار کی جگہ نہیں خریدی، وہاں ایپ گوگل ایڈ موب کا اشتہار دکھا سکتی ہے، جس پر “اشتہار” لکھا ہوتا ہے۔ گوگل کا اشتہاری سافٹ ویئر آپ کے فون پر چلتا ہے اور ڈیوائس کی کچھ معلومات جمع کر سکتا ہے، جیسے نیٹ ورک ایڈریس اور اینڈرائیڈ پر اشتہاری آئی ڈی۔ ہم غیر ذاتی نوعیت کے اشتہارات مانگتے ہیں، یعنی وہ آپ کی دلچسپیوں کے مطابق نہیں ہوتے۔ یہ معلومات ہمیں کبھی نہیں ملتیں؛ تفصیل رازداری کی پالیسی میں ہے۔",
 )

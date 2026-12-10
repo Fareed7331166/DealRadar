@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (FirebasePhoneAuth.currentActivity?.get() === this) FirebasePhoneAuth.currentActivity = null
         AndroidHost.permissionRequester = null
+        // Ad banners hold this Activity as their context, so they are destroyed with it. A recreated Activity (rotation, theme change)
+        // simply asks for its banners again.
+        (application as DealRadarApplication).adNetwork?.release()
         super.onDestroy()
     }
 }

@@ -55,12 +55,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.dealradar.domain.logic.AdFill
 import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.Nearby
 import com.dealradar.domain.logic.Pkt
 import com.dealradar.domain.model.AdPlacement
 import com.dealradar.presentation.AdsViewModel
+import com.dealradar.ui.ads.NetworkAdSlot
+import com.dealradar.ui.ads.NetworkBannerSize
+import com.dealradar.ui.ads.rememberNetworkAds
 import com.dealradar.presentation.CategoryChip
 import com.dealradar.presentation.HomeViewModel
 import com.dealradar.presentation.Navigator
@@ -110,6 +114,7 @@ fun HomeScreen() {
     }
     val homeAds = adState.visible(organicIds)
     val adWhy = tr("It's a boosted deal in your city.")
+    val network = rememberNetworkAds()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = NavInset), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item { HomeHeader(s.city.name, s.locationLabel, s.locationPrecise, s.unread, s.refreshing, { vm.refresh(); adsVm.reload() }) { nav.push(Route.Alerts) } }
@@ -131,7 +136,12 @@ fun HomeScreen() {
         fun sectionShown() {
             sections++
             AdPolicy.adIndexAfterSection(sections, AdPolicy.HOME_MAX)?.let { i ->
-                homeAds.getOrNull(i)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+                // merchants first; a network banner only fills a position no merchant bought
+                when (AdPolicy.fill(i, homeAds.size, adState.loaded, network.available)) {
+                    AdFill.Merchant -> homeAds.getOrNull(i)?.let { ad -> item(key = "ad" + ad.id) { AdSlot(ad, now, adsVm, adWhy, Modifier.padding(horizontal = Sp.l)) } }
+                    AdFill.Network -> item(key = "netad$i") { NetworkAdSlot("home-$i", NetworkBannerSize.Card, Modifier.padding(horizontal = Sp.l)) }
+                    AdFill.None -> Unit
+                }
             }
         }
 

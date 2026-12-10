@@ -23,6 +23,12 @@ data class SiteConfig(
     val authEmulatorHost: String = "",
     /** The "Last updated" date on the policy. Change it whenever the policy text changes. */
     val updated: String = LegalPages.POLICY_UPDATED,
+    /**
+     * Set `ADMOB_ENABLED=true` when the app version you publish includes Google AdMob. The policy then says so (and what Google's ad
+     * software collects); without it the policy says the app has no third-party advertising software. The server can't see which app
+     * build a shopper has, so keep this matching the build you have published.
+     */
+    val adNetwork: Boolean = false,
 ) {
     val identified: Boolean get() = operatorName.isNotBlank() && contactEmail.isNotBlank()
     val webDeletionReady: Boolean get() = firebaseWebApiKey.isNotBlank() && projectId.isNotBlank()
@@ -42,6 +48,7 @@ data class SiteConfig(
             authDomain = env["FIREBASE_AUTH_DOMAIN"]?.trim()?.takeIf { it.isNotEmpty() } ?: "$projectId.firebaseapp.com",
             projectId = projectId,
             authEmulatorHost = env["FIREBASE_AUTH_EMULATOR_HOST"].orEmpty().trim(),
+            adNetwork = env["ADMOB_ENABLED"].orEmpty().trim().lowercase() in setOf("1", "true", "yes"),
         )
     }
 }
@@ -67,6 +74,12 @@ object LegalPages {
     val deleteScript: String = resource("delete-account.js")
 
     private val token = Regex("""\{\{(\w+)}}""")
+    private val adNetworkOn = Regex("""<!--if-admob-->(.*?)<!--end-if-->""", RegexOption.DOT_MATCHES_ALL)
+    private val adNetworkOff = Regex("""<!--if-no-admob-->(.*?)<!--end-if-->""", RegexOption.DOT_MATCHES_ALL)
+
+    /** Keeps the `<!--if-admob-->` blocks of a template when [enabled] and the `<!--if-no-admob-->` blocks otherwise, and drops the rest. */
+    internal fun applyAdNetwork(template: String, enabled: Boolean): String =
+        template.replace(adNetworkOn) { if (enabled) it.groupValues[1] else "" }.replace(adNetworkOff) { if (enabled) "" else it.groupValues[1] }
 
     /** Replaces every `{{name}}` in one pass (so a value that itself contains braces is never expanded), and fails on a name with no value. */
     internal fun fill(template: String, values: Map<String, String>): String =
@@ -102,7 +115,8 @@ object LegalPages {
     }
 
     fun privacy(site: SiteConfig): Page = page(
-        site, "Privacy policy", "What the DealRadar app and website do with your information, and how to delete your account.", privacyBody, current = "privacy",
+        site, "Privacy policy", "What the DealRadar app and website do with your information, and how to delete your account.",
+        applyAdNetwork(privacyBody, site.adNetwork), current = "privacy",
     )
 
     fun deleteAccount(site: SiteConfig): Page {

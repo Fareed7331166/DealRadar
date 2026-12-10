@@ -14,6 +14,18 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration.Companion.hours
 
+/** What fills one ad position on a screen. */
+enum class AdFill {
+    /** A merchant's own paid ad: first-party, always preferred. */
+    Merchant,
+
+    /** A banner from an ad network (Google AdMob), used only where no merchant bought the position. */
+    Network,
+
+    /** Nothing: the position is left out and no gap is drawn. */
+    None,
+}
+
 /** Placement, frequency and trust rules for ads. Everything here is a plain function of its inputs. */
 object AdPolicy {
     /**
@@ -63,6 +75,30 @@ object AdPolicy {
         val index = sectionNumber / SECTIONS_PER_AD - 1
         return if (index < max) index else null
     }
+
+    /**
+     * The most ad-network banners one screen may carry. Network ads only fill positions no merchant bought, and never more than this,
+     * so a screen with no merchant ads at all is not wall-to-wall network banners.
+     */
+    const val NETWORK_MAX_PER_SCREEN = 3
+
+    /**
+     * What fills the ad position at [index] (0 for the first position on the screen), given the [merchantAdCount] merchant ads this
+     * screen has. Merchants always win: positions below [merchantAdCount] are theirs. After that a network banner fills the position,
+     * but only once the merchant ads have finished loading ([merchantsLoaded], so a banner is not drawn and then replaced by a merchant ad
+     * a moment later), only when a network is available on this build, and only for [NETWORK_MAX_PER_SCREEN] positions.
+     */
+    fun fill(index: Int, merchantAdCount: Int, merchantsLoaded: Boolean, networkAvailable: Boolean): AdFill = when {
+        index < 0 -> AdFill.None
+        index < merchantAdCount -> AdFill.Merchant
+        !merchantsLoaded || !networkAvailable -> AdFill.None
+        index - merchantAdCount < NETWORK_MAX_PER_SCREEN -> AdFill.Network
+        else -> AdFill.None
+    }
+
+    /** The fills for the first [positions] ad positions of a screen, stopping at the first one that stays empty. */
+    fun fills(positions: Int, merchantAdCount: Int, merchantsLoaded: Boolean, networkAvailable: Boolean): List<AdFill> =
+        (0 until positions).map { fill(it, merchantAdCount, merchantsLoaded, networkAvailable) }.takeWhile { it != AdFill.None }
 
     fun dayKey(now: Instant): String = now.toLocalDateTime(Pkt.zone).date.toString()
 

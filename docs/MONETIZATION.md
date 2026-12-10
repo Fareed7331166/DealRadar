@@ -21,7 +21,7 @@ what you have to do (outside the code) before a single rupee can be collected.
 | View-models | `core/.../presentation/AdsViewModels.kt` | Built, tested |
 | UI: ad card, "why this ad", Boost form, ad balance, merchant boosts, admin revenue | `shared/.../ui/common/AdViews.kt`, `ui/screens/AdsScreens.kt` | **Compiles on desktop; never run** (see README status) |
 | Payment collection | Demo: `AdWalletViewModel.topUp` → mock `POST /v1/merchant/wallet/topups`. Real backend: the admin's **Record a payment** form → `POST /v1/admin/wallet/credits` | **Demo: every method "succeeds" instantly. Real backend: manual only**, no provider or webhook; the credit is idempotent on the bank reference. Never run against a live project |
-| Third-party ad networks (AdMob etc.) | not built | See section 6 |
+| Google AdMob banners for the ad spots no merchant bought | Core rule `AdPolicy.fill` (unit-tested); shared hook `ui/ads/NetworkAds.kt`; Android `androidApp/.../AdMobNetworkAds.kt`; iOS `shared/src/iosMain/.../IosNetworkAds.kt` + `iosApp/iosApp/AdMobBannerBridge.swift`; policy wording (`ADMOB_ENABLED`) | **Rule and wording tested. The Android and iOS code has never been compiled or run** (no Android SDK, no Mac, no route to Google's Maven). See section 8 |
 
 ## 2. The product
 
@@ -36,7 +36,7 @@ consumer screens **small one-line strips** (the `Banner` placement) show ads, ea
 Explore's idle page and the Deal Deck (under the top bar, away from the swipe card and its buttons). They are not shown on the codes tab,
 the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
 screens where an ad is distracting, risky (a QR shown at a counter) or aimed at the wrong person (a merchant looking at their own
-dashboard). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip shows **Ad** and the merchant's name. Both have a ⋮
+dashboard). Where **no merchant ad** is available for a position and the build has Google AdMob, a network banner fills it (section 8). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip shows **Ad** and the merchant's name. Both have a ⋮
 menu (*Why this ad?* and *Hide this ad*), and cards show the same Radar Score every deal gets.
 
 **More spots do not mean more revenue by themselves.** Revenue needs merchants paying for boosts. The demo build seeds eight sample campaigns so the spots fill; the real
@@ -48,9 +48,10 @@ spreading ads over more screens raises how many different ads a shopper sees bef
 **What ads never do.** They never change organic order or any Radar Score; an offer already listed organically on the same screen
 is not also shown as an ad; there is at most one ad per merchant per response; nobody is billed for their own traffic.
 
-**Targeting is contextual only:** the city, the words typed into search, and the category filter. No name, contacts, history or
-precise location. The only identifier is a random per-install number used for frequency and abuse limits. (If you add a
-third-party network, this stops being true; see section 6.)
+**Targeting of merchant ads is contextual only:** the city, the words typed into search, and the category filter. No name, contacts,
+history or precise location. The only identifier is a random per-install number used for frequency and abuse limits. (A build that
+includes Google AdMob also shows Google's banners in unsold spots, and that software collects more: see section 8 and the privacy
+policy.)
 
 **How it is priced.** The merchant chooses one of:
 
@@ -176,14 +177,7 @@ balance and managing campaigns. Read the current policies before submitting.
 
 ## 6. Other revenue (not built)
 
-- **Third-party ad networks (e.g. AdMob).** Not added: its SDKs come from Google's Maven repository, which this sandbox could not
-  reach, so any code would have been unchecked. To add it: the Android SDK and app ID in the manifest, Google's iOS SDK, a consent
-  flow where required, and a small `expect`/`actual` ad composable in an ad slot. Two warnings. **It breaks the privacy promise in
-  *About → Ads***: networks use advertising identifiers, so the About text, privacy policy and store data-safety forms must change
-  first. And its ads are not Boosts: they would need their own, clearly separate, label. Google's help describes monthly payments
-  once earnings pass a threshold that depends on the reporting currency, with electronic funds transfer, wire transfer, cheque and
-  other methods varying by country: check the *Payments* page of your own AdMob account for what is available to you (third-party
-  guides state different Pakistan thresholds; none came from Google).
+- **Third-party ad networks (Google AdMob).** Now written, for the spots no merchant bought: see section 8.
 - **Affiliate links.** The data model already has an *affiliate listing* source type. Click tracking, network contracts and
   disclosure are not built.
 - **Merchant subscriptions** (a paid plan with analytics or more boosts) are not built.
@@ -203,7 +197,79 @@ balance and managing campaigns. Read the current policies before submitting.
 6. **Run the UI.** The Boost, ad balance and revenue screens compile but have never been rendered; follow the first-run checklist in
    [TESTING.md](TESTING.md) on a real device.
 
-## 8. Sources and what is unverified
+## 8. Google AdMob: ads for the spots no merchant bought
+
+**What it does.** A merchant's Boost is first-party and always wins. Wherever a screen has an ad position and **no merchant ad is
+available for it**, an AdMob banner fills it instead, so those spots earn money before (or between) merchant sales. The rule is the
+pure function `AdPolicy.fill` (`core/.../domain/logic/AdEngine.kt`, tested in `AdTests.kt`):
+
+- Positions below the number of merchant ads are merchant ads, always. A network banner never displaces one.
+- After that a network banner fills a position, but only **once the merchant ads have finished loading** (so a banner is not drawn and
+  then replaced a moment later), only if this build has a network, and for **at most 3 positions per screen**
+  (`NETWORK_MAX_PER_SCREEN`), so a screen with no merchant ads is not wall-to-wall banners.
+- A banner Google cannot fill collapses: no empty "Ad" label is left behind. Each banner is requested once per screen and kept, not
+  reloaded as you scroll.
+- Positions: Home (the same spot after every second section, as a 320x100 block), the small strips on the other consumer screens
+  (320x50), and search results (after the 3rd, 8th, 13th result). The screens that carry no ads (codes, the pass, sign-in, onboarding,
+  About, merchant, admin and money screens) carry no network ads either.
+- Every network banner has the app's own **Ad** label above it and clear space around it, because AdMob's policies require ads to be
+  distinguishable and not tapped by accident.
+
+**Non-personalised.** Requests ask for non-personalised ads, in line with the promise not to profile shoppers. They earn less than
+personalised ads, which is the price of that promise. Google's software can still collect device information (see the policy
+wording below).
+
+### 8.1 Setting it up (all of this is yours to do; nothing here is done for you)
+
+1. **AdMob account.** Create one at admob.google.com. Register the Android app and the iOS app **separately**. Each gets an **App ID**
+   (`ca-app-pub-…~…`). In each, create one **Banner** ad unit, which gets a **unit ID** (`ca-app-pub-…/…`). The IDs are not secret
+   (they ship inside the app).
+2. **Android.** In `~/.gradle/gradle.properties` (or with `-P`), set `dealradar.admobAppId` and `dealradar.admobBannerUnitId`
+   (optionally `dealradar.admobTestDevices`). **Debug builds always use Google's sample IDs**, so you can never click your own live
+   ads while developing. Release builds use yours; with neither set they show merchant ads only. Setting only one of the two stops a
+   release build with a clear error.
+3. **iOS.** In `iosApp/project.yml`, under `settings.configs.Release`, fill `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID`; Debug already has
+   Google's sample IDs. Then regenerate the project with XcodeGen.
+4. **Test with test ads only.** Run a debug build and look for the "Test Ad" label. **Never click your own live ads or ask friends to:**
+   Google treats that as invalid traffic, and it can deduct revenue or suspend the account. For a release build on your own phone, add
+   your device's hashed ID as a test device (the SDK prints it in the log).
+5. **Privacy policy.** On the Cloud Run service set **`ADMOB_ENABLED=true`** and redeploy, **in step with publishing an app version that
+   contains AdMob**. The policy at `/privacy` then discloses Google's ad software and drops the sentences that would otherwise be false
+   ("no advertising software", "doesn't use your advertising ID", "we don't use advertising networks"). The server can't see which app
+   build a shopper has, so keep the setting matching what is published. The About screen shows its own "Ads from Google" note
+   automatically on builds that have a network. Have a lawyer read the new wording.
+6. **Google Play.** In Play Console → App content, declare that the app **contains ads**. In the **Data safety** form, add what Google's
+   ad software collects (Google publishes the list on its AdMob "Play data disclosure" page; it includes network address, app
+   interactions, diagnostics and device identifiers). Keep the target audience general, not children.
+7. **Apple.** Answer the App Privacy questions for the data the ad SDK collects. The app deliberately does **not** show the App Tracking
+   Transparency prompt, so on iPhone the advertising ID is not used; that lowers what iOS ads earn. Google also recommends adding its
+   SKAdNetwork identifiers to Info.plist; they are **not** included here (they could not be fetched), so add the current list from
+   Google's iOS quick start.
+8. **Consent in Europe.** Google requires a consent message (its UMP SDK) before serving ads in the EEA, UK and Switzerland. **It is not
+   built.** Either limit the app's distribution to Pakistan in Play Console and App Store Connect, or add the UMP SDK before
+   publishing anywhere those rules apply. This was not researched beyond knowing the requirement exists.
+
+### 8.2 Getting paid
+
+Revenue comes from your **AdMob account**, not from DealRadar's *Ad revenue* screen, which only reports merchant Boosts. Google pays
+monthly once your balance passes a threshold (US$100 on Google's help page for payment thresholds, which varies by currency). The payment
+methods you are offered depend on your payment address; whether Pakistan is supported for the method you want was **not confirmed**, so
+check the *Payments* page of your own AdMob account before you rely on it. Earnings depend on your number of users, how many banners
+they see, and advertisers' bids: **none of this is guaranteed**, and with few users the amounts are small.
+
+### 8.3 What is not verified
+
+- **The Android and iOS code has never been compiled.** There was no Android SDK, no Mac, and no route to Google's Maven or Apple's
+  package index. Expect small fixes on the first build. The Swift code is written for SDK v12 names; check them against the version
+  you install. `AdSize.BANNER` / `LARGE_BANNER` are fixed sizes; adaptive banners can fill better.
+- **Google calls `play-services-ads` "legacy"** and offers a successor (the GMA Next-Gen SDK). The code uses the legacy artifact
+  because its API is the one known here; plan a migration.
+- **Google's sample App IDs** in the build files are from memory of Google's quick start and could not be re-checked. The sample banner unit
+  IDs were confirmed on Google's test-ads pages.
+- The new Urdu text is a first pass. The EEA consent flow, ATT and SKAdNetwork are not done.
+- No ad-network revenue figure exists yet: nothing has run on a device.
+
+## 9. Sources and what is unverified
 
 Used for section 5 (accessed Dec 2026; confirm before relying on any of it):
 
@@ -213,12 +279,17 @@ Used for section 5 (accessed Dec 2026; confirm before relying on any of it):
 - Payoneer, [guide to payment gateways in Pakistan](https://www.payoneer.com/resources/business/guide-to-payment-gateways-in-pakistan/) (vendor blog)
 - Punjab Revenue Authority, [rules and schedules](https://reg.pra.punjab.gov.pk/);
   EY, [Punjab services tax notification, Oct 2023](https://taxnews.ey.com/news/2023-1638)
-- Google, [AdMob payments help](https://support.google.com/admob/answer/2772208)
+- Google, [AdMob payments help](https://support.google.com/admob/answer/2772208),
+  [payment thresholds](https://support.google.com/admob/answer/3001017) (section 8)
+- Google, AdMob [test ads (Android)](https://developers.google.com/admob/android/test-ads),
+  [invalid traffic policy](https://support.google.com/admob/answer/3342099),
+  [Play data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure)
+- Google Play, [ads declaration](https://support.google.com/googleplay/android-developer/answer/9815348)
 - Google Play, [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738);
   Apple, [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
 **Not verified:** gateway fees and settlement times; the current advertising sales-tax rate; whether withholding applies to
-you; the AdMob threshold and payment methods for Pakistan; whether either app store allows merchants to buy ads inside the app;
+you; the AdMob payment methods for Pakistan (the threshold is from Google's help page); whether either app store allows merchants to buy ads inside the app;
 anything about running this as a company (registration, FBR obligations, SBP rules for holding customer prepayments). The
 last one matters: **holding merchants' prepaid balances may carry regulatory obligations; ask a lawyer before taking real money
 into a balance.**

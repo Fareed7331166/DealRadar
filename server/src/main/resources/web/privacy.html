@@ -8,7 +8,8 @@
   <ul>
     <li>You can browse DealRadar without an account.</li>
     <li>If you sign in, we use your mobile number to recognise you and to keep your redemption codes yours.</li>
-    <li>We don't sell your information. The app has no advertising or analytics software from other companies in it.</li>
+<!--if-no-admob-->    <li>We don't sell your information. The app has no advertising or analytics software from other companies in it.</li><!--end-if-->
+<!--if-admob-->    <li>We don't sell your information. Merchant ads are chosen using only your city, your searches and your filters. Where no merchant has bought an ad spot, the app may show a non-personalised ad from Google AdMob, and Google's ad software can collect some device information (see section 1 and section 2). The app has no other analytics software.</li><!--end-if-->
     <li>Your location is optional and stays on your phone.</li>
     <li>You can delete your account and what we hold about it, <a href="/delete-account">on the web</a> or in the app (Me &rarr; Delete my data).</li>
   </ul>
@@ -22,19 +23,24 @@
     <tr><td>Redemption codes you create</td><td data-label="When">When you get a code for an offer</td><td data-label="Why">So you can show it at the shop, and so the merchant can check it once.</td><td data-label="Where">Our database. Each code is linked to your number. It records the offer, the merchant and branch, the code, its status and its times.</td></tr>
     <tr><td>Offers you report</td><td data-label="When">When you report a wrong or expired offer</td><td data-label="Why">To keep wrong offers off the app, and so each person counts once.</td><td data-label="Where">Our database. We keep which offer you reported and your number.</td></tr>
     <tr><td>What the ad service sees</td><td data-label="When">When the app asks for an ad</td><td data-label="Why">To choose an ad and to limit how often you see the same one.</td><td data-label="Where">Your city, the words you search and the categories you filter by, and a random number the app makes for this install. The per-device counters stay briefly in the server's memory. Ad views and taps are added up per day for each ad, for billing, and are not tied to a person.</td></tr>
-    <tr><td>Technical information</td><td data-label="When">Every time the app or this website contacts our server</td><td data-label="Why">To run the service and to slow down abuse.</td><td data-label="Where">Your network address and device or browser type are in the request logs that Google Cloud keeps for us. We also use your network address briefly to limit how fast one caller can send requests.</td></tr>
+<!--if-admob-->    <tr><td>What Google's ad software collects</td><td data-label="When">When a Google ad is shown in the app</td><td data-label="Why">To show and limit ads, to measure them and to prevent fraud. We ask Google for non-personalised ads, so they are not tailored to your interests.</td><td data-label="Where">It goes from your phone straight to Google and we don't receive it. It can include your network address, device identifiers (on Android, your phone's advertising ID), how you interact with an ad, and diagnostic information. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from apps that use its services</a>.</td></tr>
+<!--end-if-->    <tr><td>Technical information</td><td data-label="When">Every time the app or this website contacts our server</td><td data-label="Why">To run the service and to slow down abuse.</td><td data-label="Where">Your network address and device or browser type are in the request logs that Google Cloud keeps for us. We also use your network address briefly to limit how fast one caller can send requests.</td></tr>
     <tr><td>Your saved deals, watchlist, price alerts, settings (including which banks you hold a card from, never a card number) and hidden ads</td><td data-label="When">As you use the app</td><td data-label="Why">So the app remembers them.</td><td data-label="Where">On your phone only.</td></tr>
     <tr><td>Your location (optional)</td><td data-label="When">Only if you allow it</td><td data-label="Why">To sort deals by distance.</td><td data-label="Where">On your phone only. We never receive it. Ads use your city, not your location.</td></tr>
   </tbody>
 </table>
-<p>We don't ask for your name, email address, contacts or photos, and the app doesn't use your phone's advertising ID.</p>
+<!--if-no-admob--><p>We don't ask for your name, email address, contacts or photos, and the app doesn't use your phone's advertising ID.</p><!--end-if-->
+<!--if-admob--><p>We don't ask for your name, email address, contacts or photos. Google's ad software in the app may use your phone's advertising ID on Android, which you can reset or delete in your phone's Settings. On iPhone the app doesn't ask to track you across other apps.</p><!--end-if-->
 <p><strong>If you are a merchant.</strong> Your business name, branches, products, offers and prices are shown to everyone. The mobile number you sign in with is visible only to the DealRadar team. The team's changes to merchants, products and payments are kept in an activity log that shows which team member did what and when.</p>
 
 <h2 id="share">2. Who handles your information</h2>
 <ul>
   <li><strong>Google.</strong> We use Google Firebase and Google Cloud (Authentication, Firestore database, Cloud Run and Hosting) to run DealRadar. Google processes your information for us, including sending the SMS with your one-time code, and may do so in other countries. Mobile networks carry the SMS.</li>
   <li><strong>Merchants.</strong> A merchant who checks one of your codes sees the code and the offer. They are not shown your mobile number.</li>
-  <li><strong>No one else.</strong> We don't sell or rent your information and we don't use advertising networks. We may disclose information if the law requires it, or to protect people's safety or our rights.</li>
+<!--if-admob-->  <li><strong>Google AdMob (advertising).</strong> Where no merchant has bought an ad spot, the app shows an ad from Google AdMob. Google runs it and decides, under its own policies, how it uses the information it collects (section 1). We can't see that information.</li>
+<!--end-if-->
+<!--if-no-admob-->  <li><strong>No one else.</strong> We don't sell or rent your information and we don't use advertising networks. We may disclose information if the law requires it, or to protect people's safety or our rights.</li><!--end-if-->
+<!--if-admob-->  <li><strong>No one else.</strong> We don't sell or rent your information. We may disclose information if the law requires it, or to protect people's safety or our rights.</li><!--end-if-->
 </ul>
 
 <h2 id="keep">3. How long we keep it</h2>
@@ -44,7 +50,8 @@
 <ul>
   <li><strong>Browse without an account.</strong> Signing in is only needed for things like redemption codes.</li>
   <li><strong>Bank cards.</strong> The app never asks for a card number. The list of banks you say you hold a card from stays on your phone. If you filter deals by bank, the banks you pick are sent with that search, like the other filters.</li>
-  <li><strong>Location and notifications</strong> are optional. You can turn either off at any time in your phone's settings.</li>
+<!--if-admob-->  <li><strong>Ads.</strong> Every ad is marked &ldquo;Ad&rdquo;. On a merchant's ad, tap the &#8942; menu to see why you're seeing it or to hide it. On Android you can reset or delete your advertising ID in your phone's Settings.</li>
+<!--end-if-->  <li><strong>Location and notifications</strong> are optional. You can turn either off at any time in your phone's settings.</li>
   <li><strong>Delete your account.</strong> You can do this <a href="/delete-account">on the web</a>, without installing the app, or in the app under Me &rarr; Delete my data. Deleting your account does this:
 {{deletion_effects}}
   Deleting on the web does not clear what the app saved on your phone. Use Me &rarr; Delete my data in the app for that, or remove the app.</li>
