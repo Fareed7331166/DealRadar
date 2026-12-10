@@ -519,8 +519,7 @@ fun AdminQueueScreen() {
                 Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
                 Text(tr("Offers submitted by merchants are reviewed here before anyone sees them."), style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
                 s.error?.let { Banner(it, tone = Tone.Error) }
-                if (koinGet<AppMode>().demo) PrimaryButton(tr("Use the demo admin"), vm::signInDemo, Modifier.fillMaxWidth())
-                else { val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth()) }
+                val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
             }
             s.loading && s.queue.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) { Skeleton(Modifier.fillMaxWidth().height(60.dp)); Skeleton(Modifier.fillMaxWidth().height(260.dp)) }
             s.error != null && s.queue.isEmpty() -> ErrorState(s.error!!, vm::reload)

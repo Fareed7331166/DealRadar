@@ -457,8 +457,7 @@ fun AdminRevenueScreen() {
                 Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
                 Text(tr("Revenue figures are only visible to DealRadar's own team."), style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
                 s.error?.let { Banner(it, tone = Tone.Error) }
-                if (s.demo) PrimaryButton(tr("Use the demo admin"), vm::signInDemo, Modifier.fillMaxWidth())
-                else { val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth()) }
+                val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
             }
             s.loading && r == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) { Skeleton(Modifier.fillMaxWidth().height(120.dp)); Skeleton(Modifier.fillMaxWidth().height(180.dp)) }
             s.error != null && r == null -> ErrorState(s.error!!, vm::reload)

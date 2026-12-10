@@ -131,7 +131,8 @@ tools and merchant/admin entries.
 
 ## Admin queue (demo)
 
-**Me → Admin review queue**, *Use the demo admin* (or `+92 300 0000000`). Pick a submitted offer, read its details, then **Approve and publish**,
+Sign in from **Me → Sign in** with `+92 300 0000000` and code `123456` (there is no one-tap admin button, and the admin screens are listed in Me only once you are signed in as an admin),
+then open **Me → DealRadar team → Admin review queue**. Pick a submitted offer, read its details, then **Approve and publish**,
 **Request changes** or **Reject**. The last two need a note of at least 10 characters, which the merchant sees.
 
 **Me → Ad revenue** (demo admin) shows what the ads have earned, cash collected, and money *held for merchants* (not revenue yet), views,
@@ -213,4 +214,4 @@ A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves different
 8. **Ads:** on Home find an *Ad* card, open **⋮ → Why this ad?** and hide it. As the demo merchant tap **Boost this offer** on a live offer, start it
    (add funds if asked); as the demo admin open **Me → Ad revenue** and press *Simulate some traffic*.
 9. **Me → Language → اردو** to see right-to-left layout.
-10. **Catalogue:** as the demo admin open **Me → Demo tools → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with the owner's number and code `123456`: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.
+10. **Catalogue:** as the demo admin open **Me → DealRadar team → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with the owner's number and code `123456`: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.

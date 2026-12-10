@@ -289,6 +289,8 @@ A document or owner number never outranks the admin list, and an owner number ne
 - **Merchant:** in the app, as an admin: Me → DealRadar team → Merchants → Add a merchant, and enter the owner's number. Or create `users/+923001234567` with `role` = `merchant` and `merchantId` = the id of a merchant that exists.
 - **Remove access:** delete the `users` document (it applies within a minute), or remove the number from `ADMIN_PHONES` and redeploy; for an app-created merchant, change the owner number or suspend or delete the merchant.
 - The demo build (no server) has fixed demo accounts (a demo merchant and a demo admin) so the screens can be tried; the real server has none of them.
+  **Nothing signs anyone in as an admin by a tap**, in any build: the demo admin signs in only through the phone screen with its number and code, and the admin screens are listed in **Me** only for a signed-in admin
+  (the demo build's *Developer tools* are listed for everyone; they change nothing on a server). A merchant or shopper session never opens an admin screen. The demo merchant keeps a one-tap button on the merchant screens.
 
 ### 18.4 What is not covered
 

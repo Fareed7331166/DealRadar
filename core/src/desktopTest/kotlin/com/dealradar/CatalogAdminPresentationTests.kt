@@ -37,20 +37,52 @@ class CatalogAdminPresentationTests {
         updatePrice(0, 0) { copy(seller = "Daraz", price = "90000", delivery = "300") }
     }
 
-    @Test fun shoppersAreAskedToSignInAndOneTapDoesItInTheDemo() = runTest(timeout = limit) {
+    @Test fun shoppersAreAskedToSignInAndAnAdminSignInOpensEveryAdminScreen() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)
         assertFalse(vm.state.value.signedIn)
         assertTrue(vm.state.value.demo)
-        vm.signInDemo()
+        env.signInAsAdmin()
         assertTrue(vm.state.first { it.signedIn }.signedIn)
         assertFalse(env.vm<AdminProductsViewModel>(backgroundScope).state.value.let { !it.signedIn }, "the session is shared by every admin screen")
+    }
+
+    @Test fun noOneIsAnAdminByDefaultAndOnlyAnAdminSignInUnlocksTheAdminScreens() = runTest(timeout = limit) {
+        val env = Env()
+        // Every admin screen's view-model, on a fresh device: the demo build has no button that signs anyone in as an admin.
+        class Screen(val name: String, val signedIn: () -> Boolean, val waitUntilOpen: suspend () -> Unit)
+        fun <S> screen(name: String, state: kotlinx.coroutines.flow.StateFlow<S>, open: (S) -> Boolean) =
+            Screen(name, { open(state.value) }, { state.first { open(it) } })
+        val screens = listOf(
+            env.vm<com.dealradar.presentation.AdminViewModel>(backgroundScope).let { screen("review queue", it.state) { s -> s.signedIn } },
+            env.vm<com.dealradar.presentation.AdminRevenueViewModel>(backgroundScope).let { screen("ad revenue", it.state) { s -> s.signedIn } },
+            env.vm<AdminMerchantsViewModel>(backgroundScope).let { screen("merchants", it.state) { s -> s.signedIn } },
+            env.vm<AdminProductsViewModel>(backgroundScope).let { screen("products", it.state) { s -> s.signedIn } },
+            env.vm<AdminAuditViewModel>(backgroundScope).let { screen("activity log", it.state) { s -> s.signedIn } },
+            env.vm<AdminMerchantFormViewModel>(backgroundScope).let { screen("merchant form", it.state) { s -> s.signedIn } },
+            env.vm<AdminProductFormViewModel>(backgroundScope, null).let { screen("product form", it.state) { s -> s.signedIn } },
+            env.vm<AdminMerchantViewModel>(backgroundScope, "m_brew").let { screen("merchant page", it.state) { s -> s.signedIn } },
+        )
+        for (sc in screens) assertFalse(sc.signedIn(), "${sc.name} is locked on a fresh device")
+        assertNull(env.get<AuthRepository>().session.value, "a fresh device is signed out")
+
+        // Signing in as a merchant (the demo still offers that one-tap path for trying merchant screens) unlocks nothing of the team's.
+        env.get<MerchantRepository>().signInDemoMerchant()
+        assertEquals("merchant", env.get<AuthRepository>().session.first { it != null }!!.role)
+        // Give every screen real time to react to the new session (they follow it asynchronously), so "still locked" is a result and not just "not updated yet".
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(400) }
+        for (sc in screens) assertFalse(sc.signedIn(), "${sc.name} stays locked for a merchant")
+
+        // Only a real admin sign-in (number and code, through the session) opens them, all at once.
+        env.signInAsAdmin()
+        assertEquals("admin", env.get<AuthRepository>().session.first { it?.role == "admin" }!!.role)
+        for (sc in screens) { sc.waitUntilOpen(); assertTrue(sc.signedIn(), "${sc.name} opens for an admin") }
     }
 
     @Test fun theMerchantFormExplainsWhatIsWrongAndSendsNothingUntilItIsRight() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)
-        vm.signInDemo(); vm.state.first { it.signedIn }
+        env.signInAsAdmin(); vm.state.first { it.signedIn }
         vm.create()
         val empty = vm.state.value
         assertNull(empty.created); assertTrue(empty.errors.any { it.startsWith("Merchant name") } && empty.errors.any { it.startsWith("Owner's mobile number") })
@@ -70,7 +102,7 @@ class CatalogAdminPresentationTests {
     @Test fun anAddedMerchantAppearsInTheListAndItsOwnerCanSignInAsIt() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminMerchantFormViewModel>(backgroundScope)
-        vm.signInDemo(); vm.state.first { it.signedIn }
+        env.signInAsAdmin(); vm.state.first { it.signedIn }
         vm.fillValid()
         vm.create()
         val made = vm.state.first { it.created != null }.created!!
@@ -131,7 +163,7 @@ class CatalogAdminPresentationTests {
     @Test fun theProductFormExplainsWhatIsWrongThenAddsTheProduct() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AdminProductFormViewModel>(backgroundScope, null)
-        vm.signInDemo(); vm.state.first { it.signedIn }
+        env.signInAsAdmin(); vm.state.first { it.signedIn }
 
         vm.create()
         assertNull(vm.state.value.created)
@@ -172,7 +204,7 @@ class CatalogAdminPresentationTests {
     /** Signs in the demo admin and adds a merchant through the real form, so there is something to change. */
     private suspend fun kotlinx.coroutines.test.TestScope.addMerchant(env: Env, name: String = "Chai Wala", owner: String = "0300 1234567"): String {
         val form = env.vm<AdminMerchantFormViewModel>(backgroundScope)
-        form.signInDemo(); form.state.first { it.signedIn }
+        env.signInAsAdmin(); form.state.first { it.signedIn }
         form.fillValid(name, owner); form.create()
         return form.state.first { it.created != null }.created!!.merchant.id
     }
@@ -275,7 +307,7 @@ class CatalogAdminPresentationTests {
         val p = env.vm<AdminProductFormViewModel>(backgroundScope, "p_nova")
         assertFalse(m.state.value.signedIn); assertNull(m.state.value.merchant); assertFalse(m.state.value.loading)
         assertFalse(p.state.value.signedIn); assertEquals("", p.state.value.name); assertFalse(p.state.value.loading)
-        m.signInDemo()
+        env.signInAsAdmin()
         assertEquals("Brew & Co", m.state.first { it.merchant != null }.name)
         assertEquals("Nova", p.state.first { it.signedIn }.let { p.state.first { s -> s.name.isNotEmpty() } }.name.take(4))
     }
@@ -283,7 +315,7 @@ class CatalogAdminPresentationTests {
     @Test fun theProductScreenFillsFromTheStoredProductSavesPriceChangesAndDeletes() = runTest(timeout = limit) {
         val env = Env()
         val create = env.vm<AdminProductFormViewModel>(backgroundScope, null)
-        create.signInDemo(); create.state.first { it.signedIn }
+        env.signInAsAdmin(); create.state.first { it.signedIn }
         create.fillValid(); create.addPrice(0); create.updatePrice(0, 1) { copy(seller = "Telemart", price = "88500", fees = "250") }
         create.create()
         val id = create.state.first { it.created != null }.created!!.product.id

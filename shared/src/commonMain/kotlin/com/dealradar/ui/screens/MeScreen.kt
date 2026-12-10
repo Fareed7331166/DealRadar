@@ -216,21 +216,25 @@ fun MeScreen() {
 
         // After the settings cards and before the team's corner: never beside a destructive row such as "Delete my data".
         item(key = "banner-ad-2") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = 1, vm = bannerVm) }
-        // Against a real backend this is the team's corner: nobody else is shown admin screens, and there are no demo controls.
-        if (demoMode || s.role == "admin") item { SettingsCard(if (demoMode) tr("Demo tools") else tr("DealRadar team")) {
+        // Admin screens are listed only for a signed-in admin, in every build: nobody becomes an admin by tapping, only by signing in with an admin number.
+        // The demo build adds its developer tools for everyone; they change nothing on any server.
+        val isAdmin = s.role == "admin"
+        if (demoMode || isAdmin) item { SettingsCard(if (isAdmin) tr("DealRadar team") else tr("Demo tools")) {
             if (demoMode) {
                 SettingRow(tr("Developer tools"), subtitle = tr("Go offline, move the clock, simulate price changes"), icon = Icons.Rounded.Build, onClick = { nav.push(Route.DevTools) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
-                Divider()
+                if (isAdmin) Divider()
             }
-            SettingRow(tr("Admin review queue"), subtitle = tr("Approve or reject submitted offers"), icon = Icons.Rounded.AdminPanelSettings, onClick = { nav.push(Route.AdminQueue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
-            Divider()
-            SettingRow(tr("Merchants"), subtitle = tr("Add, edit, suspend or delete merchants and their branches"), icon = Icons.Rounded.Storefront, onClick = { nav.push(Route.AdminMerchants) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
-            Divider()
-            SettingRow(tr("Products"), subtitle = tr("Add and edit products, and update what sellers charge"), icon = Icons.Rounded.Inventory2, onClick = { nav.push(Route.AdminProducts) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
-            Divider()
-            SettingRow(tr("Ad revenue"), subtitle = if (demoMode) tr("Money earned from boosted offers") else tr("Money earned from boosted offers, and recording payments"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
-            Divider()
-            SettingRow(tr("Activity log"), subtitle = tr("Who changed what, and when"), icon = Icons.Rounded.History, onClick = { nav.push(Route.AdminAudit) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            if (isAdmin) {
+                SettingRow(tr("Admin review queue"), subtitle = tr("Approve or reject submitted offers"), icon = Icons.Rounded.AdminPanelSettings, onClick = { nav.push(Route.AdminQueue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+                Divider()
+                SettingRow(tr("Merchants"), subtitle = tr("Add, edit, suspend or delete merchants and their branches"), icon = Icons.Rounded.Storefront, onClick = { nav.push(Route.AdminMerchants) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+                Divider()
+                SettingRow(tr("Products"), subtitle = tr("Add and edit products, and update what sellers charge"), icon = Icons.Rounded.Inventory2, onClick = { nav.push(Route.AdminProducts) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+                Divider()
+                SettingRow(tr("Ad revenue"), subtitle = if (demoMode) tr("Money earned from boosted offers") else tr("Money earned from boosted offers, and recording payments"), icon = Icons.Rounded.Campaign, onClick = { nav.push(Route.AdminRevenue) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+                Divider()
+                SettingRow(tr("Activity log"), subtitle = tr("Who changed what, and when"), icon = Icons.Rounded.History, onClick = { nav.push(Route.AdminAudit) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.textFaint) }
+            }
         } }
     }
 

@@ -406,7 +406,7 @@ class PresentationTests {
         assertEquals(OfferState.Submitted, submitted.savedOffer!!.state)
 
         val admin = env.vm<AdminViewModel>(backgroundScope)
-        admin.signInDemo()
+        env.signInAsAdmin()
         val q = admin.state.first { it.signedIn && !it.loading && it.queue.any { o -> o.id == submitted.savedOffer!!.id } }
         admin.select(q.queue.first { it.id == submitted.savedOffer!!.id })
         assertFalse(admin.state.value.canDecide(ReviewDecision.Reject), "a rejection needs a written reason")

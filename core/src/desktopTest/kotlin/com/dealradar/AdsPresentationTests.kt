@@ -235,7 +235,7 @@ class AdsPresentationTests {
         val env = Env(); env.sync()
         val vm = env.vm<AdminRevenueViewModel>(backgroundScope)
         assertFalse(vm.state.first { !it.loading }.signedIn)
-        vm.signInDemo()
+        env.signInAsAdmin()
         val r0 = vm.state.first { it.signedIn && it.report != null && !it.loading }.report!!
         vm.simulateTraffic()
         val r1 = vm.state.first { it.report != null && it.report!!.impressions > r0.impressions && !it.busy }.report!!

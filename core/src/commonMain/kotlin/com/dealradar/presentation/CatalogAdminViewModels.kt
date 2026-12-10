@@ -34,8 +34,11 @@ private fun isAdmin(auth: AuthRepository) = auth.session.value?.role == "admin"
 
 /** Signing in happens on another screen; pick it up when it completes (and drop admin screens when it ends). */
 private fun watchAdmin(scope: CoroutineScope, auth: AuthRepository, onChange: (Boolean) -> Unit) {
+    // The baseline is read now, in step with the state the caller just built from it, not when the coroutine first gets to run:
+    // a sign-in that completes in between must still be noticed as a change.
+    val initial = isAdmin(auth)
     scope.launch {
-        var was = isAdmin(auth)
+        var was = initial
         auth.session.collect { s ->
             val now = s?.role == "admin"
             if (now != was) { was = now; onChange(now) }
@@ -81,12 +84,6 @@ abstract class AdminListViewModel<T>(
         }
     }
 
-    fun signInDemo() {
-        scope.launch {
-            try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) }; reload() }
-            catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
-        }
-    }
 }
 
 class AdminMerchantsViewModel(scope: CoroutineScope, repo: MerchantRepository, auth: AuthRepository) :
@@ -149,12 +146,6 @@ class AdminAuditViewModel(scope: CoroutineScope, private val repo: MerchantRepos
         }
     }
 
-    fun signInDemo() {
-        scope.launch {
-            try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) }; reload() }
-            catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
-        }
-    }
 
     private companion object { const val PAGE = 50 }
 }
@@ -252,12 +243,6 @@ class AdminMerchantFormViewModel(
     /** Clears the form for the next merchant. */
     fun another() = _state.update { MerchantFormState(signedIn = it.signedIn, demo = it.demo) }
 
-    fun signInDemo() {
-        scope.launch {
-            try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) } }
-            catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
-        }
-    }
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -466,12 +451,6 @@ class AdminProductFormViewModel(
         }
     }
 
-    fun signInDemo() {
-        scope.launch {
-            try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) } }
-            catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
-        }
-    }
 
     companion object {
         /** "RAM: 8 GB, Storage: 128 GB" -> {RAM=8 GB, Storage=128 GB}. Null when a piece has no name or no value. Empty text is no specs. */
@@ -685,10 +664,4 @@ class AdminMerchantViewModel(
         }
     }
 
-    fun signInDemo() {
-        scope.launch {
-            try { repo.signInDemoAdmin(); _state.update { it.copy(signedIn = true) }; load() }
-            catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
-        }
-    }
 }
