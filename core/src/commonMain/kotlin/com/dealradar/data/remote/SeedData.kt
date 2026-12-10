@@ -51,8 +51,11 @@ object SeedData {
     fun build(now: Instant): SeedState {
         val merchants = merchants()
         val branches = branches()
-        val offers = offers(now).toMutableList()
-        val (products, prices) = products(now)
+        val offers = (offers(now) + SeedMoreProducts.offers(now)).toMutableList()
+        val (firstProducts, firstPrices) = products(now)
+        val (moreProducts, morePrices) = SeedMoreProducts.products(now)
+        val products = firstProducts + moreProducts
+        val prices = firstPrices + morePrices
         val history = mutableMapOf<String, MutableList<PriceObservation>>()
         for (p in products) for (v in p.variants) history[v.id] = priceHistory(v.id, prices.filter { it.variantId == v.id }, now)
         return SeedState(merchants, branches, offers, products, prices.toMutableList(), history)
@@ -109,7 +112,7 @@ object SeedData {
     private fun art(palette: Int, glyph: String) = OfferArt(palette, glyph)
 
     @Suppress("LongParameterList")
-    private fun o(
+    internal fun o(
         now: Instant, id: String, m: String, b: List<String>, c: Category, title: String, sub: String,
         d: Discount, orig: Long?, price: Long?, hoursLeft: Double, checkedMinAgo: Int,
         src: SourceType, ver: VerificationStatus, saves: Int, glyph: String, palette: Int, tags: List<String>,
@@ -450,7 +453,7 @@ object SeedData {
 
     // ------------------------------------------------------------------------------------------------ products
 
-    private fun variant(pid: String, id: String, label: String, vararg attrs: Pair<String, String>) = ProductVariant(id, pid, label, attrs.toMap())
+    internal fun variant(pid: String, id: String, label: String, vararg attrs: Pair<String, String>) = ProductVariant(id, pid, label, attrs.toMap())
 
     private fun products(now: Instant): Pair<List<Product>, List<SellerPrice>> {
         val nova = Product("p_nova", "Nova X5", "Nova", Category.Electronics, listOf(

@@ -250,3 +250,49 @@ An offer can carry up to four **card discounts**: "pay with this bank's card and
 - **The server suggests one** when a Food or Café draft is saved with the default icon (`tag`): it looks at the title and subtitle for a dish name (`FoodArt.suggest`). It matches whole words only (plurals allowed), so "team" is not tea, "chipset" is not chips and "steam room" is not steam. It never replaces a glyph the merchant chose, and does nothing for other categories.
 - **The sample catalogue's pictures match what is sold.** A test fails if a food picture is on a non-food offer, if a Food offer's title names one dish and shows another, or if a picture is used by no sample offer.
 - **Where the picture is not drawn:** on the one-time code (Pass) screen, where white text sits straight on the art, the faint icon is kept so the code stays readable.
+
+## 18. Who may do what: shoppers, merchants and admins (`Principal`, `BackendEngine.require`, `server/Auth.kt`)
+
+**Sign-in proves a phone number. The server decides what that number may do.** The phone never says what it is: the app asks the server (`POST /v1/auth/session`) and shows the role it gets back, and every later request is checked again on the server. Nothing in the app, in a token or in Firestore lets a person promote themselves: Firestore's rules deny every read and write from an app, so only the server can read the roles.
+
+### 18.1 How a number gets its role (checked in this order)
+
+1. **Admin:** the number is in the `ADMIN_PHONES` setting of the server (always wins, whatever else is stored for it), **or** its Firestore document `users/+923001234567` says `{ role: "admin" }`.
+2. **Merchant:** its document says `{ role: "merchant", merchantId: "m_..." }` and that merchant exists (a missing or unknown `merchantId` grants nothing), **or** it is the *owner number* an admin entered when adding the merchant in the app (stored in `merchantOwners`; it signs in as that merchant at once, with no `users` document).
+3. **Shopper:** every other signed-in number.
+4. **Visitor:** not signed in. A token that is missing, forged, expired, issued for another Firebase project, or without a phone number also counts as a visitor. A visitor can browse and nothing else.
+
+A document or owner number never outranks the admin list, and an owner number never outranks a document. The number must match **exactly as Firebase reports it, `+923001234567`**: `ADMIN_PHONES` and the `users` document names are compared as written, so `+92 300 1234567` or `0300 1234567` will not match. The server checks the token and looks the role up on every request. A changed `users` document takes effect within about a minute (answers are cached for 60 seconds); a new owner number takes effect at once; `ADMIN_PHONES` is read when the server starts, so changing it needs a redeploy. The app shows the new role after the person signs out and in.
+
+### 18.2 What each role may do
+
+| | Visitor | Shopper | Merchant | Admin |
+|---|:-:|:-:|:-:|:-:|
+| Browse the feed, search, directory, offer pages, price comparisons (`GET /feed`, `/directory`, `/offers/{id}`, `/compare/{id}`, `POST /search`) | yes | yes | yes | yes |
+| Ad delivery and ad views and taps (`POST /ads/decide`, `/ads/events`; capped per device) | yes | yes | yes | yes |
+| Look up a code's status (`GET /redemptions/{code}`) | yes | yes | yes | yes |
+| Report an offer (`POST /reports`) | no (401) | yes | yes | yes |
+| Get a one-time code (`POST /redemptions`) | no (401) | yes | yes | yes |
+| Delete your own account (`DELETE /me`) | no (401) | yes | yes | yes |
+| Your offers, stats, drafts, submit / pause / resume, redeem a customer's code, ad balance and campaigns (`/merchant/...`) | no (401) | no (403) | **its own only** | no (403) |
+| The review queue, revenue, activity log, recording a payment, merchants, branches and products (`/admin/...`) | no (401) | no (403) | no (403) | yes |
+
+- **Roles do not stack.** An admin is refused on `/merchant/...` and a merchant on `/admin/...` (403). A person who is both needs two phone numbers. An admin or merchant *can* use the shopper features (they are signed in), such as getting a code.
+- **A merchant reaches only its own business.** Which merchant it is comes from the account, never from the request: another merchant's offer is refused (403) or not found (404), and a merchant cannot read another's wallet or campaigns.
+- **`401 unauthenticated`** means "sign in"; **`403 forbidden`** means "signed in, but your account can't do that". A `403` with another code (for example `payments_manual` on a self-serve top-up) is a different rule, not the role check.
+- **Not role checks, but limits that apply to everyone:** per-device ad caps, report and code rate limits, the honest-discount rules and the review queue.
+
+### 18.3 Making someone an admin or a merchant
+
+- **Admin:** add the number to `ADMIN_PHONES` (comma separated, `+923001234567`) and redeploy, **or** create the Firestore document `users/+923001234567` with the field `role` = `admin`. Prefer `ADMIN_PHONES` for the one or two owners: it also stops that number being used as a merchant's sign-in number.
+- **Merchant:** in the app, as an admin: Me → DealRadar team → Merchants → Add a merchant, and enter the owner's number. Or create `users/+923001234567` with `role` = `merchant` and `merchantId` = the id of a merchant that exists.
+- **Remove access:** delete the `users` document (it applies within a minute), or remove the number from `ADMIN_PHONES` and redeploy; for an app-created merchant, change the owner number or suspend or delete the merchant.
+- The demo build (no server) has fixed demo accounts (a demo merchant and a demo admin) so the screens can be tried; the real server has none of them.
+
+### 18.4 What is not covered
+
+- No finer roles (read-only admin, a second user for a merchant, staff who can redeem but not edit): a merchant is one phone number.
+- Nothing records a role change made by hand in Firestore. The activity log covers admin actions inside the app.
+- A Firebase sign-in token stays valid for up to an hour; the role is looked up on each request, so a removed admin loses access within the cache time even while the token is still valid.
+- Tested on the emulators and with fakes, never against a live Firebase project.
+

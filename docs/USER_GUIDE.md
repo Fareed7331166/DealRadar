@@ -192,7 +192,7 @@ Every form lists all its problems at once and saves nothing until it is valid. I
 A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves differently from the demo. None of this has been run on a device.
 
 - **Sign-in sends a real SMS code** (Firebase checks it). `123456` does not work, and there are no demo merchant or admin buttons, no demo banner and no developer tools.
-- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again.
+- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again. A number is one role at a time: an admin cannot use the merchant screens, and a merchant cannot use the team's, so someone who is both needs two numbers. A merchant sees only its own business. The full table of who may do what is in [PRODUCT_RULES.md](PRODUCT_RULES.md) §18.
 - **Merchants cannot top up their own ad balance.** The ad-balance screen explains how to pay (bank transfer, Raast, JazzCash or Easypaisa) and to send the payment reference to DealRadar support. Once the money arrives, an admin adds it.
 - **Admins** get a *DealRadar team* card in **Me**: *Admin review queue*, *Merchants*, *Products* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
 - Reporting an offer needs a signed-in phone, and one phone counts once per offer.

@@ -16,8 +16,8 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (253 tests)
-./gradlew :server:test                      # the real backend (63 tests; 9 of them need the Firebase emulators and are skipped without them)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (257 tests)
+./gradlew :server:test                      # the real backend (72 tests; 9 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
@@ -40,7 +40,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 ./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app   # needs androidApp/google-services.json
 ```
 
-`./gradlew :server:run --args=seed-demo` puts the 30-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in").
+`./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in").
 
 The server also serves the privacy policy and the web delete page (`/privacy`, `/delete-account`). They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` to be complete; without them they still render, with red "not set" markers. Edit the text in `server/src/main/resources/web/` (see [BACKEND.md](BACKEND.md) step 6), and bump `LegalPages.POLICY_UPDATED` when the policy changes.
 
@@ -63,7 +63,7 @@ core/                       Compose-free Kotlin Multiplatform library (JVM "desk
     domain/logic/           pure rules: OfferRules, DealScore, SearchEngine, ProductMatcher, AlertEvaluator, PriceInsights,
                             OfferValidator, Nearby, GeoAndFormat, QrCode, AdEngine (AdPolicy, AdPricing, AdBilling, AdEngine)
     data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), ApiRouter.kt (the URL table), BackendEngine.kt (the rules),
-                            AdServer.kt, EngineSnapshot.kt (state <-> documents), Live.kt (real-backend wiring, PhoneAuth), SeedData.kt
+                            AdServer.kt, EngineSnapshot.kt (state <-> documents), Live.kt (real-backend wiring, PhoneAuth), SeedData.kt, SeedMoreProducts.kt (30 more products as a table)
     data/local/             LocalStore.kt over the SQLDelight schema in commonMain/sqldelight/.../DealRadarDb.sq
     data/repo/              Catalog / User / Merchant / Ads repositories (cache-first StateFlows)
     presentation/           view-models, Navigator and Route
@@ -131,8 +131,9 @@ nothing breaks if you skip it.
 1. Add the method to `DealRadarApi` and document the route in its header comment (`data/remote/Api.kt`).
 2. Implement it in `BackendEngine` (including its error cases) and route it once in `ApiRouter.kt`; the demo's `MockEngine` and the real server both use that router. Then add the client call in `KtorDealRadarApi` and delegate it in `LiveDealRadarApi` (`Live.kt`).
 3. If the endpoint changes anything that must outlive a restart, make sure `EngineSnapshot` covers it (and keep money, accounts, offers and codes in the "saved before the reply" group in `PersistentEngine`).
-4. Update `docs/API.md`, and add a test in `ApiTests.kt` (and in `server/.../ContractTests.kt` if its behaviour differs on the real server).
-5. Call it from a repository, not directly from a screen.
+4. Decide who may call it (anyone, anyone signed in, a merchant, or an admin), call `require(...)` first thing in the engine method, and add the route to the table in `AccessRightsTests.kt` and to `docs/PRODUCT_RULES.md` §18: a route nobody listed there is a route nobody decided on.
+5. Update `docs/API.md`, and add a test in `ApiTests.kt` (and in `server/.../ContractTests.kt` if its behaviour differs on the real server).
+6. Call it from a repository, not directly from a screen.
 
 ### Change ad prices, limits or placement
 
