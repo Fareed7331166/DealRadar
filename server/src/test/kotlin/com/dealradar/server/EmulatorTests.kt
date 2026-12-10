@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -46,6 +47,21 @@ class EmulatorTests {
         // the first import may be larger and is split up
         store.commit(big, emptyList(), atomic = false)
         assertEquals(502 - 1, store.loadAll().size)   // 500 offers (o_1 overwritten) + merchants/m_1
+    }
+
+    @Test fun theSeedCommandWritesTheSampleCatalogueToFirestoreOnceAndAServerServesIt() = testApplication {
+        Emulators.require()
+        val db = Emulators.firestore(Emulators.app())
+        val store = FirestoreDocStore(db)
+        val r = assertIs<DemoSeeding.Outcome.Seeded>(DemoSeeding.seed(store))
+        assertTrue(r.total > 50 && (r.perCollection["products"] ?: 0) > 0)
+        assertEquals(r.total, store.loadAll().size, "every document is in Firestore")
+        assertIs<DemoSeeding.Outcome.NotEmpty>(DemoSeeding.seed(store), "a second run refuses")
+        assertEquals(r.total, store.loadAll().size, "and adds nothing")
+        val h = Harness(FirestoreDocStore(db), seed = false).also { it.start() }
+        application { dealRadarModule(h.deps) }
+        assertTrue(client.api(null).directory("lahore").products.isNotEmpty(), "a server over that Firestore serves the products")
+        h.stop()
     }
 
     @Test fun aServerRestartOverFirestoreKeepsMoneyCampaignsAndCodes() = testApplication {

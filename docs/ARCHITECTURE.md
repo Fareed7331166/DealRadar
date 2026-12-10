@@ -232,6 +232,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
    App.kt (Ktor routes, body limit, /healthz, /v1/auth/session)   Auth.kt (token + roles)
    Persistence.kt (PersistentEngine, DocStore)                    FirestoreStores.kt (Firestore adapters)   Main.kt (wiring, seeding, shutdown hook)
    LegalPages.kt (/privacy, /delete-account) + resources/web      ServerConfig.kt (environment, SiteConfig)
+   DemoSeeding.kt (the one-off `seed-demo`: sample catalogue into an empty database)
 ```
 
 Consequences to keep in mind: exactly one instance may run, because two would each hold their own copy and overwrite the other's changes; scaling out means moving each rule onto Firestore transactions.
