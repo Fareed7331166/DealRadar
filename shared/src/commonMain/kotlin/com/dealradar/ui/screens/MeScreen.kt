@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.dealradar.domain.model.AlertFrequency
 import com.dealradar.domain.model.AppLanguage
+import com.dealradar.domain.model.Banks
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.LocationConsent
 import com.dealradar.domain.model.ThemeMode
@@ -160,6 +161,15 @@ fun MeScreen() {
                 Text(tr("Deals in these categories rank higher for you."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Category.entries.forEach { c -> DrChip(tr(c.label), c in p.interests, { vm.toggleInterest(c) }, icon = categoryIcon(c)) }
+                }
+            }
+        } }
+
+        item { SettingsCard(tr("My bank cards")) {
+            Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Tick the banks you hold a card from. Their offers are marked “Your card”. The list stays on this device."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Banks.all.forEach { b -> DrChip(b, b in p.myBanks, { vm.toggleBank(b) }) }
                 }
             }
         } }

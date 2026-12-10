@@ -51,6 +51,31 @@ sealed interface Discount {
     @Serializable @SerialName("free") data class FreeItem(val item: String) : Discount
 }
 
+/** Which kind of card a bank offer accepts. */
+@Serializable
+enum class CardKind(val label: String) { Any("Credit or debit"), Credit("Credit card"), Debit("Debit card") }
+
+/**
+ * "Pay with this bank's card and get [percent] off", up to [maxOff] and only when the bill reaches [minSpend].
+ * [bank] is a name from [Banks.all]. Whether it comes on top of the offer or is the whole offer is set by [Offer.cardOnly].
+ */
+@Serializable
+data class CardOffer(
+    val bank: String,
+    val kind: CardKind = CardKind.Any,
+    val percent: Int,
+    val maxOff: Money? = null,
+    val minSpend: Money? = null,
+)
+
+/** The banks a merchant can pick and a shopper can say they hold a card from. */
+object Banks {
+    val all: List<String> = listOf(
+        "HBL", "UBL", "MCB", "Meezan Bank", "Bank Alfalah", "Standard Chartered", "Faysal Bank", "Askari Bank",
+        "Allied Bank", "Bank of Punjab", "Bank Al Habib", "Habib Metro", "Soneri Bank", "JS Bank", "NBP",
+    )
+}
+
 /** Offer lifecycle. "Reported" is deliberately NOT a state: it is a flag ([Offer.flagCount]) orthogonal to lifecycle. */
 @Serializable
 enum class OfferState { Draft, Submitted, ChangesRequested, Approved, Active, Paused, Expired, Rejected, Suspended }
@@ -116,6 +141,13 @@ data class Offer(
     val art: OfferArt = OfferArt(0, "tag"),
     val tags: List<String> = emptyList(),
     val createdAt: Instant = source.updatedAt,
+    /** Extra discounts for paying with a bank's card. See [cardOnly] for what they mean. */
+    val cardOffers: List<CardOffer> = emptyList(),
+    /**
+     * False: [cardOffers] come on top of the offer, for anyone who pays with that card.
+     * True: the offer's own discount applies only when paying with one of the cards in [cardOffers].
+     */
+    val cardOnly: Boolean = false,
 )
 
 @Serializable
@@ -286,6 +318,8 @@ data class UserPrefs(
     val quietHours: Boolean = true,
     val phone: String? = null,
     val waitlistCities: Set<String> = emptySet(),
+    /** Banks the person holds a card from (names from [Banks.all]); their offers are marked "Your card". */
+    val myBanks: Set<String> = emptySet(),
 ) {
     val signedIn get() = phone != null
 }

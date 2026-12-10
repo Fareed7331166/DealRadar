@@ -29,6 +29,8 @@ data class OfferDraftInput(
     val expiresAt: Instant,
     val branchIds: List<String> = emptyList(),
     val art: OfferArt = OfferArt(0, "tag"),
+    val cardOffers: List<CardOffer> = emptyList(),
+    val cardOnly: Boolean = false,
 ) {
     fun toDiscount(): Discount? = when (kind) {
         DiscountKind.Percent -> percent?.let { Discount.Percent(it) }
@@ -53,5 +55,6 @@ fun Offer.toDraftInput(): OfferDraftInput {
         freeItem = (d as? Discount.FreeItem)?.item,
         originalPriceRupees = originalPrice?.minor?.div(100), offerPriceRupees = offerPrice?.minor?.div(100), minSpendRupees = terms.minSpend?.minor?.div(100),
         conditions = terms.conditions, steps = terms.redemptionSteps, startsAt = startsAt, expiresAt = expiresAt, branchIds = branchIds, art = art,
+        cardOffers = cardOffers, cardOnly = cardOnly,
     )
 }

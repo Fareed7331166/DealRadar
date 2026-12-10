@@ -179,7 +179,10 @@ fun HeroDealCard(card: DealCard, now: Instant, onClick: () -> Unit, onSave: () -
             SaveButton(card.saved, onSave)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            if (o.sponsored) Pill(tr("Sponsored"), bg = Color.Black.copy(alpha = 0.4f), fg = Color.White)
+            if (o.sponsored || o.cardOffers.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (o.sponsored) Pill(tr("Sponsored"), bg = Color.Black.copy(alpha = 0.4f), fg = Color.White)
+                CardChip(o, onDark = true)
+            }
             Text(o.title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             Text(
@@ -208,6 +211,7 @@ fun CompactDealCard(card: DealCard, now: Instant, onClick: () -> Unit, modifier:
             Text(o.title, color = Dr.c.text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
             Text(card.merchantName, color = Dr.c.textDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TimeChip(o, now)
+            CardChip(o)
         }
     }
 }
@@ -231,6 +235,7 @@ fun DealRow(card: DealCard, now: Instant, onClick: () -> Unit, onSave: (() -> Un
                     listOfNotNull(card.merchantName, card.area).joinToString(" · "),
                     color = Dr.c.textDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                CardChip(o)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TimeChip(o, now)
                     card.distanceLabel?.let { Pill(it, icon = Icons.Rounded.NearMe) }

@@ -32,7 +32,8 @@ themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**.
 - Type anything; suggestions appear as you type, recent searches are kept (and can be cleared). With an empty box you see *Trending in Lahore* and *All live deals*. Try `karhai`, `pitza`, `sasta khana`,
   `mobile`: typos and Roman-Urdu spellings are understood.
 - If no deal matches every word, results matching some of them are shown, with a note saying so.
-- **Filters:** category, price range (applies to deals that show a price), verified-only, distance, ending window. **Sort** is a menu next to the filters (it includes nearest).
+- **Filters:** category, price range (applies to deals that show a price), verified-only, distance, ending window, and **bank card discounts** (switch it on for deals you get by paying with a bank card, then pick the banks, or tap **My cards**). **Sort** is a menu next to the filters (it includes nearest).
+- Type a bank's name (for example `hbl` or `meezan`) or `card` to find the deals that take that bank's card.
 - Products show as "same product, every seller" cards with the number of variants; tap through to **Compare**.
 - Works offline against what's saved on the device ("Searching deals saved on this device").
 
@@ -54,6 +55,7 @@ was last checked and whether it was reviewed by DealRadar. Then terms, how to re
 
 - **Get code**: needs sign-in and a connection; gives a one-time code (shown on the **Pass** screen). **View my code** once you have one.
 - **Save** (heart), **Share**, **Remind me before it ends** / **Stop reminder**.
+- **Bank card discounts**, when the offer has them: a card lists each bank, credit or debit, the percentage, the most it takes off and the smallest bill that qualifies. For an *extra* discount it also shows what you would pay with that card (for example *You pay Rs 86,449*). A *card-only* offer says the discount applies only when you pay with one of the listed cards. The banks you hold a card from are marked **Your card**.
 - **Compare prices across sellers** when the offer is linked to a product, and **More like this**.
 - **Report a problem** with a reason and optional details. Three open reports pull an offer from public lists until it's checked; reporting
   is rate-limited (3 per minute).
@@ -100,7 +102,7 @@ Tapping an alert opens the thing it's about. Pushes are capped at four a day and
 ## Me
 
 Location (with an in-app explanation before the system prompt), city (only launched cities can be chosen; others offer a waitlist), nearby
-radius, interests, notification switches (price drops, new deals nearby, ending soon, quiet hours 22:00–08:00, daily digest), theme
+radius, interests, **My bank cards** (tick the banks you hold a card from; their offers are marked *Your card*; only the bank names are kept, on this device, never a card number; if you filter Explore by bank, the banks you pick are sent with that search like the other filters), notification switches (price drops, new deals nearby, ending soon, quiet hours 22:00–08:00, daily digest), theme
 (System / Light / Dark), language (English / اردو, with right-to-left layout), *How DealRadar works*, **Delete my data**, and the demo
 tools and merchant/admin entries.
 
@@ -113,7 +115,7 @@ tools and merchant/admin entries.
 - **Dashboard:** views / saves / redeemed over the last days (tap a number to switch the chart), and your offers grouped as *Needs your
   attention*, *Live*, *In review*, *Drafts*, *Paused*, *Ended*, with Edit / Submit / Pause / Resume. A reviewer's note is shown on offers that
   need changes.
-- **New offer / Edit:** title, category, discount type, prices, start and duration, branches, conditions, redemption steps, artwork, with a
+- **New offer / Edit:** title, category, discount type, prices, **bank card discounts** (up to four: bank, credit or debit, percent, an optional most-off and minimum bill, and *Only with these cards*), start and duration, branches, conditions, redemption steps, artwork, with a
   **live preview** and the honest-discount rules checked as you type ([Product rules §2](PRODUCT_RULES.md)). *Save draft* accepts an
   incomplete offer; *Submit for review* needs everything valid.
 - **Advertising (Boost):** the dashboard shows your **ad balance** (*Add funds*) and your boosts with spend, views, taps and tap rate; *Pause*,

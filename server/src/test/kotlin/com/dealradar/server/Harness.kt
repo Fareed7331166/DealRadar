@@ -57,3 +57,10 @@ class Harness(val store: DocStore = InMemoryDocStore(), private val seed: Boolea
 }
 
 fun HttpClient.api(phone: String?) = KtorDealRadarApi(this, token = { phone?.let { "tok:$it" } })
+
+/** Every live offer, following the feed's pages (it returns at most 50 at a time and the sample catalogue is bigger than that). */
+suspend fun com.dealradar.data.remote.DealRadarApi.allLiveOffers(city: String = "lahore"): List<com.dealradar.domain.model.Offer> {
+    val out = mutableListOf<com.dealradar.domain.model.Offer>(); var cursor: String? = null
+    do { val page = feed(city, null, cursor, 50); out += page.offers; cursor = page.nextCursor } while (cursor != null)
+    return out
+}

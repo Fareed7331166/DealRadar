@@ -173,7 +173,7 @@ class CatalogAdminEngineTests {
         assertEquals(made.merchant.id, draft.merchantId)
         e.submitOffer(owner, draft.id)
         assertEquals(OfferState.Active, e.adminReview(admin, draft.id, ReviewDecision.Approve, "").state)
-        assertTrue(e.feed("lahore", null, null, 50).offers.any { it.id == draft.id })
+        assertTrue(e.allLiveOffers().any { it.id == draft.id })
         assertEquals("Chai Wala", e.requestRedemption(shopper, draft.id, null).merchantName)
         assertEquals(1, e.adminMerchants(admin).first { it.merchant.id == made.merchant.id }.liveOffers)
     }
@@ -439,13 +439,13 @@ class CatalogAdminChangeTests {
         val e = engine(EngineConfig())   // the demo rules: the seeded merchants have running boosts
         val brew = e.offer("o_brew_bogo").merchantId
         val me = Principal(Principal.Role.Merchant, "+923000000009", brew)
-        val ownOffers = e.feed("lahore", null, null, 200).offers.filter { it.merchantId == brew }.map { it.id }
+        val ownOffers = e.allLiveOffers().filter { it.merchantId == brew }.map { it.id }
         assertTrue("o_brew_bogo" in ownOffers)
         assertTrue(e.merchantCampaigns(me).any { it.state == com.dealradar.domain.model.CampaignState.Active })
 
         val paused = ownOffers.first { it != "o_brew_bogo" }.also { e.setPaused(me, it, true) }
         assertTrue(e.adminSuspendMerchant(admin, brew, true).merchant.suspended)
-        assertTrue(e.feed("lahore", null, null, 200).offers.none { it.merchantId == brew }, "nothing of theirs is in the shop window")
+        assertTrue(e.allLiveOffers().none { it.merchantId == brew }, "nothing of theirs is in the shop window")
         assertEquals("offer_unavailable", assertFailsWith<BackendError> { e.offer("o_brew_bogo") }.code)
         assertTrue(e.merchantCampaigns(me).none { it.state == com.dealradar.domain.model.CampaignState.Active }, "their boosts ended and the budget went back")
         assertTrue(e.decideAds(com.dealradar.domain.model.AdRequest(com.dealradar.domain.model.AdPlacement.Home)).ads.none { it.offer.merchantId == brew })
@@ -459,8 +459,8 @@ class CatalogAdminChangeTests {
         assertEquals(e.adminSuspendMerchant(admin, brew, true), e.adminSuspendMerchant(admin, brew, true), "suspending twice is harmless")
 
         assertFalse(e.adminSuspendMerchant(admin, brew, false).merchant.suspended)
-        assertTrue(ownOffers.filter { it != paused }.all { id -> e.feed("lahore", null, null, 200).offers.any { it.id == id } }, "what was live is live again")
-        assertTrue(e.feed("lahore", null, null, 200).offers.none { it.id == paused }, "an offer the merchant had paused stays paused")
+        assertTrue(ownOffers.filter { it != paused }.all { id -> e.allLiveOffers().any { it.id == id } }, "what was live is live again")
+        assertTrue(e.allLiveOffers().none { it.id == paused }, "an offer the merchant had paused stays paused")
         e.submitOffer(me, draft.id)   // publishing works again
         assertEquals(404, assertFailsWith<BackendError> { e.adminSuspendMerchant(admin, "m_nobody", true) }.status)
     }
@@ -490,7 +490,7 @@ class CatalogAdminChangeTests {
         assertTrue(docs.keys.none { it.contains(m.merchant.id) || it.contains(liveId) || it.contains(draftId) } && docs.keys.none { it.startsWith("merchantOwners/") && "1234567" in it })
         assertEquals(others, e.adminMerchants(admin), "other merchants are untouched")
         assertTrue(e.directory("lahore").branches.none { it.merchantId == m.merchant.id })
-        assertTrue(e.feed("lahore", null, null, 200).offers.none { it.id == liveId })
+        assertTrue(e.allLiveOffers().none { it.id == liveId })
         assertNull(e.merchantOwnedBy("0300 1234567"), "its sign-in number is a shopper's again")
         assertEquals(404, assertFailsWith<BackendError> { e.adminDeleteMerchant(admin, m.merchant.id) }.status)
         // the name and number are free to use again
@@ -652,7 +652,7 @@ class CatalogAdminChangeTests {
 
     @Test fun deletingAProductRemovesItsPricesAndHistoryAndUnlinksOffers() {
         val e = engine()
-        val linked = e.feed("lahore", null, null, 200).offers.first { it.productId != null }
+        val linked = e.allLiveOffers().first { it.productId != null }
         val pid = linked.productId!!
         val variantIds = e.directory("lahore").products.first { it.id == pid }.variants.map { it.id }
         assertTrue(e.compare(pid, null).prices.isNotEmpty())
@@ -891,12 +891,12 @@ class AccountDeletionTests {
         val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")); val id = m.merchant.id
         val owner = ownerOf(e, "03001234567")
         val offer = liveOffer(e, owner, m.branches.map { it.id }, "Free paratha with any chai")
-        assertTrue(e.feed("lahore", null, null, 200).offers.any { it.id == offer })
+        assertTrue(e.allLiveOffers().any { it.id == offer })
 
         val erased = e.deleteAccount(owner)
         assertEquals("Chai Wala", erased.merchantSuspended)
         assertNull(e.merchantOwnedBy("03001234567"), "the number no longer signs in as the merchant")
-        assertTrue(e.feed("lahore", null, null, 200).offers.none { it.id == offer }, "nothing of theirs stays live with nobody to manage it")
+        assertTrue(e.allLiveOffers().none { it.id == offer }, "nothing of theirs stays live with nobody to manage it")
         val view = e.adminMerchants(admin).first { it.merchant.id == id }
         assertTrue(view.merchant.suspended); assertEquals(emptyList(), view.ownerPhones)
         assertFalse("3001234567" in everythingStored(e), "the owner's number is gone from the stored data")
@@ -908,7 +908,7 @@ class AccountDeletionTests {
         e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala", Category.Cafe, "Tea and parathas", null, "0302 9998887", false))
         e.adminSuspendMerchant(admin, id, false)
         assertEquals(id, e.merchantOwnedBy("0302 9998887"))
-        assertTrue(e.feed("lahore", null, null, 200).offers.any { it.id == offer })
+        assertTrue(e.allLiveOffers().any { it.id == offer })
     }
 
     @Test fun aDeletedTeamMembersNameLeavesTheLogButTheEntriesStay() {

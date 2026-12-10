@@ -1,0 +1,102 @@
+package com.dealradar.ui.common
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.dealradar.domain.logic.CardOffers
+import com.dealradar.domain.logic.Fmt
+import com.dealradar.domain.model.CardKind
+import com.dealradar.domain.model.CardOffer
+import com.dealradar.domain.model.Offer
+import com.dealradar.ui.i18n.tr
+import com.dealradar.ui.theme.Dr
+import com.dealradar.ui.theme.Sp
+
+/** The banks the person holds a card from (Me → My bank cards), so their offers can be marked "Your card". Provided once, in the app root. */
+val LocalMyBanks = staticCompositionLocalOf<Set<String>> { emptySet() }
+
+@Composable
+fun cardKindLabel(k: CardKind): String = when (k) {
+    CardKind.Any -> tr("Credit or debit")
+    CardKind.Credit -> tr("Credit card")
+    CardKind.Debit -> tr("Debit card")
+}
+
+/** "HBL card", "Extra 10% · HBL +1" or, when it's one of the person's own cards, "Your HBL card". Nothing for an offer with no card discount. */
+@Composable
+fun CardChip(offer: Offer, modifier: Modifier = Modifier, onDark: Boolean = false) {
+    if (!CardOffers.hasCard(offer)) return
+    val mine = CardOffers.matching(offer, LocalMyBanks.current)
+    val banks = offer.cardOffers.map { it.bank }.distinct()
+    val names = banks.first() + if (banks.size > 1) " +${banks.size - 1}" else ""
+    val text = when {
+        mine.isNotEmpty() -> tr("Your {bank} card", "bank" to mine.first().bank)
+        offer.cardOnly -> tr("{banks} card", "banks" to names)
+        else -> tr("Extra {p}% · {banks}", "p" to CardOffers.bestPercent(offer), "banks" to names)
+    }
+    when {
+        onDark -> Pill(text, modifier, icon = Icons.Rounded.CreditCard, bg = Color.Black.copy(alpha = 0.4f), fg = Color.White, bold = mine.isNotEmpty())
+        mine.isNotEmpty() -> Pill(text, modifier, icon = Icons.Rounded.CreditCard, bg = Dr.c.accent.copy(alpha = 0.16f), fg = Dr.c.accent, bold = true)
+        else -> Pill(text, modifier, icon = Icons.Rounded.CreditCard, bg = Dr.c.info.copy(alpha = 0.14f), fg = Dr.c.info)
+    }
+}
+
+/** On the offer page: which cards, how much off, and what the shopper would pay with each. */
+@Composable
+fun CardOffersCard(offer: Offer, modifier: Modifier = Modifier) {
+    if (!CardOffers.hasCard(offer)) return
+    val mine = LocalMyBanks.current
+    DrCard(modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(Icons.Rounded.CreditCard, Dr.c.info)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (offer.cardOnly) tr("Only with a bank card") else tr("Extra off with a bank card"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text)
+                    Text(
+                        if (offer.cardOnly) tr("The discount above applies when you pay with one of these cards.") else tr("Pay with one of these cards to take more off the price above."),
+                        style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim,
+                    )
+                }
+            }
+            offer.cardOffers.forEach { c -> CardOfferRow(offer, c, mine = c.bank in mine) }
+        }
+    }
+}
+
+@Composable
+private fun CardOfferRow(offer: Offer, c: CardOffer, mine: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(c.bank, style = MaterialTheme.typography.titleSmall, color = Dr.c.text)
+                if (mine) Pill(tr("Your card"), bg = Dr.c.accent.copy(alpha = 0.16f), fg = Dr.c.accent, bold = true)
+            }
+            val details = listOfNotNull(
+                cardKindLabel(c.kind),
+                c.maxOff?.let { tr("up to {p} off", "p" to Fmt.money(it)) },
+                c.minSpend?.let { tr("bill of {p} or more", "p" to Fmt.money(it)) },
+            ).joinToString(" · ")
+            Text(details, style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(tr("{p}% off", "p" to c.percent), style = MaterialTheme.typography.titleSmall, color = Dr.c.accent, fontWeight = FontWeight.ExtraBold)
+            CardOffers.priceWith(offer, c)?.let { Text(tr("You pay {p}", "p" to Fmt.money(it)), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim) }
+        }
+    }
+}

@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +63,12 @@ import androidx.compose.ui.unit.dp
 import com.dealradar.data.repo.CatalogRepository
 import com.dealradar.domain.logic.DraftField
 import com.dealradar.domain.logic.Fmt
+import com.dealradar.domain.logic.CardOffers
+import com.dealradar.domain.model.Banks
+import com.dealradar.domain.model.CardKind
+import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.Category
+import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.Offer
 import com.dealradar.domain.model.OfferArt
@@ -76,7 +84,10 @@ import com.dealradar.presentation.Route
 import com.dealradar.ui.common.AnimatedAmount
 import com.dealradar.ui.common.Banner
 import com.dealradar.ui.common.BarChart
+import com.dealradar.ui.common.CardOffersCard
 import com.dealradar.ui.common.DrCard
+import com.dealradar.ui.common.DrSwitch
+import com.dealradar.ui.common.cardKindLabel
 import com.dealradar.ui.common.DrChip
 import com.dealradar.ui.common.DrTextField
 import com.dealradar.ui.common.DrTopBar
@@ -325,6 +336,27 @@ fun MerchantEditorScreen(offerId: String?) {
                 NumField(tr("Minimum spend (optional)"), i.minSpendRupees, { v -> vm.edit { it.copy(minSpendRupees = v) } }, prefix = "Rs ")
             }
 
+            Section(tr("Bank card discounts (optional)")) {
+                Text(tr("Give shoppers who pay with a bank card extra savings. They can filter deals by bank."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
+                i.cardOffers.forEachIndexed { idx, c ->
+                    CardOfferEditor(c, onChange = { n -> vm.edit { d -> d.copy(cardOffers = d.cardOffers.mapIndexed { j, x -> if (j == idx) n else x }) } },
+                        onRemove = { vm.edit { d -> d.copy(cardOffers = d.cardOffers.filterIndexed { j, _ -> j != idx }, cardOnly = d.cardOnly && d.cardOffers.size > 1) } })
+                }
+                if (i.cardOffers.size < CardOffers.MAX_PER_OFFER)
+                    GhostButton(tr("Add a bank card"), { vm.edit { d -> d.copy(cardOffers = d.cardOffers + CardOffer(Banks.all.first { b -> d.cardOffers.none { it.bank == b } }, percent = 10)) } }, icon = Icons.Rounded.Add)
+                if (i.cardOffers.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Only with these cards"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text)
+                        Text(
+                            if (i.cardOnly) tr("The discount above applies only when paying with one of these cards.") else tr("The discount above is for everyone; these cards get more off."),
+                            style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim,
+                        )
+                    }
+                    DrSwitch(i.cardOnly) { v -> vm.edit { it.copy(cardOnly = v) } }
+                }
+                s.errorsFor(DraftField.Cards).forEach { ErrorText(it) }
+            }
+
             Section(tr("When")) {
                 Text(tr("Starts"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -391,6 +423,28 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun ErrorText(t: String) = Text(tr(t), style = MaterialTheme.typography.bodySmall, color = Dr.c.hot)
+
+/** One bank card on an offer: which bank, credit or debit, how much off, an optional cap and an optional minimum bill. */
+@Composable
+private fun CardOfferEditor(c: CardOffer, onChange: (CardOffer) -> Unit, onRemove: () -> Unit) {
+    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.m)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Bank"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim, modifier = Modifier.weight(1f))
+                IconButton(onRemove) { Icon(Icons.Rounded.Close, tr("Remove this card"), tint = Dr.c.textDim) }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Banks.all.forEach { b -> DrChip(b, c.bank == b, { onChange(c.copy(bank = b)) }) }
+            }
+            Segmented(CardKind.entries, c.kind, { cardKindLabel(it) }, { onChange(c.copy(kind = it)) })
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { NumField(tr("Percent off"), c.percent.toLong(), { v -> onChange(c.copy(percent = v?.toInt() ?: 0)) }, suffix = "%") }
+                Box(Modifier.weight(1f)) { NumField(tr("Most off (optional)"), c.maxOff?.minor?.div(100), { v -> onChange(c.copy(maxOff = v?.let { Money.rupees(it) })) }, prefix = "Rs ") }
+            }
+            NumField(tr("Minimum bill (optional)"), c.minSpend?.minor?.div(100), { v -> onChange(c.copy(minSpend = v?.let { Money.rupees(it) })) }, prefix = "Rs ")
+        }
+    }
+}
 
 @Composable
 private fun NumField(label: String, value: Long?, onChange: (Long?) -> Unit, prefix: String? = null, suffix: String? = null) {
@@ -482,6 +536,7 @@ fun AdminQueueScreen() {
                     Text(listOfNotNull(merchant?.name ?: o.merchantId, tr(o.category.label), if (o.originalPrice != null && o.offerPrice != null) "${Fmt.money(o.originalPrice!!)} → ${Fmt.money(o.offerPrice!!)}" else null).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim)
                     Text(tr("Runs {a} → {b}", "a" to shortDateTime(o.startsAt), "b" to shortDateTime(o.expiresAt)), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
                     if (o.flagCount > 0) Banner(tr("Reported {n} times by shoppers.", "n" to o.flagCount), tone = Tone.Warn)
+                    CardOffersCard(o)
                     if (o.terms.conditions.isNotEmpty()) { Text(tr("Conditions"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text); com.dealradar.ui.common.BulletList(o.terms.conditions) }
                     if (o.terms.redemptionSteps.isNotEmpty()) { Text(tr("How to redeem"), style = MaterialTheme.typography.titleSmall, color = Dr.c.text); com.dealradar.ui.common.BulletList(o.terms.redemptionSteps, numbered = true) }
                     DrTextField(s.note, vm::onNote, tr("Note to the merchant"), singleLine = false, minLines = 3, placeholder = tr("Required (10+ characters) to reject or request changes"))

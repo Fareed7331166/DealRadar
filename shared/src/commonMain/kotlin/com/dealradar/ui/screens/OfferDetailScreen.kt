@@ -73,6 +73,7 @@ import com.dealradar.presentation.OfferDetailViewModel
 import com.dealradar.presentation.Route
 import com.dealradar.ui.common.Banner
 import com.dealradar.ui.common.BulletList
+import com.dealradar.ui.common.CardOffersCard
 import com.dealradar.ui.common.CircleIconButton
 import com.dealradar.ui.common.CompactDealCard
 import com.dealradar.ui.common.CountdownRing
@@ -200,6 +201,7 @@ private fun DetailContent(offer: Offer, s: DetailState, now: Instant, vm: OfferD
                             if (live) CountdownRing(left.toFloat() / total, Fmt.timeLeft(offer.expiresAt - now))
                         }
                     }
+                    CardOffersCard(offer)
                     TrustRow(offer, now)
                 }
             }

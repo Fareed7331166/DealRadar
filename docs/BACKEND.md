@@ -71,7 +71,7 @@ pay-as-you-go plan). Check the live pages before you decide ([Firestore quotas](
 
 | Piece | On the free plan (Spark) | Notes |
 |---|---|---|
-| **Firestore** (the database) | **Yes.** No-cost quota per day: 1 GiB stored, 50,000 document reads, 20,000 writes, 20,000 deletes, for one database per project. | The server reads **every document each time it starts**, so each restart costs as many reads as there are documents (the sample catalogue is 170). Writing the sample catalogue once is 170 writes. |
+| **Firestore** (the database) | **Yes.** No-cost quota per day: 1 GiB stored, 50,000 document reads, 20,000 writes, 20,000 deletes, for one database per project. | The server reads **every document each time it starts**, so each restart costs as many reads as there are documents (the sample catalogue is 342). Writing the sample catalogue once is 342 writes. |
 | **Phone sign-in with real SMS** | **No.** Google's limits page says verification SMS is on the Blaze plan only. | **Fictional test numbers** (Authentication → Sign-in method → Phone → *Phone numbers for testing*) send no SMS, and Firebase suggests them for testing. I could not check in a console whether they are offered on Spark. |
 | **Cloud Run** (the server) and Cloud Build | **No: it needs a billing account.** Its own free tier is generous at low traffic. | I did not find Google's page stating this in my search; confirm it on the Cloud Run and Firebase pricing pages. |
 | **Hosting** | Has a free quota; the rewrite to Cloud Run in `firebase.json` is a Cloud Run feature. | |
@@ -222,8 +222,10 @@ Pages are cached for about 5 minutes in browsers and 15 minutes at Hosting's CDN
 The server starts with whatever Firestore holds. A new project is empty. Four ways in:
 
 - **Put the sample catalogue into your own Firestore, from your computer (no deploy, works on the free plan):**
-  12 made-up products across electronics, home, fashion, grocery and fitness, each with 2 or 3 variants, prices from a local shop, an online store and a marketplace, and a 90-day price history;
-  12 merchants, 18 branches and 33 offers. In all, **170 documents**.
+  30 made-up products across electronics, entertainment, home, fashion, beauty, grocery and fitness, each with 2 or 3 variants, prices from a local shop, an online store and a marketplace, and a 90-day price history;
+  12 merchants, 18 branches and 60 offers (52 of them live). Every product has a live offer that links to it, because the price comparison opens only from an offer; the offer's price is what the shop charges. In all, **342 documents**.
+  15 of the offers carry **bank-card discounts** (3 of them card-only), inside the offer documents, so the document count is unchanged. **They are made up**: the bank names are real because the app's bank list is, but no bank offers these deals. Seed a demo or test project, never one real shoppers use.
+  The public feed returns at most 50 offers a page, so the app and any client you write must follow `nextCursor` to see all 52.
   1. Firebase console → **Firestore Database → Create database** (production mode; the location cannot be changed later).
   2. **Project settings → Service accounts → Generate new private key.** Save the JSON file **outside the repository**: it is a secret that can write to your database (`.gitignore` blocks the usual file names, as a safety net).
   3. In a terminal in the repository:
@@ -359,25 +361,25 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **62 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 53 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **63 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 54 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **9 of the 62 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **9 of the 63 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 61 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 62 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **221 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
+- **240 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.
 
 - **Account deletion and the activity log** on the real server: the records erased and saved before the reply, other people's records untouched, a failed save or a failed Firebase step leaving things safe to retry (503 and 502), a merchant's only owner leaving the business suspended and unowned (also after a restart), the log admin-only, saved with each change and the same after a restart, and a deleted team member's number leaving it (`AccountAndAuditServerTests`). One emulator test runs the real `FirebaseAccountEraser` against the Auth and Firestore emulators: the Firebase user, the `users/{phone}` document and every Firestore document naming the person are gone, and erasing an already-deleted user counts as done. The screens that use them have never been run, and a live Firebase project has never been tried.
-- **The `seed-demo` command and the 12-product sample catalogue.** 5 server tests (the sample goes into an empty store and contains no money, codes or phone numbers; a store that already holds catalogue data is left exactly as it is; a second run
-  refuses; a server started on the seeded store serves the products and offers; and, against the Firestore emulator, all 170 documents land in Firestore, a second run adds nothing, and a server over that Firestore serves the products), plus 3 core tests that the sample
-  data hangs together (unique ids, every price points at a real variant and branch, every variant has several sellers and a history). I also ran the packaged binary against the emulator: exit 0 and a per-collection summary, exit 2 on the second run, and a server started over the
-  result served the 12 products and the comparison for one of them. **Not tried:** a real Firestore project, a real service-account key, or the Spark plan's actual limits.
+- **The `seed-demo` command and the 30-product sample catalogue.** 5 server tests (the sample goes into an empty store and contains no money, codes or phone numbers; a store that already holds catalogue data is left exactly as it is; a second run
+  refuses; a server started on the seeded store serves the products and offers; and, against the Firestore emulator, all 342 documents land in Firestore, a second run adds nothing, and a server over that Firestore serves the products), plus 6 core tests that the sample
+  data hangs together (unique ids, every price points at a real variant and branch, every variant has several sellers and a history, every product has a live offer that opens it, each such offer's price is one its own branch charges, and every offer belongs to a real merchant and its own branches). I also ran the packaged binary against the emulator: exit 0 and a per-collection summary, exit 2 on the second run, and a server started over the
+  result served the 30 products: all 52 live offers across two feed pages, every one of the 30 products reachable from an offer, a comparison for each, and search finding products by name. **Not tried:** a real Firestore project, a real service-account key, or the Spark plan's actual limits.
 - **The privacy policy and the web delete page.** 15 server tests (what the pages say, escaping, headers, the unconfigured state), plus a one-off run in Chromium against the packaged server and the Auth and Firestore emulators with
   real phone-code tokens: wrong and bad input refused, the confirmation step, deleting (the code, the Firebase user and the old token are gone; another person's account is untouched), cancelling, an unreachable server, a `502` retry, the email fallback when
   Firebase's script can't load, and screenshots at desktop and phone widths in both themes. That browser script is not in the repository. Not tried: that `gstatic.com` serves the pinned Firebase script version (my network blocked it; the browser run used the npm copy), the real reCAPTCHA, the *Authorized domains* check, a Hosting rewrite, a real SMS.
