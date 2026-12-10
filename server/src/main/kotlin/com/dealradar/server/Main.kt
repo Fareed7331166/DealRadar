@@ -52,6 +52,8 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "seed-demo") exitProcess(seedDemo(db, config.projectId, emulated))
     // One-off command: add made-up sample boosts (ads) to a database that already holds the sample catalogue, and stop.
     if (args.firstOrNull() == "seed-demo-ads") exitProcess(seedDemoAds(db, config.projectId, emulated))
+    // One-off command: make a phone number an admin (writes users/{phone} with role = admin) and stop.
+    if (args.firstOrNull() == "set-admin") exitProcess(setAdminCommand(db, config.projectId, emulated, args.drop(1)))
 
     val engine = BackendEngine(
         clock = { Clock.System.now() }, seed = SeedData.empty(), config = config.engineConfig(),
@@ -109,6 +111,47 @@ private fun seedDemoAds(db: com.google.cloud.firestore.Firestore, projectId: Str
 } catch (e: Exception) {
     System.err.println("Could not reach Firestore: ${e.message}")
     1
+}
+
+/**
+ * `set-admin <number> [--force]` (or the number in the ADMIN_PHONE environment variable, handy where quoting arguments is awkward):
+ * exit code 0 = it is now an admin (or already was), 1 = Firestore could not be reached, 2 = the number is a merchant in `users` and
+ * `--force` was not given (nothing written), 3 = no number, or not a Pakistani mobile number (nothing written).
+ */
+private fun setAdminCommand(db: com.google.cloud.firestore.Firestore, projectId: String, emulated: Boolean, args: List<String>): Int {
+    val force = "--force" in args
+    val raw = args.firstOrNull { !it.startsWith("--") } ?: System.getenv("ADMIN_PHONE").orEmpty()
+    val usage = "Usage: ./gradlew :server:run --args=\"set-admin 03001234567\"   (add --force to turn a merchant's number into an admin)"
+    if (raw.isBlank()) { println("Nothing written: no phone number given.\n$usage"); return 3 }
+    return try {
+        val where = "project $projectId" + if (emulated) " (Firebase emulator)" else ""
+        println("Making the number an admin in Firestore, $where ...")
+        when (val r = runBlocking { AdminCommand.setAdmin(FirestoreUserRoleStore(db), raw, force) }) {
+            is AdminCommand.Outcome.Set -> {
+                println("Done: users/${r.phone} now has role = admin" + (r.before?.let { " (it was \"$it\")." } ?: "."))
+                println("A running server picks this up within about a minute, with no restart. Sign in to the app with this number (a real SMS code on a live project).")
+                println("If the app still treats you as an ordinary user, sign out and sign in again. To remove admin rights later, delete that document in the Firebase console (Firestore Database -> users).")
+                0
+            }
+            is AdminCommand.Outcome.AlreadyAdmin -> {
+                println("Nothing to do: users/${r.phone} already has role = admin.")
+                0
+            }
+            is AdminCommand.Outcome.IsMerchant -> {
+                println("Nothing written: users/${r.phone} is a merchant" + (r.merchantId?.let { " ($it)" } ?: "") + ". An admin can't also sign in as that merchant, so this would take its merchant access away.")
+                println("If that is what you want, run it again with --force.")
+                2
+            }
+            AdminCommand.Outcome.InvalidNumber -> {
+                println("Nothing written: that is not a Pakistani mobile number. Write it like 03001234567 or +923001234567.\n$usage")
+                3
+            }
+        }
+    } catch (e: Exception) {
+        System.err.println("Could not reach Firestore: ${e.message}")
+        System.err.println("Check FIREBASE_PROJECT_ID, that the Firestore database exists, and that GOOGLE_APPLICATION_CREDENTIALS points at a service-account key for this project.")
+        1
+    }
 }
 
 /** `seed-demo`: exit code 0 = written, 2 = the database already has catalogue data (nothing written), 1 = it could not be reached. */

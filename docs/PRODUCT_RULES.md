@@ -292,7 +292,7 @@ A document or owner number never outranks the admin list, and an owner number ne
 
 ### 18.3 Making someone an admin or a merchant
 
-- **Admin:** add the number to `ADMIN_PHONES` (comma separated, `+923001234567`) and redeploy, **or** create the Firestore document `users/+923001234567` with the field `role` = `admin`. Prefer `ADMIN_PHONES` for the one or two owners: it also stops that number being used as a merchant's sign-in number.
+- **Admin:** add the number to `ADMIN_PHONES` (comma separated, `+923001234567`) and redeploy, **or** run `./gradlew :server:run --args="set-admin 03001234567"` on your own computer (it writes the Firestore document `users/+923001234567` with `role` = `admin`, normalising the number; it refuses a number that is a merchant in `users` unless you add `--force`; see [BACKEND.md](BACKEND.md) "Making yourself an admin"), **or** create that document by hand in the console. Prefer `ADMIN_PHONES` for the one or two owners: it also stops that number being used as a merchant's sign-in number.
 - **Merchant:** in the app, as an admin: Me → DealRadar team → Merchants → Add a merchant, and enter the owner's number. Or create `users/+923001234567` with `role` = `merchant` and `merchantId` = the id of a merchant that exists.
 - **Remove access:** delete the `users` document (it applies within a minute), or remove the number from `ADMIN_PHONES` and redeploy; for an app-created merchant, change the owner number or suspend or delete the merchant.
 - The demo build (no server) has one fixed demo account, a demo merchant (`+92 300 0000001`, code `123456`), so the merchant screens can be tried; the real server has none.

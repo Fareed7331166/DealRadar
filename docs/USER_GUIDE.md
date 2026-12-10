@@ -137,7 +137,7 @@ tools and merchant/admin entries.
 
 **The demo build has no admin account**, so none of these screens can be opened in it. They appear in **Me → DealRadar team** only when you are signed in as an admin of a real
 server (a number in the server's `ADMIN_PHONES` list, or a `users/{phone}` document with `role` set to `admin`; see [BACKEND.md](BACKEND.md)). To try them, run the server against the
-Firebase emulators with your own number in `ADMIN_PHONES` ([DEVELOPMENT.md](DEVELOPMENT.md)) and point the app at it.
+Firebase emulators with your own number in `ADMIN_PHONES` ([DEVELOPMENT.md](DEVELOPMENT.md)) and point the app at it. On a real Firestore, run the `set-admin` command to make your number an admin ([BACKEND.md](BACKEND.md), "Making yourself an admin").
 
 **Admin review queue:** pick a submitted offer, read its details, then **Approve and publish**, **Request changes** or **Reject**. The last two need a note of at least 10 characters,
 which the merchant sees.
