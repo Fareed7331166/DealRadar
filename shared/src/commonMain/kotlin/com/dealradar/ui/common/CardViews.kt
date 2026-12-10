@@ -1,6 +1,18 @@
 package com.dealradar.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.dealradar.presentation.DealCard
+import com.dealradar.ui.theme.ArtBox
+import com.dealradar.ui.theme.PicturePlace
+import kotlinx.datetime.Instant
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +65,37 @@ fun CardChip(offer: Offer, modifier: Modifier = Modifier, onDark: Boolean = fals
         onDark -> Pill(text, modifier, icon = Icons.Rounded.CreditCard, bg = Color.Black.copy(alpha = 0.4f), fg = Color.White, bold = mine.isNotEmpty())
         mine.isNotEmpty() -> Pill(text, modifier, icon = Icons.Rounded.CreditCard, bg = Dr.c.accent.copy(alpha = 0.16f), fg = Dr.c.accent, bold = true)
         else -> Pill(text, modifier, icon = Icons.Rounded.CreditCard, bg = Dr.c.info.copy(alpha = 0.14f), fg = Dr.c.info)
+    }
+}
+
+/**
+ * A deal in a "card discounts" row (Home, Trending): the picture, the card that takes the most off, and what the shopper would pay with it.
+ * One of the person's own cards is shown in preference to a bigger percentage on a card they don't hold.
+ */
+@Composable
+fun CardDealCard(card: DealCard, now: Instant, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 196.dp) {
+    val o = card.offer
+    val myBanks = LocalMyBanks.current
+    val mine = CardOffers.matching(o, myBanks).maxByOrNull { it.percent }
+    val best = mine ?: o.cardOffers.maxByOrNull { it.percent }
+    DrCard(modifier.width(width), onClick = onClick, shape = RoundedCornerShape(22.dp)) {
+        ArtBox(o.art, Modifier.fillMaxWidth().height(104.dp), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 0.dp, bottomEnd = 0.dp), glyphSize = 84.dp, picture = PicturePlace.Right) {
+            Box(Modifier.padding(10.dp)) { DiscountBadge(o) }
+        }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(o.title, color = Dr.c.text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+            Text(card.merchantName, color = Dr.c.textDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (best != null) {
+                val tint = if (mine != null) Dr.c.accent else Dr.c.info
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CreditCard, null, tint = tint, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                    Text(tr("{bank} · {p}% off", "bank" to best.bank, "p" to best.percent), color = tint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (mine != null) Text(tr("Your card"), color = Dr.c.accent, style = MaterialTheme.typography.labelSmall)
+                CardOffers.priceWith(o, best)?.let { Text(tr("You pay {p}", "p" to Fmt.money(it)), color = Dr.c.textDim, style = MaterialTheme.typography.bodySmall) }
+            }
+            TimeChip(o, now)
+        }
     }
 }
 

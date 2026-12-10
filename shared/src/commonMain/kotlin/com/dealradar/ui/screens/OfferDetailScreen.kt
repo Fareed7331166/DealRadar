@@ -99,6 +99,7 @@ import com.dealradar.ui.common.rememberNow
 import com.dealradar.ui.common.shortDate
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.ArtBox
+import com.dealradar.ui.theme.PicturePlace
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
 import kotlinx.datetime.Instant
@@ -160,7 +161,7 @@ private fun DetailContent(offer: Offer, s: DetailState, now: Instant, vm: OfferD
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
             item {
-                ArtBox(offer.art, Modifier.fillMaxWidth().height(300.dp), RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp), glyphSize = 230.dp) {
+                ArtBox(offer.art, Modifier.fillMaxWidth().height(300.dp), RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp), glyphSize = 230.dp, picture = PicturePlace.Top(0.74f)) {
                     Box(Modifier.align(Alignment.BottomStart).padding(Sp.l)) { DiscountBadge(offer, large = true) }
                 }
             }

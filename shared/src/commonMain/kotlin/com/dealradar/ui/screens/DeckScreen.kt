@@ -65,6 +65,7 @@ import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.common.rememberNow
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.ArtBox
+import com.dealradar.ui.theme.PicturePlace
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
 import kotlinx.coroutines.launch
@@ -150,7 +151,7 @@ private fun SwipeCard(card: DealCard, now: Instant, request: Pair<Int, Int>, onS
 @Composable
 private fun DeckCardFace(card: DealCard, now: Instant, dragX: Float) {
     val o = card.offer
-    ArtBox(o.art, Modifier.fillMaxSize(), RoundedCornerShape(32.dp), glyphSize = 300.dp) {
+    ArtBox(o.art, Modifier.fillMaxSize(), RoundedCornerShape(32.dp), glyphSize = 300.dp, picture = PicturePlace.Top(0.66f)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)), startY = 500f)))
         Row(Modifier.padding(Sp.l)) { DiscountBadge(o, large = true) }
         // swipe stamps

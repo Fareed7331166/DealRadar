@@ -10,11 +10,31 @@ object CardOffers {
     const val MAX_PERCENT = 50
     const val MAX_PER_OFFER = 4
 
+    /** How many card deals Home and the Trending section show at most. */
+    const val SHOWCASE = 10
+
     /** True when the offer has anything to do with a bank card. */
     fun hasCard(o: Offer) = o.cardOffers.isNotEmpty()
 
     /** The offer's card discounts for banks the person holds a card from. */
     fun matching(o: Offer, myBanks: Set<String>): List<CardOffer> = o.cardOffers.filter { it.bank in myBanks }
+
+    /**
+     * The offers for Home's "Card discounts": only those with a card discount. Ones that take a card the person holds come first (the
+     * biggest of those percentages first), then the biggest card percentage, then the most saved. A sponsored offer is not lifted.
+     */
+    fun forYou(offers: List<Offer>, myBanks: Set<String>): List<Offer> = offers.filter(::hasCard).sortedWith(
+        compareByDescending<Offer> { matching(it, myBanks).isNotEmpty() }
+            .thenByDescending { o -> matching(o, myBanks).maxOfOrNull { it.percent } ?: 0 }
+            .thenByDescending { bestPercent(it) ?: 0 }
+            .thenByDescending { it.saves }
+            .thenBy { it.id },
+    ).take(SHOWCASE)
+
+    /** The offers for the "Trending card deals" in Explore: those with a card discount that the most people have saved, then the biggest percentage. */
+    fun trending(offers: List<Offer>): List<Offer> = offers.filter(::hasCard).sortedWith(
+        compareByDescending<Offer> { it.saves }.thenByDescending { bestPercent(it) ?: 0 }.thenBy { it.id },
+    ).take(SHOWCASE)
 
     /** The biggest percentage on the offer, for the card badge. */
     fun bestPercent(o: Offer): Int? = o.cardOffers.maxOfOrNull { it.percent }

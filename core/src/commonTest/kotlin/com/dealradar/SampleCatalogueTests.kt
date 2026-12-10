@@ -88,6 +88,24 @@ class SampleCatalogueTests {
         }
     }
 
+    @Test fun theFoodPicturesMatchTheOffersTheyAreOn() {
+        val food = com.dealradar.art.FoodArt
+        val onPictures = seed.offers.filter { food.has(it.art.glyph) }
+        // a picture of a dish only goes on food, cafés and groceries (the tea): never on a kettle, a laptop or a dinner set
+        val allowed = setOf(com.dealradar.domain.model.Category.Food, com.dealradar.domain.model.Category.Cafe, com.dealradar.domain.model.Category.Grocery)
+        assertTrue(onPictures.all { it.category in allowed }, "wrong picture on: " + onPictures.filter { it.category !in allowed }.map { it.id })
+        // and the sample shows every kind (a pizza, a burger, a coffee ...) so they can all be seen
+        val shown = seed.offers.filter { it.state == com.dealradar.domain.model.OfferState.Active }.map { it.art.glyph }.toSet()
+        assertTrue(shown.containsAll(food.names), "pictures no live sample offer uses: " + (food.names - shown))
+        // a food offer whose own words name a different dish than its picture says would be wrong on screen
+        for (o in seed.offers.filter { it.category == com.dealradar.domain.model.Category.Food && food.has(it.art.glyph) }) {
+            val named = food.suggest(o.title)
+            if (named != null) assertEquals(named, o.art.glyph, "${o.id}: “${o.title}” shows a ${o.art.glyph}")
+        }
+        assertTrue(seed.offers.any { it.art.glyph == "burger" && it.title.lowercase().contains("burger") }, "a burger offer with a burger")
+        assertTrue(seed.offers.any { it.art.glyph == "pizza" && it.title.lowercase().contains("pizza") }, "a pizza offer with a pizza")
+    }
+
     /**
      * The four real restaurants copied from Bank AL Habib's own pages. They must say where they came from, claim nothing the page
      * did not (no rating, no branches, no saves), link to that page, and stop being live on the date the bank printed. The clock is

@@ -17,6 +17,7 @@ import com.dealradar.data.repo.WatchlistRepository
 import com.dealradar.domain.logic.Blip
 import com.dealradar.domain.logic.Geo
 import com.dealradar.domain.logic.Nearby
+import com.dealradar.domain.logic.CardOffers
 import com.dealradar.domain.logic.OfferRules
 import com.dealradar.domain.logic.SearchEngine
 import com.dealradar.domain.logic.SearchFilters
@@ -72,6 +73,8 @@ data class HomeState(
     val categories: List<CategoryChip> = emptyList(),
     val collections: List<DealCollection> = emptyList(),
     val priceDrops: List<PriceDrop> = emptyList(),
+    /** Live deals with a bank-card discount, for the cards the person holds first (see [CardOffers.forYou]). */
+    val cardDeals: List<DealCard> = emptyList(),
     val savedCount: Int = 0,
     val totalSaved: Money = Money.ZERO,
     val activeCodes: Int = 0,
@@ -95,10 +98,10 @@ class HomeViewModel(
 ) : ViewModel(scope) {
 
     private data class Core(val forYou: List<DealCard>, val flash: List<DealCard>, val endingToday: List<DealCard>, val nearby: List<DealCard>,
-                            val categories: List<CategoryChip>, val collections: List<DealCollection>, val radarCount: Int, val live: Int)
+                            val categories: List<CategoryChip>, val collections: List<DealCollection>, val cardDeals: List<DealCard>, val radarCount: Int, val live: Int)
 
     private val core = combine(catalog.catalog, location.current, prefs.prefs, saved.saved, ticker(30_000)) { cat, loc, p, sv, _ ->
-        compute(cat, loc, p.interests, p.radiusKm, sv.map { it.offer.id }.toSet(), clock.now())
+        compute(cat, loc, p.interests, p.radiusKm, p.myBanks, sv.map { it.offer.id }.toSet(), clock.now())
     }
 
     val state: StateFlow<HomeState> = combine(
@@ -111,7 +114,7 @@ class HomeViewModel(
             refreshing = sync.refreshing, offline = sync.offline, lastSynced = sync.lastSuccess,
             city = Cities.byId(p.city), locationLabel = loc.label, locationPrecise = loc.precise, radiusKm = p.radiusKm,
             forYou = c.forYou, flash = c.flash, endingToday = c.endingToday, nearby = c.nearby, categories = c.categories,
-            collections = c.collections, priceDrops = x.drops, savedCount = x.savedCount, totalSaved = x.totalSaved,
+            collections = c.collections, cardDeals = c.cardDeals, priceDrops = x.drops, savedCount = x.savedCount, totalSaved = x.totalSaved,
             activeCodes = x.active, unread = x.unread, radarCount = c.radarCount, liveCount = c.live,
         )
     }.asState(HomeState())
@@ -125,7 +128,7 @@ class HomeViewModel(
         PriceDrop(w, now, was, (((was.minor - now.minor) * 100.0) / was.minor).toInt())
     }.sortedByDescending { it.percent }
 
-    private fun compute(cat: Catalog, loc: UserLocation, interests: Set<Category>, radiusKm: Int, savedIds: Set<String>, now: Instant): Core {
+    private fun compute(cat: Catalog, loc: UserLocation, interests: Set<Category>, radiusKm: Int, myBanks: Set<String>, savedIds: Set<String>, now: Instant): Core {
         val live = cat.offers.filter { OfferRules.isPublic(it, now) }
         val cards = live.map { DealCards.build(it, cat, loc, savedIds, now) }
         val forYou = cards.sortedByDescending { rank(it, interests) }.take(8)
@@ -134,7 +137,9 @@ class HomeViewModel(
         val nearby = cards.filter { (it.distanceMeters ?: Double.MAX_VALUE) <= radiusKm * 1000.0 }.sortedBy { it.distanceMeters }
         val chips = Category.entries.map { c -> CategoryChip(c, live.count { it.category == c }) }.filter { it.count > 0 }
         val radar = Nearby.blips(cat.docs(), loc.point, radiusKm * 1000.0, now).map { it.offer.id }.distinct().size
-        return Core(forYou, flash, today, nearby, chips, collections(cards), radar, live.size)
+        val byId = cards.associateBy { it.offer.id }
+        val cardDeals = CardOffers.forYou(live, myBanks).mapNotNull { byId[it.id] }
+        return Core(forYou, flash, today, nearby, chips, collections(cards), cardDeals, radar, live.size)
     }
 
     private fun rank(c: DealCard, interests: Set<Category>): Int =
@@ -183,6 +188,8 @@ data class SearchState(
     val suggestions: List<String> = emptyList(),
     val recent: List<String> = emptyList(),
     val trending: List<String> = emptyList(),
+    /** The most-saved live deals that come with a bank-card discount, shown under the trending searches. */
+    val trendingCards: List<DealCard> = emptyList(),
     val savedIds: Set<String> = emptySet(),
     val searched: Boolean = false,
 ) {
@@ -200,11 +207,12 @@ class SearchViewModel(
     private val clock: AppClock,
     initialQuery: String = "",
     initialCategory: Category? = null,
+    initialCardsOnly: Boolean = false,
     private val debounceMs: Long = 280,
 ) : ViewModel(scope) {
 
     private val _state = MutableStateFlow(
-        SearchState(query = initialQuery, filters = SearchFilters(categories = setOfNotNull(initialCategory)), recent = search.recent.value, trending = TRENDING)
+        SearchState(query = initialQuery, filters = SearchFilters(categories = setOfNotNull(initialCategory), cardOffersOnly = initialCardsOnly), recent = search.recent.value, trending = TRENDING)
     )
     val state: StateFlow<SearchState> = _state.asStateFlow()
     private var job: Job? = null
@@ -213,7 +221,17 @@ class SearchViewModel(
         scope.launch { search.recent.collect { r -> _state.update { it.copy(recent = r) } } }
         scope.launch { saved.saved.collect { s -> _state.update { it.withSaved(s.map { x -> x.offer.id }.toSet()) } } }
         scope.launch { catalog.catalog.collect { c -> _state.update { it.copy(products = c.products) } } }
+        scope.launch {
+            combine(catalog.catalog, prefs.prefs, ticker(60_000)) { c, p, _ -> trendingCardDeals(c, p.city) }.collect { t -> _state.update { it.copy(trendingCards = t) } }
+        }
         run(reset = true, immediate = true)
+    }
+
+    private fun trendingCardDeals(cat: Catalog, city: String): List<DealCard> {
+        val loc = location.current.value; val now = clock.now()
+        val live = cat.offers.filter { it.city == city && OfferRules.isPublic(it, now) }
+        val byId = live.associateBy { it.id }
+        return CardOffers.trending(live).mapNotNull { byId[it.id] }.map { DealCards.build(it, cat, loc, emptySet(), now) }
     }
 
     private fun SearchState.withSaved(ids: Set<String>) = copy(savedIds = ids, cards = cardsFor(hits, ids))

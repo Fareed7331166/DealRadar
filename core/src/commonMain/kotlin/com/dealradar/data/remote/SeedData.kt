@@ -73,6 +73,7 @@ object SeedData {
         Merchant("m_loft", "Home Loft", Category.Home, "Soft furnishings & tableware", false, 9, 40, null),
         Merchant("m_kulfa", "Kulfa Corner", Category.Food, "Falooda, kulfi & Lahori sweets", true, 10, 48, null),
         Merchant("m_wrap", "Wrap Republic", Category.Food, "Wraps, rolls & loaded fries", false, 11, 42, null),
+        Merchant("m_smash", "Smash House", Category.Food, "Smashed beef burgers & loaded fries", true, 2, 44, null),
         // Real restaurants (see bankSiteOffers): no rating, no phone, not verified. They have no branches here because the offer
         // lists the outlets the bank names and links to the bank's page, instead of giving a DealRadar code.
         Merchant("m_web_jade", "Jade Café", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 1, null, null),
@@ -99,6 +100,7 @@ object SeedData {
         Branch("b_arcade_pk", "m_arcade", "Packages Mall", "Walton", "Packages Mall, Walton Road", GeoPoint(31.4710, 74.3556), "12:00 – 00:00"),
         Branch("b_loft_g3", "m_loft", "Gulberg III", "Gulberg", "Tipu Sultan Road, Gulberg III", GeoPoint(31.5070, 74.3470), "11:00 – 21:00"),
         Branch("b_kulfa_fs", "m_kulfa", "Fort Road Food Street", "Walled City", "Fort Road Food Street", GeoPoint(31.5880, 74.3118), "16:00 – 01:00"),
+        Branch("b_smash_g3", "m_smash", "Gulberg III", "Gulberg", "Main Market, Gulberg III", GeoPoint(31.5128, 74.3441), "12:00 – 02:00"),
         Branch("b_wrap_gt", "m_wrap", "Garden Town", "Garden Town", "Sheikh Zayed Road area, Garden Town", GeoPoint(31.5030, 74.3190), "12:00 – 00:00"),
     )
 
@@ -170,6 +172,9 @@ object SeedData {
             "o_deal_quest" to Cards(listOf(c("Standard Chartered", 5, CardKind.Credit, maxOff = 8_000, minSpend = 100_000))),
             "o_deal_crisp" to Cards(listOf(c("Bank Al Habib", 10, CardKind.Credit, maxOff = 2_000))),
             "o_deal_stride" to Cards(listOf(c("Meezan Bank", 10, maxOff = 1_200), c("Faysal Bank", 10, CardKind.Credit, maxOff = 1_200))),
+            "o_slice_combo" to Cards(listOf(c("Standard Chartered", 15, CardKind.Credit, maxOff = 500), c("UBL", 10, maxOff = 400))),
+            "o_smash_double" to Cards(listOf(c("Bank Alfalah", 12, maxOff = 700), c("HBL", 10, CardKind.Debit, maxOff = 600))),
+            "o_brew_bogo" to Cards(listOf(c("Askari Bank", 10, CardKind.Debit, maxOff = 300))),
             // the whole offer is for these cards only
             "o_slice_brunch" to Cards(listOf(c("Bank Alfalah", 20, CardKind.Credit, maxOff = 2_000), c("Faysal Bank", 20, maxOff = 2_000)), only = true,
                 title = "20% off Sunday brunch buffet with selected bank cards"),
@@ -209,8 +214,14 @@ object SeedData {
                 Discount.Percent(25), 600, 450, 4.2, 20, ED, V, 254, "icecream", 10, listOf("kulfa", "falooda", "dessert", "sweets"),
                 listOf("Valid after 6 pm", "Dine-in only")),
             o(now, "o_wrap_free", "m_wrap", listOf("b_wrap_gt"), Category.Food, "Free loaded fries with any 2 wraps", "Peri-peri or cheese",
-                Discount.FreeItem("Loaded fries"), null, null, 70.0, 240, MS, P, 76, "wrap", 11, listOf("wrap", "fries", "lunch"),
+                Discount.FreeItem("Loaded fries"), null, null, 70.0, 240, MS, P, 76, "fries", 11, listOf("wrap", "fries", "lunch"),
                 listOf("Dine-in and takeaway", "While stocks last")),
+            o(now, "o_smash_double", "m_smash", listOf("b_smash_g3"), Category.Food, "Double smash burger + fries for Rs 1,299", "Two beef patties, cheese, house sauce",
+                Discount.FixedPrice(Money.rupees(1299)), 1850, 1299, 41.0, 18, MS, V, 233, "burger", 2, listOf("burger", "smash", "fries", "combo", "dinner"),
+                listOf("Dine-in and takeaway", "Fries are regular size", noMix)),
+            o(now, "o_smash_zinger", "m_smash", listOf("b_smash_g3"), Category.Food, "Buy 1 Get 1 Zinger burger", "Crispy chicken, spicy mayo",
+                Discount.BuyGet(1, 1), null, null, 60.0, 50, MS, V, 141, "burger", 2, listOf("burger", "zinger", "chicken", "lunch"),
+                listOf("Monday to Wednesday", "The free burger is the lower-priced one")),
             // ---- Cafe
             o(now, "o_brew_bogo", "m_brew", listOf("b_brew_dha", "b_brew_mt"), Category.Cafe, "Buy 1 Get 1 on all lattes", "Hot or iced · any size",
                 Discount.BuyGet(1, 1), null, null, 5.1, 9, MS, V, 301, "coffee", 1, listOf("latte", "coffee", "cafe", "morning"),
@@ -274,7 +285,7 @@ object SeedData {
                 Discount.FixedPrice(Money.rupees(1199)), 2000, 1199, 48.0, 600, MS, U, 52, "sofa", 9, listOf("cushion", "decor", "velvet"),
                 listOf("While stocks last", "No exchange on sale items")),
             o(now, "o_loft_dinner", "m_loft", listOf("b_loft_g3"), Category.Home, "Flat 25% off dinner sets", "Ceramic · 24 pieces",
-                Discount.Percent(25), 9500, 7125, 120.0, 1700, MS, U, 37, "plate", 9, listOf("dinner set", "ceramic", "tableware"),
+                Discount.Percent(25), 9500, 7125, 120.0, 1700, MS, U, 37, "sparkle", 9, listOf("dinner set", "ceramic", "tableware"),
                 listOf("Selected designs", "Free gift wrapping")),
 
             // ---- Merchant demo account (m_karahi): offers in every lifecycle state. Not public unless Active.
@@ -282,14 +293,14 @@ object SeedData {
                 Discount.Percent(25), 5200, 3900, 96.0, 10, MS, U, 0, "plate", 0, listOf("feast", "family"),
                 listOf(dineIn), state = OfferState.Draft, views = 0),
             o(now, "o_karahi_lunchbox", "m_karahi", listOf("b_karahi_g3"), Category.Food, "Office lunch box Rs 799", "Chicken karahi + rice + salad",
-                Discount.FixedPrice(Money.rupees(799)), 1100, 799, 70.0, 20, MS, P, 0, "bread", 0, listOf("lunch", "office"),
+                Discount.FixedPrice(Money.rupees(799)), 1100, 799, 70.0, 20, MS, P, 0, "plate", 0, listOf("lunch", "office"),
                 listOf("Weekdays 12–3 pm", "Min. 3 boxes"), state = OfferState.Submitted, views = 0),
             o(now, "o_karahi_midnight", "m_karahi", listOf("b_karahi_g3"), Category.Food, "Midnight special: 70% off karahi", "After 12 am",
                 Discount.Percent(70), null, null, 70.0, 20, MS, U, 0, "flame", 0, listOf("midnight"),
                 listOf(dineIn), state = OfferState.ChangesRequested, views = 0,
                 note = "Discounts of 50% or more need a reference price so customers can verify the claim."),
             o(now, "o_karahi_paused", "m_karahi", listOf("b_karahi_dha"), Category.Food, "Free kheer with any karahi", "Seasonal",
-                Discount.FreeItem("Kheer"), null, null, 100.0, 200, MS, V, 85, "icecream", 0, listOf("kheer"),
+                Discount.FreeItem("Kheer"), null, null, 100.0, 200, MS, V, 85, "flame", 0, listOf("kheer"),
                 listOf("Dine-in only"), state = OfferState.Paused),
             o(now, "o_karahi_ended", "m_karahi", listOf("b_karahi_g3"), Category.Food, "Ramadan-style iftar deal", "Ended yesterday",
                 Discount.Percent(20), 2500, 2000, -26.0, 1800, MS, V, 330, "flame", 0, listOf("iftar"),
@@ -309,7 +320,7 @@ object SeedData {
                 Discount.Percent(15), 10587, 8999, 72.0, 60, PF, P, 64, "headphones", 6, listOf("speaker", "bluetooth", "boombox"),
                 listOf("Colour while stocks last"), productId = "p_boom"),
             o(now, "o_deal_crisp", "m_loft", listOf("b_loft_g3"), Category.Home, "CrispAir Air Fryer 5L: 18% off", "Rs 17,999 at the shop · compare with online sellers",
-                Discount.Percent(18), 21950, 17999, 96.0, 120, MS, V, 142, "flame", 9, listOf("air fryer", "kitchen", "crispair"),
+                Discount.Percent(18), 21950, 17999, 96.0, 120, MS, V, 142, "bolt", 9, listOf("air fryer", "kitchen", "crispair"),
                 listOf("1-year brand warranty", "While stocks last"), productId = "p_crisp"),
             o(now, "o_deal_stride", "m_threads", listOf("b_threads_lib", "b_threads_emp"), Category.Fashion, "Stride Cloud Sneakers: 20% off", "Rs 12,999 at the shop · compare with online sellers",
                 Discount.Percent(20), 16249, 12999, 120.0, 200, MS, V, 188, "shirt", 3, listOf("sneakers", "shoes", "stride"),
@@ -342,7 +353,7 @@ object SeedData {
                 Discount.Percent(20), 6249, 4999, 48.0, 60, PF, V, 54, "laptop", 6, listOf("keyboard", "wireless", "keyforge"),
                 listOf("While stocks last"), productId = "p_keyforge"),
             o(now, "o_deal_volt", "m_loft", listOf("b_loft_g3"), Category.Home, "VoltBrew Electric Kettle: 15% off", "Rs 5,499 at the shop · compare with online sellers",
-                Discount.Percent(15), 6469, 5499, 100.0, 120, MS, V, 71, "flame", 9, listOf("kettle", "kitchen", "voltbrew"),
+                Discount.Percent(15), 6469, 5499, 100.0, 120, MS, V, 71, "bolt", 9, listOf("kettle", "kitchen", "voltbrew"),
                 listOf("1-year brand warranty"), productId = "p_volt"),
             o(now, "o_deal_airpure", "m_loft", listOf("b_loft_g3"), Category.Home, "AirPure Room Purifier: 12% off", "Rs 21,999 at the shop · compare with online sellers",
                 Discount.Percent(12), 24999, 21999, 110.0, 120, MS, V, 66, "leaf", 9, listOf("air purifier", "airpure", "smog", "home"),
@@ -413,11 +424,11 @@ object SeedData {
         fun rs(n: Long) = if (n >= 1000) "${n / 1000},${(n % 1000).toString().padStart(3, '0')}" else "$n"
         fun offer(
             id: String, merchant: String, slug: String, name: String, percent: Int, cap: Long, until: String, endsAt: String,
-            outlets: String, palette: Int, extra: List<String> = emptyList(),
+            outlets: String, palette: Int, extra: List<String> = emptyList(), glyph: String = "plate",
         ): Offer = o(
             now, id, merchant, emptyList(), Category.Food, "$percent% off at $name with a Bank AL Habib Platinum debit card",
             "Up to Rs ${rs(cap)} off · until $until", Discount.Percent(percent), null, null, 0.0, 0,
-            SourceType.WebPage, VerificationStatus.Unverified, 0, "plate", palette,
+            SourceType.WebPage, VerificationStatus.Unverified, 0, glyph, palette,
             listOf("dining", "restaurant", "bank al habib", "platinum", "debit card"),
             listOf("$card only", "The bank takes off at most Rs ${rs(cap)}", "Valid until $until", outlets) + extra +
                 "Set by the bank, which may change or withdraw it. DealRadar has not checked it with the bank or the restaurant.",
@@ -430,7 +441,7 @@ object SeedData {
             offer("o_bank_chinatown", "m_web_chinatown", "chinatown", "Chinatown", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
                 "Outlets the bank lists in Lahore: Packages Mall (Shop 1021, first floor, Walton Road), Emporium Mall (Abdul Haque Road, Johar Town) and an address in Gulberg III", 4),
             offer("o_bank_barbq", "m_web_barbq", "bar_bq_tonight", "Bar BQ Tonight", 15, 1_500, "31 January 2027", "2027-01-31T18:59:00Z",
-                "Outlet the bank lists in Lahore: Emporium Mall, Johar Town. Its page may name others", 6),
+                "Outlet the bank lists in Lahore: Emporium Mall, Johar Town. Its page may name others", 6, glyph = "flame"),
             offer("o_bank_marcopolo", "m_web_marcopolo", "marco_polo", "Marco Polo", 30, 3_000, "31 May 2027", "2027-05-31T18:59:00Z",
                 "Pearl-Continental Lahore (the bank's page says Pearl-Continental hotels only)", 9,
                 extra = listOf("Card-machine (POS) payments only", "At most four transactions a calendar month, and not with other promotions")),

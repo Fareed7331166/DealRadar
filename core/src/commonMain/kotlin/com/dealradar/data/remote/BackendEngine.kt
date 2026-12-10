@@ -1,6 +1,7 @@
 package com.dealradar.data.remote
 
 import com.dealradar.domain.logic.Fmt
+import com.dealradar.art.FoodArt
 import com.dealradar.domain.logic.OfferRules
 import com.dealradar.domain.logic.OfferValidator
 import com.dealradar.domain.logic.SearchDoc
@@ -32,6 +33,7 @@ import com.dealradar.domain.model.Discount
 import com.dealradar.domain.model.DiscountKind
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.Money
+import com.dealradar.domain.model.OfferArt
 import com.dealradar.domain.model.Offer
 import com.dealradar.domain.model.OfferDraftInput
 import com.dealradar.domain.model.toDraftInput
@@ -352,7 +354,7 @@ class BackendEngine(
             title = input.title.trim(), subtitle = input.subtitle.trim(), category = input.category, discount = discount,
             originalPrice = input.originalPriceRupees?.let(Money::rupees), offerPrice = input.offerPriceRupees?.let(Money::rupees),
             terms = OfferTerms(input.conditions.filter { it.isNotBlank() }, input.steps.filter { it.isNotBlank() }, input.minSpendRupees?.let(Money::rupees)),
-            branchIds = input.branchIds, startsAt = input.startsAt, expiresAt = input.expiresAt, art = input.art,
+            branchIds = input.branchIds, startsAt = input.startsAt, expiresAt = input.expiresAt, art = artFor(input),
             cardOffers = input.cardOffers, cardOnly = input.cardOnly && input.cardOffers.isNotEmpty(),
             tags = (input.title.lowercase().split(' ').filter { it.length > 3 } + merchant.name.lowercase()).take(6),
             // Editing anything live pulls it back to Draft: a merchant can't swap terms under an approved listing.
@@ -360,6 +362,18 @@ class BackendEngine(
         )
         if (existingIdx >= 0) s.offers[existingIdx] = offer else s.offers.add(0, offer)
         return offer
+    }
+
+    /**
+     * The picture for a food or café offer whose merchant left the default icon ("tag"): a pizza, a burger, a cup of coffee ...
+     * judged by what the offer says. A glyph the merchant chose is never changed, and neither is any other category.
+     */
+    private fun artFor(input: OfferDraftInput): OfferArt {
+        val art = input.art
+        if (art.glyph != "tag" && art.glyph.isNotBlank()) return art
+        if (input.category != Category.Food && input.category != Category.Cafe) return art
+        val picked = FoodArt.suggest(input.title + " " + input.subtitle) ?: return art
+        return art.copy(glyph = picked)
     }
 
     /** A suspended merchant can't put anything new in front of shoppers. It still signs in, and can see and edit its offers. */

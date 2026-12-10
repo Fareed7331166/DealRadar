@@ -12,7 +12,7 @@ sealed interface Route {
     data object Onboarding : Route
     data class OfferDetail(val offerId: String) : Route
     data class Compare(val productId: String, val variantId: String? = null) : Route
-    data class Search(val query: String = "", val category: com.dealradar.domain.model.Category? = null) : Route
+    data class Search(val query: String = "", val category: com.dealradar.domain.model.Category? = null, val cardsOnly: Boolean = false) : Route
     data object Alerts : Route
     data object Deck : Route
     data class Pass(val redemptionId: String) : Route

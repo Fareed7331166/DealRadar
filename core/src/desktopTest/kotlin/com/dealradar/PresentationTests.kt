@@ -94,7 +94,7 @@ class PresentationTests {
 
     @Test fun searchCorrectsTyposPagesAndFallsBackOffline() = runTest(timeout = limit) {
         val env = Env(); env.sync()
-        val vm = env.vm<SearchViewModel>(backgroundScope, "", null)
+        val vm = env.vm<SearchViewModel>(backgroundScope, "", null, false)
         val browse = vm.state.first { it.searched }
         assertTrue(browse.isBrowsing && browse.hits.size <= SearchViewModel.PAGE)
         assertTrue(browse.hasMore, "the seeded catalogue spans more than one page")
@@ -308,6 +308,35 @@ class PresentationTests {
         assertTrue(env.get<WatchlistRepository>().items.value.isEmpty())
         assertNull(env.get<AuthRepository>().session.value)
         assertEquals(com.dealradar.domain.model.UserPrefs(), env.get<PrefsRepository>().value)
+    }
+
+    @Test fun homeHasACardDiscountsRowWithTheCardsThePersonHoldsFirst() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        val plain = env.vm<HomeViewModel>(backgroundScope).state.first { it.forYou.isNotEmpty() }
+        assertTrue(plain.cardDeals.isNotEmpty(), "the sample has card discounts")
+        assertTrue(plain.cardDeals.size <= com.dealradar.domain.logic.CardOffers.SHOWCASE)
+        assertTrue(plain.cardDeals.all { com.dealradar.domain.logic.CardOffers.hasCard(it.offer) && OfferRules.isPublic(it.offer, env.now) }, "live deals with a card discount, nothing else")
+        assertEquals(plain.cardDeals.map { it.id }.distinct().size, plain.cardDeals.size)
+        // hold a card from a bank that has a smaller discount than the best one on offer: its deals move to the front
+        val best = plain.cardDeals.first().offer.cardOffers.maxOf { it.percent }
+        val mine = plain.cardDeals.map { it.offer }.flatMap { it.cardOffers }.filter { it.percent < best }.map { it.bank }.first { b -> plain.cardDeals.first().offer.cardOffers.none { it.bank == b } }
+        env.get<PrefsRepository>().update { it.copy(myBanks = setOf(mine)) }
+        val after = env.vm<HomeViewModel>(backgroundScope).state.first { it.cardDeals.isNotEmpty() }
+        assertTrue(after.cardDeals.first().offer.cardOffers.any { it.bank == mine }, "a deal for the held bank comes first")
+    }
+
+    @Test fun trendingCardDealsAreUnderTheTrendingSearchesAndTheCardFilterCanBeOpenedFromHome() = runTest(timeout = limit) {
+        val env = Env(); env.sync()
+        val vm = env.vm<SearchViewModel>(backgroundScope, "", null, false)
+        val s = vm.state.first { it.searched && it.trendingCards.isNotEmpty() }
+        assertTrue(s.trendingCards.all { com.dealradar.domain.logic.CardOffers.hasCard(it.offer) && OfferRules.isPublic(it.offer, env.now) })
+        assertEquals(s.trendingCards.map { it.offer.saves }, s.trendingCards.map { it.offer.saves }.sortedDescending(), "most saved first")
+        assertTrue(s.isBrowsing, "they sit on the page you see before you search")
+
+        val cards = env.vm<SearchViewModel>(backgroundScope, "", null, true).state.first { it.searched && !it.loading }
+        assertTrue(cards.filters.cardOffersOnly, "\"See all\" on Home opens the card filter")
+        assertTrue(cards.hits.isNotEmpty() && cards.hits.all { com.dealradar.domain.logic.CardOffers.hasCard(it.offer) })
+        assertFalse(cards.isBrowsing)
     }
 
     @Test fun theBanksAPersonHoldsCardsFromAreKeptAndCanBeTakenOffAgain() = runTest(timeout = limit) {
