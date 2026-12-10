@@ -50,6 +50,8 @@ fun main(args: Array<String>) {
 
     // One-off command: put the sample catalogue into the (empty) database and stop. No server, no Cloud Run needed.
     if (args.firstOrNull() == "seed-demo") exitProcess(seedDemo(db, config.projectId, emulated))
+    // One-off command: add made-up sample boosts (ads) to a database that already holds the sample catalogue, and stop.
+    if (args.firstOrNull() == "seed-demo-ads") exitProcess(seedDemoAds(db, config.projectId, emulated))
 
     val engine = BackendEngine(
         clock = { Clock.System.now() }, seed = SeedData.empty(), config = config.engineConfig(),
@@ -76,6 +78,36 @@ fun main(args: Array<String>) {
     })
     log.info("DealRadar server for project {} listening on port {}{}", config.projectId, config.port, if (emulated) " (using Firebase emulators)" else "")
     server.start(wait = true)
+}
+
+/**
+ * `seed-demo-ads`: exit code 0 = written, 2 = the database already holds ads or wallet entries (nothing written),
+ * 3 = it holds none of the sample offers (run `seed-demo` first), 1 = it could not be reached.
+ */
+private fun seedDemoAds(db: com.google.cloud.firestore.Firestore, projectId: String, emulated: Boolean): Int = try {
+    val where = "project $projectId" + if (emulated) " (Firebase emulator)" else ""
+    println("Putting the sample ads into Firestore, $where ...")
+    when (val r = runBlocking { DemoSeeding.seedAds(FirestoreDocStore(db)) }) {
+        is DemoSeeding.AdsOutcome.Seeded -> {
+            println("Done: ${r.campaigns} sample campaigns from ${r.merchants} merchants (${r.documents} documents)" + if (r.skipped > 0) ", ${r.skipped} left out because their offer is not in your database." else ".")
+            println("These are MADE-UP: Rs ${"%,d".format(r.cashCredited.minor / 100)} of pretend wallet money. In the Ad revenue screen it shows as cash collected, and views and taps")
+            println("bill against it as earned revenue. Use this on a staging project only. To remove it before real merchants pay, delete the")
+            println("collections ${EngineDocs.AD_COLLECTIONS.joinToString(", ")} in the Firebase console, then restart the server.")
+            println("The server loads Firestore when it starts: restart it (or deploy it) to see the ads in the app.")
+            0
+        }
+        is DemoSeeding.AdsOutcome.AdsExist -> {
+            println("Nothing written: Firestore already holds ${r.documents} ad or wallet documents, and this command never mixes with real ads or money.")
+            2
+        }
+        is DemoSeeding.AdsOutcome.NoCatalogue -> {
+            println("Nothing written: Firestore has none of the sample offers (${r.offersInDatabase} offers in all). Run the catalogue command first: ./gradlew :server:run --args=seed-demo")
+            3
+        }
+    }
+} catch (e: Exception) {
+    System.err.println("Could not reach Firestore: ${e.message}")
+    1
 }
 
 /** `seed-demo`: exit code 0 = written, 2 = the database already has catalogue data (nothing written), 1 = it could not be reached. */
