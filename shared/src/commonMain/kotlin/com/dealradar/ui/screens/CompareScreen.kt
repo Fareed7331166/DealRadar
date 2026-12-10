@@ -49,9 +49,11 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.Freshness
 import com.dealradar.domain.logic.FreshnessLevel
 import com.dealradar.domain.logic.PriceInsight
+import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.ItemCondition
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.SellerPrice
+import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.CompareState
 import com.dealradar.presentation.CompareViewModel
 import com.dealradar.presentation.Navigator
@@ -86,22 +88,24 @@ fun CompareScreen(productId: String, variantId: String?) {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow(30_000)
+    // Two strips share one view-model so they never show the same ad.
+    val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
 
     Column(Modifier.fillMaxSize()) {
         DrTopBar(s.product?.name ?: tr("Compare prices"), { nav.back() })
-        if (s.product != null) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp))
+        if (s.product != null) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), slot = 0, vm = bannerVm)
         when {
             s.error != null && s.product == null -> ErrorState(s.error!!, vm::load)
             s.product == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Skeleton(Modifier.fillMaxWidth().height(110.dp), RoundedCornerShape(24.dp)); Skeleton(Modifier.fillMaxWidth().height(200.dp), RoundedCornerShape(24.dp))
             }
-            else -> CompareBody(s, vm, now)
+            else -> CompareBody(s, vm, now, bannerVm)
         }
     }
 }
 
 @Composable
-private fun CompareBody(s: CompareState, vm: CompareViewModel, now: Instant) {
+private fun CompareBody(s: CompareState, vm: CompareViewModel, now: Instant, bannerVm: AdsViewModel) {
     val product = s.product!!
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Sp.l, end = Sp.l, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (s.fromCache) item { Banner(tr("You're offline: these prices were saved earlier and may be out of date."), tone = Tone.Warn, icon = Icons.Rounded.WifiOff) }
@@ -156,6 +160,8 @@ private fun CompareBody(s: CompareState, vm: CompareViewModel, now: Instant) {
                 style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint,
             )
         }
+        // Below the seller list, never between price rows: the ranking must stay unbroken.
+        item(key = "banner-ad-2") { BannerAd(slot = 1, vm = bannerVm) }
     }
 }
 

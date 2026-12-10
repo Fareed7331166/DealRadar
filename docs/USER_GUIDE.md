@@ -41,14 +41,14 @@ Food offers show a **picture of the dish** (a pizza on a pizza deal, a burger on
 
 ## Ads
 
-Some deals are paid promotions. They appear in their own spots on Home and after the 3rd and 11th result in search, always marked **Ad**
+Some deals are paid promotions. They appear in their own spots on Home (up to four) and after the 3rd, 8th, 13th and 18th result in search, always marked **Ad**
 with "Sponsored by {merchant}". They show the same Radar Score as any deal and never change how other deals are ranked. Tap **⋮ → Why this
 ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this device). Ads are chosen from your city, your search words and the
 category filters only. An ad that fails to load is simply absent.
 
-Offer detail, Radar, Saved (saved and watching), Alerts, Compare and Me also carry a **small one-line strip** with the same **Ad** label,
-the merchant's name and the same ⋮ menu. It never advertises the offer you are looking at, and there is none on the codes tab, the Deal
-Deck, your pass, sign-in, or any merchant or admin screen.
+Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Compare, Me and the Deal Deck also carry **small one-line strips** (two on most of them) with the same **Ad** label,
+the merchant's name and the same ⋮ menu. Two strips on one screen never show the same ad. A strip never advertises the offer you are looking at, and there is none on the codes tab,
+your pass, sign-in, or any merchant or admin screen.
 
 ## Offer detail
 
@@ -192,7 +192,7 @@ Every form lists all its problems at once and saves nothing until it is valid. I
 A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves differently from the demo. None of this has been run on a device.
 
 - **Sign-in sends a real SMS code** (Firebase checks it). `123456` does not work, and there are no demo merchant or admin buttons, no demo banner and no developer tools.
-- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again.
+- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again. A number is one role at a time: an admin cannot use the merchant screens, and a merchant cannot use the team's, so someone who is both needs two numbers. A merchant sees only its own business. The full table of who may do what is in [PRODUCT_RULES.md](PRODUCT_RULES.md) §18.
 - **Merchants cannot top up their own ad balance.** The ad-balance screen explains how to pay (bank transfer, Raast, JazzCash or Easypaisa) and to send the payment reference to DealRadar support. Once the money arrives, an admin adds it.
 - **Admins** get a *DealRadar team* card in **Me**: *Admin review queue*, *Merchants*, *Products* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
 - Reporting an offer needs a signed-in phone, and one phone counts once per offer.

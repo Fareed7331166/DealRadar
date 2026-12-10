@@ -30,13 +30,18 @@ discount, art and end time, so every claim in an ad is one that already passed r
 rejected, suspended) the boost ends and unspent budget goes back to the merchant's balance. An offer that is only paused or in
 re-review simply stops showing until it is live again.
 
-**Where it appears.** Home (at most 2 ads: one after "Hot for you", one before "Near you") and search results (at most 2: after
-the 3rd and the 11th organic result; never first; none if there are fewer than 3 results). Those are full cards. On other
-consumer screens a **small one-line strip** (the `Banner` placement) shows one ad: Offer detail, Radar, Saved (saved and watching tabs), Alerts, Compare and Me. It is not shown on the codes tab,
-the Deal Deck, the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
+**Where it appears.** Home (at most 4 ads: after the "Card discounts" row, after the collections, inside "Near you" after its third deal, and before the footer) and search results (at most 4:
+after the 3rd, 8th, 13th and 18th organic result; never first; none if there are fewer than 3 results). Those are full cards. On other
+consumer screens **small one-line strips** (the `Banner` placement) show ads, each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view), Saved (saved and watching tabs) and Me, and one on
+Explore's idle page and the Deal Deck (under the top bar, away from the swipe card and its buttons). They are not shown on the codes tab,
+the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
 screens where an ad is distracting, risky (a QR shown at a counter) or aimed at the wrong person (a merchant looking at their own
 dashboard). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip shows **Ad** and the merchant's name. Both have a ⋮
 menu (*Why this ad?* and *Hide this ad*), and cards show the same Radar Score every deal gets.
+
+**More spots do not mean more revenue by themselves.** Revenue needs merchants paying for boosts. The demo build seeds eight sample campaigns so the spots fill; the real
+server starts with none, so every spot stays empty until a merchant funds a boost. The per-device daily limits (6 views per campaign in the app, 12 on the server) cap how often one campaign repeats, so
+spreading ads over more screens raises how many different ads a shopper sees before the caps bite, not how often one is shown. Too many ads also costs retention; watch it before adding more.
 
 **What ads never do.** They never change organic order or any Radar Score; an offer already listed organically on the same screen
 is not also shown as an ad; there is at most one ad per merchant per response; nobody is billed for their own traffic.

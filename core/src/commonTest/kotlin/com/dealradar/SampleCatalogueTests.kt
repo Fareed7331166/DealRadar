@@ -26,8 +26,9 @@ class SampleCatalogueTests {
     private val variants = seed.products.flatMap { it.variants }
 
     @Test fun thereAreEnoughDifferentProductsToTryComparisonOn() {
-        assertTrue(seed.products.size >= 30, "at least thirty products")
+        assertTrue(seed.products.size >= 60, "at least sixty products")
         assertTrue(seed.products.map { it.category }.toSet().size >= 7, "across seven categories")
+        for (c in seed.products.map { it.category }.toSet()) assertTrue(seed.products.count { it.category == c } >= 4, "at least four products in $c, so a category is worth browsing")
         assertEquals(seed.products.size, seed.products.map { it.id }.toSet().size, "product ids are unique")
         assertEquals(variants.size, variants.map { it.id }.toSet().size, "variant ids are unique")
         assertTrue(seed.products.all { p -> p.variants.isNotEmpty() && p.variants.all { it.productId == p.id } }, "every variant belongs to its product")

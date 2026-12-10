@@ -63,8 +63,10 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.Geo
 import com.dealradar.domain.logic.OfferRules
 import com.dealradar.domain.logic.Visibility
+import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.Offer
 import com.dealradar.domain.model.ReportReason
+import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.BranchInfo
 import com.dealradar.presentation.DetailEffect
 import com.dealradar.presentation.DetailState
@@ -158,6 +160,10 @@ private fun DetailContent(offer: Offer, s: DetailState, now: Instant, vm: OfferD
     val total = (offer.expiresAt - offer.startsAt).inWholeSeconds.coerceAtLeast(1)
     val left = (offer.expiresAt - now).inWholeSeconds.coerceAtLeast(0)
 
+    // Two strips share one view-model so they never show the same ad; never an ad for this very offer or one already shown in "More like this".
+    val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
+    val shown = remember(offer.id, s.related) { setOf(offer.id) + s.related.map { it.id } }
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
             item {
@@ -236,6 +242,7 @@ private fun DetailContent(offer: Offer, s: DetailState, now: Instant, vm: OfferD
                     items(s.related, key = { it.id }) { c -> CompactDealCard(c, now, { nav.openOffer(c.id) }) }
                 }
             }
+            item(key = "banner-ad-1") { BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 16.dp), organic = shown, slot = 0, vm = bannerVm) }
             item {
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.padding(horizontal = Sp.l)) {
@@ -243,7 +250,7 @@ private fun DetailContent(offer: Offer, s: DetailState, now: Instant, vm: OfferD
                 }
             }
             // After the deal's own details and its report link, never above them or beside the "Get code" button. Never an ad for this very offer.
-            item(key = "banner-ad") { BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 12.dp), organic = setOf(offer.id)) }
+            item(key = "banner-ad-2") { BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 12.dp), organic = shown, slot = 1, vm = bannerVm) }
         }
 
         // floating top controls

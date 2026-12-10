@@ -110,13 +110,19 @@ fun AdSlot(ad: AdDecision, now: Instant, vm: AdsViewModel, whyContext: String, m
 /**
  * The small ad strip for consumer screens. Shows nothing while there is nothing to show (no ads, offline, all hidden or capped).
  * [organic] holds offers the screen already shows: an ad for one of those is skipped, never repeated.
+ *
+ * A long screen may carry two strips. They must share one [vm] (create it once with `koinVm<AdsViewModel>(AdPlacement.Banner)` and pass it
+ * to both) and take different [slot]s (0 for the first, 1 for the second): each strip then shows its own ad, so no ad appears twice on a
+ * screen, even after one is hidden.
  */
 @Composable
-fun BannerAd(modifier: Modifier = Modifier, organic: Set<String> = emptySet()) {
-    val vm = koinVm<AdsViewModel>(AdPlacement.Banner)
+fun BannerAd(
+    modifier: Modifier = Modifier, organic: Set<String> = emptySet(), slot: Int = 0,
+    vm: AdsViewModel = koinVm<AdsViewModel>(AdPlacement.Banner),
+) {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
-    val ad = s.visible(organic).firstOrNull() ?: return
+    val ad = s.visible(organic).getOrNull(slot) ?: return
     AdBanner(
         ad, whyContext = tr("It's a boosted deal in your city."),
         onShown = { vm.shown(ad) },

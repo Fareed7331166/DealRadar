@@ -34,7 +34,7 @@ in seconds. `:shared` is only UI and depends on `:core`. A different UI toolkit 
 ```
 presentation/   view-models + Navigator          (what a screen needs, as StateFlows)
 data/repo/      repositories                     (cache-first; own the StateFlows the UI observes)
-data/remote/    DealRadarApi, Ktor client, BackendEngine (the rules), ApiRouter (the URL table), AdServer, EngineSnapshot, Live (real-backend wiring), SeedData
+data/remote/    DealRadarApi, Ktor client, BackendEngine (the rules), ApiRouter (the URL table), AdServer, EngineSnapshot, Live (real-backend wiring), SeedData (+ SeedMoreProducts: thirty more products written as a table)
 data/local/     LocalStore (SQLDelight wrapper)
 domain/model/   serialisable models              (Offer, Product, Redemption, UserPrefs, …)
 domain/logic/   pure rules                       (visibility, score, search, alerts, validator, QR, …)
