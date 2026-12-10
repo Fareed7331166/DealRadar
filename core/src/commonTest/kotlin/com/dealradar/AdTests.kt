@@ -72,6 +72,35 @@ class AdRulesTests {
 
     // ---- placement -------------------------------------------------------------------------------------------------
 
+    @Test fun anAdFollowsEverySecondSectionAndTheyTakeTheScreensAdsInOrder() {
+        // sections are counted from 1; nothing after the first one, then one ad after the 2nd, 4th, 6th ...
+        val after = (1..12).associateWith { AdPolicy.adIndexAfterSection(it, max = 5) }
+        assertEquals(
+            mapOf(1 to null, 2 to 0, 3 to null, 4 to 1, 5 to null, 6 to 2, 7 to null, 8 to 3, 9 to null, 10 to 4, 11 to null, 12 to null),
+            after, "after every 2nd section, using the ads in order, and never more than the screen's limit",
+        )
+        assertEquals(null, AdPolicy.adIndexAfterSection(0, 5), "no sections, no ad")
+        assertEquals(null, AdPolicy.adIndexAfterSection(-2, 5))
+        assertEquals(null, AdPolicy.adIndexAfterSection(4, 1), "a limit of one ad is used up after the 2nd section")
+        assertEquals(0, AdPolicy.adIndexAfterSection(2, 1))
+        assertEquals(null, AdPolicy.adIndexAfterSection(2, 0), "a limit of zero means no ads")
+        // however many sections a screen has, the number of ads is sections / 2, capped by the limit, and no position repeats
+        for (n in 0..14) for (max in 0..6) {
+            val used = (1..n).mapNotNull { AdPolicy.adIndexAfterSection(it, max) }
+            assertEquals(minOf(n / AdPolicy.SECTIONS_PER_AD, max), used.size, "$n sections, limit $max")
+            assertEquals(used.indices.toList(), used, "positions are 0, 1, 2 ... with no gaps or repeats")
+        }
+        assertEquals(2, AdPolicy.SECTIONS_PER_AD)
+    }
+
+    @Test fun homeCanCarryAnAdForEverySecondOfItsTenSections() {
+        // Home's most sections: flash deals, hot for you, card discounts, price drops, five collections and near you
+        val homeSections = 1 + 1 + 1 + 1 + 5 + 1
+        val ads = (1..homeSections).mapNotNull { AdPolicy.adIndexAfterSection(it, AdPolicy.HOME_MAX) }
+        assertEquals(homeSections / AdPolicy.SECTIONS_PER_AD, ads.size)
+        assertEquals(AdPolicy.HOME_MAX, ads.size, "the limit is just enough for a full Home, so none of its pairs of sections goes without an ad")
+    }
+
     @Test fun searchSlotsAreNeverFirstAndNeverInShortLists() {
         assertEquals(emptyList(), AdPolicy.searchSlots(0, 2))
         assertEquals(emptyList(), AdPolicy.searchSlots(2, 2), "fewer than 3 results: no ads")

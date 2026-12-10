@@ -41,7 +41,7 @@ Food offers show a **picture of the dish** (a pizza on a pizza deal, a burger on
 
 ## Ads
 
-Some deals are paid promotions. They appear in their own spots on Home (up to four) and after the 3rd, 8th, 13th and 18th result in search, always marked **Ad**
+Some deals are paid promotions. They appear in their own spots on Home (one after every second section, up to five) and after the 3rd, 8th, 13th and 18th result in search, always marked **Ad**
 with "Sponsored by {merchant}". They show the same Radar Score as any deal and never change how other deals are ranked. Tap **⋮ → Why this
 ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this device). Ads are chosen from your city, your search words and the
 category filters only. An ad that fails to load is simply absent.
