@@ -20,3 +20,8 @@ hs_err_pid*.log
 
 # Firebase emulator logs
 *-debug.log
+
+# Firebase / Google service-account keys: these are secrets (they can write to your database). Keep them outside the repo.
+*-firebase-adminsdk-*.json
+service-account*.json
+serviceAccount*.json

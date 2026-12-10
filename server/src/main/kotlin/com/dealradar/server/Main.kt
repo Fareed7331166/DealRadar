@@ -2,7 +2,7 @@ package com.dealradar.server
 
 import com.dealradar.data.remote.BackendEngine
 import com.dealradar.data.remote.EngineConfig
-import com.dealradar.data.remote.EngineSnapshot
+import com.dealradar.data.remote.EngineDocs
 import com.dealradar.data.remote.SeedData
 import com.google.auth.oauth2.AccessToken
 import com.google.auth.oauth2.GoogleCredentials
@@ -18,21 +18,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Clock
 import org.slf4j.LoggerFactory
+import kotlin.system.exitProcess
 import java.util.Date
 import kotlin.random.asKotlinRandom
 
 private val log = LoggerFactory.getLogger("com.dealradar.server.Main")
 
-/** The sample Lahore data as a snapshot, for first-time staging setups (`SEED_DEMO_DATA=true`). Never includes campaigns or wallet money. */
-private fun demoSnapshot(): EngineSnapshot =
-    BackendEngine({ Clock.System.now() }, SeedData.build(Clock.System.now()), EngineConfig.Production, ::randomId).snapshot()
-
-fun main() {
+fun main(args: Array<String>) {
     val config = ServerConfig.fromEnv()
     val emulated = System.getenv("FIRESTORE_EMULATOR_HOST") != null || System.getenv("FIREBASE_AUTH_EMULATOR_HOST") != null
     val credentials = if (emulated) GoogleCredentials.create(AccessToken("emulator", Date(Long.MAX_VALUE))) else GoogleCredentials.getApplicationDefault()
     val app = FirebaseApp.initializeApp(FirebaseOptions.builder().setProjectId(config.projectId).setCredentials(credentials).build())
     val db = FirestoreClient.getFirestore(app)
+
+    // One-off command: put the sample catalogue into the (empty) database and stop. No server, no Cloud Run needed.
+    if (args.firstOrNull() == "seed-demo") exitProcess(seedDemo(db, config.projectId, emulated))
 
     val engine = BackendEngine(
         clock = { Clock.System.now() }, seed = SeedData.empty(), config = config.engineConfig(),
@@ -40,7 +40,7 @@ fun main() {
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val persistent = PersistentEngine(engine, FirestoreDocStore(db), config.flushIntervalMs)
-    runBlocking { persistent.start(scope, seed = if (config.seedDemoData) ::demoSnapshot else null) }
+    runBlocking { persistent.start(scope, seed = if (config.seedDemoData) DemoSeeding::snapshot else null) }
 
     val users = ResolvedUsers(
         FirestoreUserDirectory(db), config.adminPhones,
@@ -59,4 +59,27 @@ fun main() {
     })
     log.info("DealRadar server for project {} listening on port {}{}", config.projectId, config.port, if (emulated) " (using Firebase emulators)" else "")
     server.start(wait = true)
+}
+
+/** `seed-demo`: exit code 0 = written, 2 = the database already has catalogue data (nothing written), 1 = it could not be reached. */
+private fun seedDemo(db: com.google.cloud.firestore.Firestore, projectId: String, emulated: Boolean): Int = try {
+    val where = "project $projectId" + if (emulated) " (Firebase emulator)" else ""
+    println("Putting the sample catalogue into Firestore, $where ...")
+    when (val r = runBlocking { DemoSeeding.seed(FirestoreDocStore(db)) }) {
+        is DemoSeeding.Outcome.Seeded -> {
+            println("Done: wrote ${r.total} documents.")
+            r.perCollection.forEach { (c, n) -> println("  %-14s %d".format(c, n)) }
+            println("Open the Firebase console -> Firestore Database to see them. Start the server (without SEED_DEMO_DATA) to serve them.")
+            0
+        }
+        is DemoSeeding.Outcome.NotEmpty -> {
+            println("Nothing written: Firestore already holds ${r.documents} catalogue documents, and this command never overwrites or mixes with existing data.")
+            println("To start over, delete these collections in the Firebase console, then run it again: ${EngineDocs.collections.joinToString(", ")}.")
+            2
+        }
+    }
+} catch (e: Exception) {
+    System.err.println("Could not reach Firestore: ${e.message}")
+    System.err.println("Check FIREBASE_PROJECT_ID, that the Firestore database exists (Firebase console -> Firestore Database -> Create database), and that GOOGLE_APPLICATION_CREDENTIALS points at a service-account key for this project.")
+    1
 }

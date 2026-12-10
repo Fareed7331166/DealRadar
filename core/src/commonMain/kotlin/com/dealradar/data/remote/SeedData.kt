@@ -313,7 +313,108 @@ object SeedData {
             sp("v_aero_i7", "TechNest · Emporium", SellerKind.LocalShop, 229999, null, ItemCondition.New, "1 yr official", true, 300, SourceType.PartnerFeed, branch = "b_tech_emp"),
             sp("v_aero_i7", "MegaMart Online", SellerKind.OnlineStore, 226500, 500, ItemCondition.New, "1 yr official", true, 35, SourceType.AffiliateApi, url = "https://example.com/aff/megamart"),
         )
-        return listOf(nova, pods, aero) to prices
+
+        // More everyday things to compare, so the sample catalogue is not just three gadgets. Brands, shops' prices and stock are made up.
+        val vista = Product("p_vista", "Vista Smart TV", "Vista", Category.Electronics, listOf(
+            variant("p_vista", "v_vista_43", "Vista 43\" Full HD Smart TV", "Screen" to "43 inch", "Resolution" to "Full HD"),
+            variant("p_vista", "v_vista_50", "Vista 50\" 4K Smart TV", "Screen" to "50 inch", "Resolution" to "4K"),
+        ), OfferArt(2, "bolt"))
+        val pulse = Product("p_pulse", "Pulse Watch S2", "Pulse", Category.Electronics, listOf(
+            variant("p_pulse", "v_pulse_41_black", "Pulse Watch S2 41mm Black", "Size" to "41 mm", "Colour" to "Black"),
+            variant("p_pulse", "v_pulse_45_silver", "Pulse Watch S2 45mm Silver", "Size" to "45 mm", "Colour" to "Silver"),
+        ), OfferArt(3, "bolt"))
+        val charge = Product("p_charge", "ChargeMax 20000 Power Bank", "ChargeMax", Category.Electronics, listOf(
+            variant("p_charge", "v_charge_black", "ChargeMax 20000mAh Black", "Capacity" to "20000 mAh", "Colour" to "Black"),
+            variant("p_charge", "v_charge_white", "ChargeMax 20000mAh White", "Capacity" to "20000 mAh", "Colour" to "White"),
+        ), OfferArt(4, "bolt"))
+        val boom = Product("p_boom", "BoomBox Mini Speaker", "BoomBox", Category.Electronics, listOf(
+            variant("p_boom", "v_boom_black", "BoomBox Mini Black", "Colour" to "Black"),
+            variant("p_boom", "v_boom_red", "BoomBox Mini Red", "Colour" to "Red"),
+        ), OfferArt(5, "headphones"))
+        val crisp = Product("p_crisp", "CrispAir Air Fryer", "CrispAir", Category.Home, listOf(
+            variant("p_crisp", "v_crisp_5l", "CrispAir Air Fryer 5L Black", "Capacity" to "5 L", "Colour" to "Black"),
+            variant("p_crisp", "v_crisp_7l", "CrispAir Air Fryer 7L Black", "Capacity" to "7 L", "Colour" to "Black"),
+        ), OfferArt(9, "flame"))
+        val stride = Product("p_stride", "Stride Cloud Sneakers", "Stride", Category.Fashion, listOf(
+            variant("p_stride", "v_stride_42_white", "Stride Cloud Sneakers 42 White", "Size" to "42", "Colour" to "White"),
+            variant("p_stride", "v_stride_43_white", "Stride Cloud Sneakers 43 White", "Size" to "43", "Colour" to "White"),
+            variant("p_stride", "v_stride_42_black", "Stride Cloud Sneakers 42 Black", "Size" to "42", "Colour" to "Black"),
+        ), OfferArt(7, "shirt"))
+        val sela = Product("p_sela", "Sela Basmati Rice", "Sela", Category.Grocery, listOf(
+            variant("p_sela", "v_sela_5kg", "Sela Basmati Rice 5 kg", "Pack" to "5 kg"),
+            variant("p_sela", "v_sela_10kg", "Sela Basmati Rice 10 kg", "Pack" to "10 kg"),
+        ), OfferArt(10, "bag"))
+        val gold = Product("p_gold", "GoldDrop Cooking Oil", "GoldDrop", Category.Grocery, listOf(
+            variant("p_gold", "v_gold_5l", "GoldDrop Cooking Oil 5 L", "Pack" to "5 L"),
+            variant("p_gold", "v_gold_3l", "GoldDrop Cooking Oil 3 L", "Pack" to "3 L"),
+        ), OfferArt(11, "bottle"))
+        val flex = Product("p_flex", "FlexMat Yoga Mat", "FlexMat", Category.Fitness, listOf(
+            variant("p_flex", "v_flex_6mm_purple", "FlexMat Yoga Mat 6mm Purple", "Thickness" to "6 mm", "Colour" to "Purple"),
+            variant("p_flex", "v_flex_8mm_black", "FlexMat Yoga Mat 8mm Black", "Thickness" to "8 mm", "Colour" to "Black"),
+        ), OfferArt(8, "dumbbell"))
+
+        val mega = "https://example.com/aff/megamart"; val sphere = "https://example.com/aff/shopsphere"
+        val morePrices = listOf(
+            // Vista TV
+            sp("v_vista_43", "TechNest · Emporium", SellerKind.LocalShop, 58999, null, ItemCondition.New, "2 yr official", true, 90, SourceType.PartnerFeed, branch = "b_tech_emp"),
+            sp("v_vista_43", "MegaMart Online", SellerKind.OnlineStore, 56500, 1500, ItemCondition.New, "2 yr official", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_vista_43", "ShopSphere Marketplace", SellerKind.Marketplace, 54999, 0, ItemCondition.New, "1 yr seller", true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_vista_50", "TechNest · Emporium", SellerKind.LocalShop, 94999, null, ItemCondition.New, "2 yr official", true, 90, SourceType.PartnerFeed, branch = "b_tech_emp"),
+            sp("v_vista_50", "MegaMart Online", SellerKind.OnlineStore, 92500, 1500, ItemCondition.New, "2 yr official", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_vista_50", "ShopSphere Marketplace", SellerKind.Marketplace, 89999, 0, ItemCondition.New, "1 yr seller", true, 140, SourceType.AffiliateApi, url = sphere),
+            // Pulse Watch
+            sp("v_pulse_41_black", "TechNest · Hafeez Centre", SellerKind.LocalShop, 31999, null, ItemCondition.New, "1 yr official", true, 20, SourceType.PartnerFeed, branch = "b_tech_hafeez"),
+            sp("v_pulse_41_black", "MegaMart Online", SellerKind.OnlineStore, 30500, 250, ItemCondition.New, "1 yr official", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_pulse_41_black", "ShopSphere Marketplace", SellerKind.Marketplace, 29499, 0, ItemCondition.New, "6 months seller", true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_pulse_41_black", "PriceHub Refurb", SellerKind.OnlineStore, 24500, 250, ItemCondition.Refurbished, "3 months", true, 55, SourceType.PartnerFeed),
+            sp("v_pulse_45_silver", "TechNest · Hafeez Centre", SellerKind.LocalShop, 34999, null, ItemCondition.New, "1 yr official", true, 20, SourceType.PartnerFeed, branch = "b_tech_hafeez"),
+            sp("v_pulse_45_silver", "MegaMart Online", SellerKind.OnlineStore, 33800, 250, ItemCondition.New, "1 yr official", true, 35, SourceType.AffiliateApi, url = mega),
+            // ChargeMax power bank
+            sp("v_charge_black", "TechNest · Hafeez Centre", SellerKind.LocalShop, 6499, null, ItemCondition.New, "6 months brand", true, 15, SourceType.PartnerFeed, branch = "b_tech_hafeez"),
+            sp("v_charge_black", "MegaMart Online", SellerKind.OnlineStore, 6200, 200, ItemCondition.New, "6 months brand", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_charge_black", "ShopSphere Marketplace", SellerKind.Marketplace, 5799, 0, ItemCondition.New, "No brand warranty", true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_charge_white", "TechNest · Hafeez Centre", SellerKind.LocalShop, 6499, null, ItemCondition.New, "6 months brand", true, 15, SourceType.PartnerFeed, branch = "b_tech_hafeez"),
+            sp("v_charge_white", "MegaMart Online", SellerKind.OnlineStore, 6300, 200, ItemCondition.New, "6 months brand", true, 35, SourceType.AffiliateApi, url = mega),
+            // BoomBox speaker
+            sp("v_boom_black", "TechNest · Emporium", SellerKind.LocalShop, 8999, null, ItemCondition.New, "1 yr brand", true, 60, SourceType.PartnerFeed, branch = "b_tech_emp"),
+            sp("v_boom_black", "MegaMart Online", SellerKind.OnlineStore, 8500, 200, ItemCondition.New, "1 yr brand", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_boom_black", "ShopSphere Marketplace", SellerKind.Marketplace, 7899, 0, ItemCondition.New, "No brand warranty", true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_boom_red", "MegaMart Online", SellerKind.OnlineStore, 8500, 200, ItemCondition.New, "1 yr brand", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_boom_red", "TechNest · Emporium", SellerKind.LocalShop, 8999, null, ItemCondition.New, "1 yr brand", false, 700, SourceType.PartnerFeed, branch = "b_tech_emp"),
+            // CrispAir air fryer
+            sp("v_crisp_5l", "Home Loft · Gulberg III", SellerKind.LocalShop, 17999, null, ItemCondition.New, "1 yr brand", true, 120, SourceType.MerchantSubmitted, branch = "b_loft_g3"),
+            sp("v_crisp_5l", "MegaMart Online", SellerKind.OnlineStore, 16999, 300, ItemCondition.New, "1 yr brand", true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_crisp_5l", "ShopSphere Marketplace", SellerKind.Marketplace, 15999, 0, ItemCondition.New, "6 months seller", true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_crisp_7l", "Home Loft · Gulberg III", SellerKind.LocalShop, 23999, null, ItemCondition.New, "1 yr brand", true, 120, SourceType.MerchantSubmitted, branch = "b_loft_g3"),
+            sp("v_crisp_7l", "MegaMart Online", SellerKind.OnlineStore, 22499, 300, ItemCondition.New, "1 yr brand", true, 35, SourceType.AffiliateApi, url = mega),
+            // Stride sneakers
+            sp("v_stride_42_white", "Gulberg Threads · Liberty Market", SellerKind.LocalShop, 12999, null, ItemCondition.New, null, true, 200, SourceType.MerchantSubmitted, branch = "b_threads_lib"),
+            sp("v_stride_42_white", "MegaMart Online", SellerKind.OnlineStore, 12499, 250, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_stride_42_white", "ShopSphere Marketplace", SellerKind.Marketplace, 11999, 0, ItemCondition.New, null, true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_stride_43_white", "Gulberg Threads · Liberty Market", SellerKind.LocalShop, 12999, null, ItemCondition.New, null, true, 200, SourceType.MerchantSubmitted, branch = "b_threads_lib"),
+            sp("v_stride_43_white", "MegaMart Online", SellerKind.OnlineStore, 12499, 250, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_stride_42_black", "Gulberg Threads · Emporium Mall", SellerKind.LocalShop, 12999, null, ItemCondition.New, null, true, 200, SourceType.MerchantSubmitted, branch = "b_threads_emp"),
+            sp("v_stride_42_black", "ShopSphere Marketplace", SellerKind.Marketplace, 11799, 0, ItemCondition.New, null, true, 140, SourceType.AffiliateApi, url = sphere),
+            // Sela rice
+            sp("v_sela_5kg", "FreshMart Express · DHA Phase 4", SellerKind.LocalShop, 2650, null, ItemCondition.New, null, true, 45, SourceType.MerchantSubmitted, branch = "b_fresh_dha"),
+            sp("v_sela_5kg", "MegaMart Online", SellerKind.OnlineStore, 2590, 199, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_sela_5kg", "ShopSphere Marketplace", SellerKind.Marketplace, 2499, 150, ItemCondition.New, null, true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_sela_10kg", "FreshMart Express · DHA Phase 4", SellerKind.LocalShop, 5150, null, ItemCondition.New, null, true, 45, SourceType.MerchantSubmitted, branch = "b_fresh_dha"),
+            sp("v_sela_10kg", "MegaMart Online", SellerKind.OnlineStore, 5050, 250, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            // GoldDrop oil
+            sp("v_gold_5l", "FreshMart Express · DHA Phase 4", SellerKind.LocalShop, 3699, null, ItemCondition.New, null, true, 45, SourceType.MerchantSubmitted, branch = "b_fresh_dha"),
+            sp("v_gold_5l", "MegaMart Online", SellerKind.OnlineStore, 3590, 199, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_gold_5l", "ShopSphere Marketplace", SellerKind.Marketplace, 3499, 150, ItemCondition.New, null, true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_gold_3l", "FreshMart Express · DHA Phase 4", SellerKind.LocalShop, 2299, null, ItemCondition.New, null, true, 45, SourceType.MerchantSubmitted, branch = "b_fresh_dha"),
+            sp("v_gold_3l", "MegaMart Online", SellerKind.OnlineStore, 2250, 199, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            // FlexMat yoga mat
+            sp("v_flex_6mm_purple", "FitHub Gym · Gulberg", SellerKind.LocalShop, 3499, null, ItemCondition.New, null, true, 300, SourceType.MerchantSubmitted, branch = "b_fit_g"),
+            sp("v_flex_6mm_purple", "MegaMart Online", SellerKind.OnlineStore, 3299, 200, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+            sp("v_flex_6mm_purple", "ShopSphere Marketplace", SellerKind.Marketplace, 2999, 0, ItemCondition.New, "No brand warranty", true, 140, SourceType.AffiliateApi, url = sphere),
+            sp("v_flex_8mm_black", "FitHub Gym · Gulberg", SellerKind.LocalShop, 3999, null, ItemCondition.New, null, true, 300, SourceType.MerchantSubmitted, branch = "b_fit_g"),
+            sp("v_flex_8mm_black", "MegaMart Online", SellerKind.OnlineStore, 3799, 200, ItemCondition.New, null, true, 35, SourceType.AffiliateApi, url = mega),
+        )
+        return listOf(nova, pods, aero, vista, pulse, charge, boom, crisp, stride, sela, gold, flex) to (prices + morePrices)
     }
 
     /** 90 daily "lowest price" points ending at today's actual lowest, with a deterministic, mildly downward drift. */
