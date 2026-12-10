@@ -9,9 +9,12 @@ struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
         let url = (Bundle.main.object(forInfoDictionaryKey: "DealRadarBackendURL") as? String) ?? ""
         let live = !url.isEmpty && Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil
+        // Google AdMob banners for ad positions no merchant bought: only when the build has a banner unit (see project.yml).
+        let adUnit = AdMobBootstrap.bannerUnitID
         return MainViewControllerKt.MainViewController(
             backendUrl: live ? url : nil,
-            phoneAuth: live ? FirebasePhoneAuthBridge() : nil
+            phoneAuth: live ? FirebasePhoneAuthBridge() : nil,
+            networkAds: adUnit.isEmpty ? nil : AdMobBannerBridge(unitID: adUnit)
         )
     }
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

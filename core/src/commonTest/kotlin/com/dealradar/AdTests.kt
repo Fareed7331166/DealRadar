@@ -8,6 +8,7 @@ import com.dealradar.data.remote.SeedData
 import com.dealradar.data.remote.mockHttpClient
 import com.dealradar.domain.logic.AdBilling
 import com.dealradar.domain.logic.AdEngine
+import com.dealradar.domain.logic.AdFill
 import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.logic.AdPricing
 import com.dealradar.domain.logic.DealScorer
@@ -91,6 +92,47 @@ class AdRulesTests {
             assertEquals(used.indices.toList(), used, "positions are 0, 1, 2 ... with no gaps or repeats")
         }
         assertEquals(2, AdPolicy.SECTIONS_PER_AD)
+    }
+
+    // ---- ad network (AdMob) fills only what merchants did not buy ---------------------------------------------------------------
+
+    @Test fun merchantAdsAlwaysWinAndTheNetworkOnlyFillsWhatIsLeft() {
+        // 2 merchant ads, network available and merchants loaded: positions 0,1 are merchants, 2,3,4 network, then nothing
+        val fills = (0..6).map { AdPolicy.fill(it, merchantAdCount = 2, merchantsLoaded = true, networkAvailable = true) }
+        assertEquals(
+            listOf(AdFill.Merchant, AdFill.Merchant, AdFill.Network, AdFill.Network, AdFill.Network, AdFill.None, AdFill.None), fills,
+            "merchant ads are never displaced, and the network is capped per screen",
+        )
+        assertEquals(3, AdPolicy.NETWORK_MAX_PER_SCREEN)
+        // with no merchant ads at all the network fills the first three positions only: a screen is not wall-to-wall banners
+        assertEquals(
+            listOf(AdFill.Network, AdFill.Network, AdFill.Network, AdFill.None),
+            (0..3).map { AdPolicy.fill(it, 0, merchantsLoaded = true, networkAvailable = true) },
+        )
+        // every merchant position is a merchant position whatever the network state is
+        for (loaded in listOf(true, false)) for (net in listOf(true, false)) for (m in 0..5) for (i in 0 until m) {
+            assertEquals(AdFill.Merchant, AdPolicy.fill(i, m, loaded, net), "position $i of $m merchant ads (loaded=$loaded, network=$net)")
+        }
+    }
+
+    @Test fun theNetworkStaysOutUntilMerchantAdsHaveLoadedAndWhereThereIsNoNetwork() {
+        // not loaded yet: a banner would be drawn and then replaced by a merchant ad a moment later, so wait
+        assertEquals(AdFill.None, AdPolicy.fill(0, 0, merchantsLoaded = false, networkAvailable = true))
+        assertEquals(AdFill.None, AdPolicy.fill(3, 2, merchantsLoaded = false, networkAvailable = true))
+        // no network on this build (demo, desktop, a build with no AdMob unit): nothing fills the gaps
+        assertEquals(AdFill.None, AdPolicy.fill(0, 0, merchantsLoaded = true, networkAvailable = false))
+        assertEquals(AdFill.None, AdPolicy.fill(2, 2, merchantsLoaded = true, networkAvailable = false))
+        // nonsense positions are empty, never a crash
+        assertEquals(AdFill.None, AdPolicy.fill(-1, 0, merchantsLoaded = true, networkAvailable = true))
+    }
+
+    @Test fun fillsListStopsAtTheFirstEmptyPosition() {
+        assertEquals(listOf(AdFill.Merchant, AdFill.Network, AdFill.Network, AdFill.Network), AdPolicy.fills(4, 1, true, true))
+        assertEquals(listOf(AdFill.Merchant, AdFill.Merchant), AdPolicy.fills(4, 2, true, false), "no network: just the merchant ads")
+        assertEquals(emptyList(), AdPolicy.fills(4, 0, false, true), "nothing before merchants have loaded")
+        assertEquals(emptyList(), AdPolicy.fills(0, 3, true, true), "zero positions, zero ads")
+        // a search page with room for 4 ads and 3 merchant ads gets one network banner, not three
+        assertEquals(listOf(AdFill.Merchant, AdFill.Merchant, AdFill.Merchant, AdFill.Network), AdPolicy.fills(AdPolicy.SEARCH_MAX, 3, true, true))
     }
 
     @Test fun homeCanCarryAnAdForEverySecondOfItsTenSections() {

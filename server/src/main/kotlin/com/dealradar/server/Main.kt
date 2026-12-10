@@ -67,6 +67,7 @@ fun main(args: Array<String>) {
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
     config.site.problems().forEach { log.warn(it) }
+    log.info("The privacy policy says the app {} Google AdMob (ADMOB_ENABLED). Keep that matching the app build you have published.", if (config.site.adNetwork) "includes" else "does not include")
     val firebaseAuth = FirebaseAuth.getInstance(app)
     val deps = ServerDeps(persistent, FirebaseTokenVerifier(firebaseAuth), users, FirebaseAccountEraser(firebaseAuth, db) { users.forget(it) }, config.site)
 

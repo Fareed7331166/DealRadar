@@ -9,6 +9,9 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     from: 11.0.0   # bump to the latest major when you set up
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: 12.0.0   # AdMobBannerBridge.swift is written for v12 (needs Xcode 16 or newer); bump when you set up
 targets:
   iosApp:
     type: application
@@ -17,6 +20,8 @@ targets:
     dependencies:
       - package: Firebase
         product: FirebaseAuth
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
     info:
       path: iosApp/Info.plist
       properties:
@@ -30,6 +35,12 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLSchemes: ["REPLACE_WITH_REVERSED_CLIENT_ID"]
         UIBackgroundModes: [remote-notification]
+        # Google AdMob (docs/MONETIZATION.md section 8). Debug builds use Google's sample IDs (test ads, earn nothing) so you can never click
+        # your own live ads while developing. For Release, set ADMOB_APP_ID and ADMOB_BANNER_UNIT_ID below (AdMob console: Apps > App
+        # settings, and Apps > Ad units > Banner). With an empty banner unit the app shows no network ads, only merchant ads.
+        GADApplicationIdentifier: $(ADMOB_APP_ID)
+        AdMobBannerUnitID: $(ADMOB_BANNER_UNIT_ID)
+        AdMobTestDevices: $(ADMOB_TEST_DEVICES)
         NSLocationWhenInUseUsageDescription: DealRadar uses your location to show exact distances to nearby deals. It stays on your device.
     settings:
       base:
@@ -37,6 +48,14 @@ targets:
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+        ADMOB_TEST_DEVICES: ""   # optional: comma-separated hashed device IDs, printed in the Xcode console as "Use GADMobileAds ... testDeviceIdentifiers"
+      configs:
+        Debug:
+          ADMOB_APP_ID: "ca-app-pub-3940256099942544~1458002511"          # Google's sample App ID (could not be re-checked from here)
+          ADMOB_BANNER_UNIT_ID: "ca-app-pub-3940256099942544/2934735716"   # Google's sample banner unit
+        Release:
+          ADMOB_APP_ID: ""          # YOUR AdMob App ID, ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
+          ADMOB_BANNER_UNIT_ID: ""  # YOUR banner unit, ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
     preBuildScripts:
       - name: Build the shared Kotlin framework
         script: |

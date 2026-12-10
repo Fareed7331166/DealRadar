@@ -60,7 +60,8 @@ class AdsViewModel(
     fun setContext(query: String, categories: Set<Category>) {
         if (query.trim() == this.query && categories == this.categories) return
         this.query = query.trim(); this.categories = categories
-        if (placement == AdPlacement.Search) _state.update { it.copy(ads = emptyList()) }
+        // the old words' ads are gone and the new words' are not here yet: not "loaded", so an ad-network banner doesn't flash in meanwhile
+        if (placement == AdPlacement.Search) _state.update { it.copy(ads = emptyList(), loaded = false) }
         load(immediate = false)
     }
 

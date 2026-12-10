@@ -17,6 +17,10 @@
         android:label="DealRadar"
         android:supportsRtl="true"
         android:theme="@style/Theme.DealRadar">
+        <!-- Google AdMob App ID. Required: without it the app crashes at launch. Comes from build.gradle.kts (yours, else Google's sample). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

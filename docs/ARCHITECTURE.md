@@ -141,6 +141,8 @@ tokens; the card reports a view after 1 s on screen and a tap on click; `AdsRepo
 milli-paisa; the ledger (`TopUp`, `Reserve`, `Release`) keeps `cash = balance + reserved + spend`. All ad device state lives in the
 key/value table, so **Delete my data** clears it. See [MONETIZATION.md](MONETIZATION.md) and [Product rules §10](PRODUCT_RULES.md).
 
+**Ad network (Google AdMob) for unsold positions.** The decision is a pure function, `AdPolicy.fill(index, merchantAdCount, merchantsLoaded, networkAvailable)`, so it is tested without a screen: merchant ads always take the first positions, and a network banner takes only a position left over, after the merchant ads have loaded, for at most `NETWORK_MAX_PER_SCREEN` (3) positions. The UI side is `shared/.../ui/ads/NetworkAds.kt`: an interface the platform implements, `NoNetworkAds` as the default (so desktop and the demo draw nothing), and `NetworkAdSlot`, which adds the app's own *Ad* label and collapses when the network reports it cannot fill the slot. A platform provides its `NetworkAds` through a Koin override in its entry point, exactly as `PhoneAuth` is provided, and only when the build has a banner unit; `rememberNetworkAds()` reads it with `getOrNull`. Home, `BannerAd` (every strip) and the search feed consult `AdPolicy.fill`. Android implements it in `androidApp/.../AdMobNetworkAds.kt`; iOS in `shared/src/iosMain/.../IosNetworkAds.kt` over a Swift `BannerView` bridge. Neither platform file has been compiled. The server cannot see which build a shopper has, so the privacy policy follows the `ADMOB_ENABLED` setting.
+
 ## 5. Persistence
 
 SQLDelight, one schema (`core/src/commonMain/sqldelight/com/dealradar/db/DealRadarDb.sq`):
@@ -209,6 +211,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 - The real backend exists but has run only against the Firebase emulators (see [BACKEND.md](BACKEND.md)): no live Firebase project, no deploy, no Docker build.
   Still missing on it: App Check; server-side alerts and push; scaling beyond one instance; a way for an admin to delete the account of someone who has lost their number;
   a real payment provider (an admin records payments by hand).
+- AdMob: the Android and iOS banner code is uncompiled; no EEA/UK consent flow (Google's UMP), no iOS App Tracking Transparency prompt, no SKAdNetwork list; it uses Google's "legacy" Android SDK; fixed-size banners only ([MONETIZATION.md](MONETIZATION.md) section 8).
 - Ads: no authenticated event delivery on the server either (the client-supplied `deviceId` is trusted; add App Check) and no invalid-traffic
   detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
 - UI never executed; Android/iOS never built, including their Firebase phone-sign-in code (see README).

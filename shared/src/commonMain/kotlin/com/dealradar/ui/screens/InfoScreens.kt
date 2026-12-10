@@ -53,6 +53,7 @@ import com.dealradar.ui.common.SecondaryButton
 import com.dealradar.ui.common.SettingRow
 import com.dealradar.ui.common.Tone
 import com.dealradar.ui.common.koinGet
+import com.dealradar.ui.ads.rememberNetworkAds
 import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.Dr
@@ -145,6 +146,8 @@ fun AboutScreen() {
             Fact(Icons.Rounded.ShowChart, tr("Price history and 'Good time to buy'"), tr("We say 'Not enough history' until an item has at least a week of price points spread over two weeks. Then we compare today's price with the range we've seen. It's guidance, not a promise."))
             Fact(Icons.Rounded.CheckCircle, tr("Where offers come from"), tr("Each offer shows its source: submitted by the merchant, a partner price feed, an affiliate listing, copied from a public web page (always marked unverified), or checked by our team, plus when it was last checked. Merchant-submitted offers are reviewed by a person before they go live. Anyone can report an offer that's wrong."))
             Fact(Icons.Rounded.Campaign, tr("Ads"), tr("Merchants can pay to promote a live offer. These appear in their own spots (cards on Home and in search, and a small strip on most other screens), marked “Ad”, with the name of the merchant who paid. Ads never change how other deals are ranked, and they never change a Radar Score. To choose them we use only your city, the words you search and the categories you filter by, plus a random number made for this install that limits how often you see the same ad. We don't use your name, contacts, browsing history or precise location. Tap ⋮ on an ad to see why you're seeing it or to hide it."))
+            // Only on a build that actually has Google's ad software: the privacy policy says the same (server setting ADMOB_ENABLED).
+            if (rememberNetworkAds().available) Fact(Icons.Rounded.Campaign, tr("Ads from Google"), tr("Where no merchant has bought an ad spot, the app may show an ad from Google AdMob, marked “Ad”. Google's ad software runs on your phone and can collect device information such as your network address and, on Android, your advertising ID. We ask for non-personalised ads, so they aren't tailored to your interests. We never receive that information; the privacy policy has the details."))
             Fact(Icons.Rounded.Visibility, tr("Comparing products"), tr("We only match listings we're confident are the same product and variant. Totals include delivery, so the cheapest sticker price isn't always the cheapest buy."))
             Fact(Icons.Rounded.Shield, tr("Your privacy"), tr("Location is optional and stays on your device. You can browse without an account. Everything the app stores about you can be deleted from Me → Delete my data."))
             if (koinGet<AppMode>().demo) Fact(Icons.Rounded.Storage, tr("About this build"), tr("This is a demonstration build running against a built-in mock server with sample Lahore data. No real merchants, prices or SMS messages are involved."))

@@ -70,10 +70,14 @@ import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.Product
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
+import com.dealradar.domain.logic.AdFill
 import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.model.AdDecision
 import com.dealradar.domain.model.AdPlacement
 import com.dealradar.presentation.AdsViewModel
+import com.dealradar.ui.ads.NetworkAdSlot
+import com.dealradar.ui.ads.NetworkBannerSize
+import com.dealradar.ui.ads.rememberNetworkAds
 import com.dealradar.presentation.DealCard
 import com.dealradar.presentation.SearchViewModel
 import com.dealradar.ui.common.Banner
@@ -119,7 +123,14 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
         else -> tr("It's a boosted deal in your city.")
     }
     // Ads go in their own labelled slots (after the 3rd result, then the 11th), never first, and never for an offer already listed.
-    val feed = remember(s.cards, adState.ads) { interleaveAds(s.cards, adState.visible(s.cards.map { it.id }.toSet())) }
+    val network = rememberNetworkAds()
+    val feed = remember(s.cards, adState.ads, adState.loaded, network) {
+        // merchant ads first; a network banner only takes a position no merchant bought
+        val merchantAds = adState.visible(s.cards.map { it.id }.toSet())
+        val adRows = AdPolicy.fills(AdPolicy.SEARCH_MAX, merchantAds.size, adState.loaded, network.available)
+            .mapIndexed { i, fill -> if (fill == AdFill.Merchant) FeedRow.Sponsored(merchantAds[i]) else FeedRow.Network(i) }
+        interleaveAds(s.cards, adRows)
+    }
     var showFilters by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
 
@@ -228,6 +239,7 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
                         when (row) {
                             is FeedRow.Deal -> DealRow(row.card, now, { nav.openOffer(row.card.id) }, { vm.toggleSave(row.card.offer) })
                             is FeedRow.Sponsored -> AdSlot(row.ad, now, adsVm, adWhy)
+                            is FeedRow.Network -> NetworkAdSlot("search-${row.index}", NetworkBannerSize.Compact)
                         }
                     }
                     if (s.loadingMore) items(2, key = { "more$it" }) { DealRowSkeleton() }
@@ -243,17 +255,19 @@ private sealed interface FeedRow {
     val key: String
     data class Deal(val card: DealCard) : FeedRow { override val key get() = "d" + card.id }
     data class Sponsored(val ad: AdDecision) : FeedRow { override val key get() = "ad" + ad.id }
+    /** A banner from the ad network, in the position [index] that no merchant bought. */
+    data class Network(val index: Int) : FeedRow { override val key get() = "net$index" }
 }
 
-/** Organic results in their own order, with [ads] inserted at the slots [AdPolicy.searchSlots] allows. */
-private fun interleaveAds(cards: List<DealCard>, ads: List<AdDecision>): List<FeedRow> {
+/** Organic results in their own order, with the [ads] rows (merchant or network) inserted at the slots [AdPolicy.searchSlots] allows. */
+private fun interleaveAds(cards: List<DealCard>, ads: List<FeedRow>): List<FeedRow> {
     val slots = AdPolicy.searchSlots(cards.size, ads.size)
     if (slots.isEmpty()) return cards.map { FeedRow.Deal(it) }
     val out = ArrayList<FeedRow>(cards.size + slots.size)
     cards.forEachIndexed { i, c ->
         out += FeedRow.Deal(c)
         val slot = slots.indexOf(i + 1)
-        if (slot >= 0) out += FeedRow.Sponsored(ads[slot])
+        if (slot >= 0) out += ads[slot]
     }
     return out
 }

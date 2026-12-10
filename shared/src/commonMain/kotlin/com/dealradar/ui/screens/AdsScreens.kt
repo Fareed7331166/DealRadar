@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.dealradar.domain.logic.AdFill
+import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.logic.AdPricing
 import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.AdCampaign
@@ -58,6 +60,9 @@ import com.dealradar.domain.model.PayMethod
 import com.dealradar.presentation.AdWalletViewModel
 import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.AdminRevenueViewModel
+import com.dealradar.ui.ads.NetworkAdSlot
+import com.dealradar.ui.ads.NetworkBannerSize
+import com.dealradar.ui.ads.rememberNetworkAds
 import com.dealradar.presentation.BoostState
 import com.dealradar.presentation.BoostViewModel
 import com.dealradar.presentation.Navigator
@@ -122,7 +127,16 @@ fun BannerAd(
 ) {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
-    val ad = s.visible(organic).getOrNull(slot) ?: return
+    val network = rememberNetworkAds()
+    val merchantAds = s.visible(organic)
+    val ad = merchantAds.getOrNull(slot)
+    if (ad == null) {
+        // no merchant ad for this strip: an ad-network banner fills it where this build has one (merchants always come first)
+        if (AdPolicy.fill(slot, merchantAds.size, s.loaded, network.available) == AdFill.Network) {
+            NetworkAdSlot("strip-$slot", NetworkBannerSize.Compact, modifier)
+        }
+        return
+    }
     AdBanner(
         ad, whyContext = tr("It's a boosted deal in your city."),
         onShown = { vm.shown(ad) },

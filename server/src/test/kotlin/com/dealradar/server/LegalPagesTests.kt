@@ -165,6 +165,49 @@ class LegalPagesTests {
         assertNotNull(e.message); assertTrue("nobody" in e.message!!)
     }
 
+    // ---- the policy must say whether the app has Google's ad software in it ---------------------------------------------------------
+
+    @Test fun withoutAdMobThePolicySaysTheAppHasNoThirdPartyAdvertisingSoftware() = testApplication {
+        pagesFor(READY) // ADMOB_ENABLED not set
+        val html = page("/privacy").bodyAsText()
+        assertTrue("no advertising or analytics software from other companies" in html)
+        assertTrue("doesn't use your phone's advertising ID" in html)
+        assertTrue("we don't use advertising networks" in html)
+        assertFalse("AdMob" in html, "no mention of a network the app doesn't have")
+        assertFalse("<!--" in html.substringAfter("<main>"), "no template marker is left in the page")
+    }
+
+    @Test fun withAdMobThePolicyDisclosesGoogleAdsAndStopsClaimingThereAreNone() = testApplication {
+        pagesFor(READY.copy(adNetwork = true))
+        val html = page("/privacy").bodyAsText()
+        assertTrue("Google AdMob" in html && "non-personalised" in html)
+        assertTrue("What Google's ad software collects" in html, "it has a row in the table of what is collected")
+        assertTrue("advertising ID" in html && "Settings" in html, "it says the Android advertising ID may be used and how to reset it")
+        assertTrue("policies.google.com" in html, "it points to Google's own explanation")
+        // the sentences that would now be false are gone
+        assertFalse("no advertising or analytics software from other companies" in html)
+        assertFalse("doesn't use your phone's advertising ID" in html)
+        assertFalse("we don't use advertising networks" in html)
+        assertTrue("We don't sell or rent your information." in html, "what is still true stays")
+        assertFalse("<!--" in html.substringAfter("<main>"), "no template marker is left in the page")
+        assertFalse("{{" in html)
+    }
+
+    @Test fun adNetworkBlocksAreKeptOrDroppedWholeAndOnlyOnce() {
+        val t = "a<!--if-admob-->B<!--end-if-->c<!--if-no-admob-->D<!--end-if-->e"
+        assertEquals("aBce", LegalPages.applyAdNetwork(t, enabled = true))
+        assertEquals("acDe", LegalPages.applyAdNetwork(t, enabled = false))
+        assertEquals("plain", LegalPages.applyAdNetwork("plain", enabled = true), "text with no markers is untouched")
+        val multi = "<!--if-admob-->x\ny<!--end-if-->"
+        assertEquals("x\ny", LegalPages.applyAdNetwork(multi, true), "a block may span lines")
+    }
+
+    @Test fun theAdMobSettingComesFromTheEnvironmentAndDefaultsToOff() {
+        assertFalse(SiteConfig.fromEnv(emptyMap(), "p").adNetwork, "off unless the owner says the published app has AdMob")
+        for (v in listOf("true", "TRUE", " 1 ", "yes")) assertTrue(SiteConfig.fromEnv(mapOf("ADMOB_ENABLED" to v), "p").adNetwork, "'$v' turns it on")
+        for (v in listOf("false", "0", "", "no", "enabled")) assertFalse(SiteConfig.fromEnv(mapOf("ADMOB_ENABLED" to v), "p").adNetwork, "'$v' leaves it off")
+    }
+
     @Test fun theSiteSettingsComeFromTheEnvironmentWithSensibleDefaults() {
         val s = SiteConfig.fromEnv(mapOf("OPERATOR_NAME" to "  Acme  ", "CONTACT_EMAIL" to "a@b.example", "FIREBASE_WEB_API_KEY" to "key", "FIREBASE_AUTH_EMULATOR_HOST" to "127.0.0.1:9099"), "acme-deals")
         assertEquals("Acme", s.operatorName); assertEquals("a@b.example", s.contactEmail); assertEquals("key", s.firebaseWebApiKey)

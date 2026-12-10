@@ -200,6 +200,7 @@ app (see "Limits"). It then shows what was removed. If the Firebase scripts can'
 | `CONTACT_EMAIL` | An address you read, for privacy questions and for people who can't use the page. | The same, `[contact email not set]`. |
 | `FIREBASE_WEB_API_KEY` | The `apiKey` of the Firebase web app (step 1, item 5). | The form is hidden; the page only says to email you. That does not meet Google Play's rule. |
 | `FIREBASE_AUTH_DOMAIN` | Only if you use a custom sign-in domain. | `YOUR_PROJECT_ID.firebaseapp.com`. |
+| `ADMOB_ENABLED` | `true` **only when the app version you have published contains Google AdMob** ([MONETIZATION.md](MONETIZATION.md) section 8). | `false`: the policy says the app has no third-party advertising software. With `true` it discloses Google's ad software, and the sentences that would be false are removed. The server can't see which build a shopper has, so keep it matching what is published. |
 
 The server logs a warning at start-up for each one that is missing.
 
@@ -210,7 +211,9 @@ The server logs a warning at start-up for each one that is missing.
    codes yours; not shared; required to sign in); a *random install ID* and the *city and search words* are sent with ad requests (to choose an ad and
    limit repeats; not stored per person); *location* never leaves the phone, so it is not collected; data is encrypted in transit; people can ask for
    deletion. Where it asks for a way to request deletion, enter the `/delete-account` address.
-3. If you later add analytics, crash reporting, an ad network or App Check, **update the policy first** (below), then the form.
+3. If you later add analytics, crash reporting or App Check, **update the policy first** (below), then the form. The **Google AdMob** case is already handled: set
+   `ADMOB_ENABLED=true` when you publish an app version with AdMob, and add what Google's ad software collects to the Data safety form
+   ([MONETIZATION.md](MONETIZATION.md) section 8.1, items 5 to 7). Without AdMob, the form answers above stand.
 
 **Changing the policy.** The text is `server/src/main/resources/web/privacy.html`. Edit it, change `LegalPages.POLICY_UPDATED` (the "Last updated" date) in
 `server/src/main/kotlin/com/dealradar/server/LegalPages.kt`, and deploy. It says only what the code does today (what is collected, who sees it, what
@@ -330,7 +333,7 @@ export FIREBASE_PROJECT_ID=demo-dealradar ADMIN_PHONES=+923009990000 SEED_DEMO_D
 ```
 
 Environment variables: `FIREBASE_PROJECT_ID` (required), `PORT` (8080), `ADMIN_PHONES`, `SEED_DEMO_DATA` (false),
-`FLUSH_INTERVAL_MS` (2000), and for the policy and delete page `OPERATOR_NAME`, `CONTACT_EMAIL`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`. With the
+`FLUSH_INTERVAL_MS` (2000), and for the policy and delete page `OPERATOR_NAME`, `CONTACT_EMAIL`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `ADMOB_ENABLED`. With the
 emulators, `FIREBASE_AUTH_EMULATOR_HOST` also makes the delete page talk to the Auth emulator: set `FIREBASE_WEB_API_KEY=anything` and open `http://localhost:8081/delete-account` (your browser still needs the internet to load Firebase's script; the codes show in the emulator UI). Credentials come from the platform (Application Default Credentials); there are no secrets in the repo.
 
 ## What the server guarantees, and what it does not
@@ -380,16 +383,16 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **78 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 68 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **82 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 72 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **10 of the 77 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **10 of the 82 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 62 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 81 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **265 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
+- **268 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.

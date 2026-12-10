@@ -50,6 +50,10 @@ Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Co
 the merchant's name and the same ⋮ menu. Two strips on one screen never show the same ad. A strip never advertises the offer you are looking at, and there is none on the codes tab,
 your pass, sign-in, or any merchant or admin screen.
 
+Where no merchant has bought an ad spot, some builds of the app show a **small banner from Google** instead, with its own **Ad** label above it. It is not a deal and has no
+Radar Score. These are asked for as non-personalised ads, and Google's ad software can still collect some device information; **About → Ads from Google** and the privacy policy
+explain what. A banner Google can't fill simply isn't drawn. Builds that have it show *Ads from Google* in About; builds without it never show a Google banner.
+
 ## Offer detail
 
 The deal's artwork, discount, price, the **Radar Score** with its five parts and a note on each, where it comes from, when it

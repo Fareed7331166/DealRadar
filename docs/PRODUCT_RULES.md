@@ -146,6 +146,12 @@ The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`)
   strips**: Explore's idle page one; Offer detail, Compare, Alerts, Radar (list view) and Saved (saved and watching tabs) two each; Me one after every second settings card (after Interests, after Notifications and after About & privacy: three, and none for a card pair that has no ad to show); the Deal Deck one, under the top bar, away from the swipe
   card and its buttons. The server offers up to 4 candidates and the strips on a screen share them (each takes a different one), so a screen can also skip one it already shows, such as the detail page of that very
   offer. No ads on: the Saved codes tab, pass, sign-in, onboarding, About, city picker, developer tools, and every merchant, admin, boost, ad-balance and revenue screen. At most one ad per merchant per response. An offer already listed organically on the same screen is not also shown as an ad.
+- **Network fill (Google AdMob):** a merchant ad is always preferred (`AdPolicy.fill`). A position **no merchant ad is available for** is filled by an AdMob banner,
+  but only once the merchant ads have loaded, only on a build that has a network, and for at most **3 positions per screen** (`NETWORK_MAX_PER_SCREEN`). A banner the
+  network cannot fill collapses (no empty label). Each carries the app's own **Ad** label. Network banners follow the same screen rules as merchant ads (none on the
+  codes tab, pass, sign-in, onboarding, About, city picker, developer tools, merchant, admin, boost, ad-balance or revenue screens), and they do not take part in
+  merchant billing, caps or the Radar Score. They ask for non-personalised ads. **A build with a network collects more than a build without one, so the privacy policy and
+  the About screen must say so** (§15). Details and setup: [MONETIZATION.md](MONETIZATION.md) section 8.
 - **Labelling:** every ad carries an **Ad** label and the merchant's name ("Sponsored by {merchant}" on cards and in the *Why this ad?* sheet), has a *Why this ad?* sheet and a *Hide this ad* action. Hidden
   campaigns stay hidden on that device.
 - **Never:** ads do not change organic order, any Radar Score, or the search results themselves. They show the score the offer already has.
@@ -214,7 +220,8 @@ Two public pages, `/privacy` and `/delete-account`, served by `:server` (`LegalP
 - **The policy states what the code does, nothing more.** It is a list of facts that must stay true: a phone number is collected only at sign-in; codes and reports are
   linked to it; the ad request carries only the city, the search words, the categories and a random install id; location never leaves the phone; the banks a person holds cards from stay on the phone (only banks picked in a search filter are sent, with that search), and no card number is ever asked for; merchants see a code and an offer
   but never a phone number; owner numbers are visible to admins only; the database can be reached only through the server; the Android and iOS apps contain no analytics, advertising or crash-reporting
-  software of other companies. **If you change any of these, change the policy and `LegalPages.POLICY_UPDATED` in the same pull request**, and re-check Google Play's Data safety form.
+  software of other companies **unless the server has `ADMOB_ENABLED=true`**, in which case the policy instead discloses Google's ad software (§10 "Network fill") and
+  drops the sentences that would be false ("no advertising software", "doesn't use your advertising ID", "we don't use advertising networks"). **If you change any of these, change the policy and `LegalPages.POLICY_UPDATED` in the same pull request**, and re-check Google Play's Data safety form.
 - **Who runs the service is not guessed.** `OPERATOR_NAME` and `CONTACT_EMAIL` fill it in. Missing, the page shows a red "not set" marker and tells search engines not to index it.
 - **The delete page does exactly what the app's button does** (§13), after proving the number with a one-time code: it shows the number back, needs a ticked box, and calls `DELETE /v1/me`. It never deletes
   on a page load, never from a link, and cannot be framed by another site. It does not touch the phone's own data, and says so. Only Pakistani mobile numbers are accepted, the same rule as the app.

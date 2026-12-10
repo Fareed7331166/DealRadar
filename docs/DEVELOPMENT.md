@@ -16,7 +16,7 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (265 tests)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (268 tests)
 ./gradlew :server:test                      # the real backend (72 tests; 9 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
@@ -44,7 +44,7 @@ The demo build has **no admin account**, so this is also how you try the admin s
 
 `./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in"). `./gradlew :server:run --args=seed-demo-ads` then adds eight made-up sponsored campaigns (and made-up wallet money) to a database that already holds the catalogue, so merchants' ads show on your own server; it refuses if ads or wallet entries already exist (staging only).
 
-The server also serves the privacy policy and the web delete page (`/privacy`, `/delete-account`). They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` to be complete; without them they still render, with red "not set" markers. Edit the text in `server/src/main/resources/web/` (see [BACKEND.md](BACKEND.md) step 6), and bump `LegalPages.POLICY_UPDATED` when the policy changes.
+The server also serves the privacy policy and the web delete page (`/privacy`, `/delete-account`). They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` to be complete (and `ADMOB_ENABLED=true` when the published app contains Google AdMob); without them they still render, with red "not set" markers. Edit the text in `server/src/main/resources/web/` (see [BACKEND.md](BACKEND.md) step 6), and bump `LegalPages.POLICY_UPDATED` when the policy changes.
 
 The desktop database lives in `~/.dealradar/dealradar.db`; delete it, or set `DEALRADAR_DB=:memory:`, for a clean start. Me → Developer tools →
 "Wipe local data" does the same from inside the app.
@@ -91,8 +91,8 @@ server/                     The real backend (JVM): Ktor + Netty, Firebase Admin
                                            LegalPages.kt (the privacy policy and web delete page; their HTML, CSS and JS are in src/main/resources/web)
   src/test/kotlin/com/dealradar/server/    contract, persistence, real-HTTP, production-mode and emulator tests
 
-androidApp/                 Application + MainActivity, manifest, resources, FirebasePhoneAuth.kt (never compiled)
-iosApp/                     project.yml (XcodeGen) + SwiftUI host that embeds the Compose view controller, FirebasePhoneAuthBridge.swift (never compiled)
+androidApp/                 Application + MainActivity, manifest, resources, FirebasePhoneAuth.kt, AdMobNetworkAds.kt (never compiled)
+iosApp/                     project.yml (XcodeGen) + SwiftUI host that embeds the Compose view controller, FirebasePhoneAuthBridge.swift, AdMobBannerBridge.swift (never compiled)
 Dockerfile, firebase.json, .firebaserc, firebase/    deployment: Cloud Run image, Hosting rewrite, Firestore rules (see BACKEND.md)
 docs/                       the documents listed in the README
 ```
@@ -176,6 +176,10 @@ All versions are in `gradle/libs.versions.toml`. Keep Kotlin, the Compose compil
 `:core:desktopTest` and `:shared:compileKotlinDesktop`. The AGP and `androidx.activity` versions were never resolved in the authoring environment; if sync
 complains, bump them. The Android library DSL in `core/android-target.gradle` and `shared/android-target.gradle` (`com.android.library` + `androidTarget()`, as in the repository you
 pushed) has not been built by the authoring sandbox; check the current Android KMP plugin docs if sync fails.
+
+### Google AdMob (ads for spots no merchant bought)
+
+The common code is `shared/.../ui/ads/NetworkAds.kt` (an interface, `NoNetworkAds` as the default, and the labelled `NetworkAdSlot`) and the pure rule `AdPolicy.fill`; a platform adds a `NetworkAds` through a Koin override, the way `PhoneAuth` is added. Android: set `dealradar.admobAppId`, `dealradar.admobBannerUnitId` and optionally `dealradar.admobTestDevices` in `~/.gradle/gradle.properties`; debug builds always use Google's sample IDs. iOS: `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID` under `settings.configs` in `iosApp/project.yml`. With no banner unit the app is merchant-ads-only. **None of the Android and iOS code has been compiled.** Full steps: [MONETIZATION.md](MONETIZATION.md) section 8.
 
 ### Go to a real backend
 

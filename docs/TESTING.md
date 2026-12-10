@@ -4,13 +4,13 @@
 
 | Suite | Where | Count | Runs on | Verified |
 |---|---|---|---|---|
-| Pure logic and the `/v1` contract | `core/src/commonTest` | 200 | any target (run on JVM) | Yes, all pass |
+| Pure logic and the `/v1` contract | `core/src/commonTest` | 203 | any target (run on JVM) | Yes, all pass |
 | Repositories, view-models, startup, live mode | `core/src/desktopTest` | 65 | JVM + in-memory SQLite + mock server | Yes, all pass |
-| The real backend | `server/src/test` | 78 (68 run anywhere, 10 need the Firebase emulators) | JVM; the 10 also need the Auth and Firestore emulators | Yes, all pass (see "Server tests") |
+| The real backend | `server/src/test` | 82 (72 run anywhere, 10 need the Firebase emulators) | JVM; the 10 also need the Auth and Firestore emulators | Yes, all pass (see "Server tests") |
 | UI render smoke test | `shared/src/desktopTest/.../RenderSmokeTest.kt` | 1 | JVM, offscreen Skia | **Never executed** (opt-in) |
 | Android / iOS | none | 0 | - | - |
 
-Total executed: **265 core tests, 0 failures** (`./gradlew :core:desktopTest`) and **78 server tests, 0 failures** (`./gradlew :server:test`: 68 run without the emulators, 77 with them; see "Server tests").
+Total executed: **268 core tests, 0 failures** (`./gradlew :core:desktopTest`) and **82 server tests, 0 failures** (`./gradlew :server:test`: 72 run without the emulators, 81 with them; see "Server tests").
 
 ### `commonTest`
 
@@ -55,9 +55,9 @@ Reports: `core/build/reports/tests/desktopTest/index.html`.
 ## Server tests (`:server`)
 
 ```bash
-./gradlew :server:test        # 68 run, 10 skipped (they need the emulators), 0 failures
+./gradlew :server:test        # 72 run, 10 skipped (they need the emulators), 0 failures
 # With Google's emulators (npm i -g firebase-tools; firebase emulators:start --only auth,firestore --project demo-dealradar):
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 ./gradlew :server:test   # 71 run, 1 skipped, 0 failures
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 ./gradlew :server:test   # 81 run, 1 skipped, 0 failures
 ```
 
 The wrapper in this repository is not executable on every checkout: use `bash ./gradlew` if you get "Permission denied".
@@ -118,6 +118,7 @@ That script is not in the repository. Firebase's script came from its npm packag
 - Real network behaviour: the mock server has only latency and an offline switch, and the real server has only been exercised on `localhost` and the Firebase emulators.
 - The **Android and iOS Firebase phone-sign-in code** (`FirebasePhoneAuth.kt`, `FirebasePhoneAuthBridge.swift`, `IosPhoneAuth.kt`): never compiled or run. Only the common `PhoneAuth` contract is tested, through fakes.
 - **Real payments and real ad traffic.** The ad server is a mock: its fraud checks are per-device caps only, and the top-up "succeeds" instantly. Nothing here tests a payment provider, webhooks, reconciliation or invalid-traffic detection.
+- **The Google AdMob banners.** The rule that decides which ad fills a position (`AdPolicy.fill`, 3 tests) and the privacy-policy wording with and without AdMob (4 server tests) are tested. The Android glue (`AdMobNetworkAds.kt`, the manifest App ID, the Gradle properties), the iOS glue (`IosNetworkAds.kt`, `AdMobBannerBridge.swift`, `project.yml`) and the banners themselves have **never been compiled or run**: no Android SDK, no Mac, no route to Google's Maven or Apple's package index. Whether a banner loads, collapses when it can't fill, survives scrolling and rotation, and shows a test ad has not been seen.
 - Whether an *Ad* card is really visible for a full second on a device (the dwell timer runs while the card is composed; behaviour under screen lock or app backgrounding is untested).
 
 ## First-run QA checklist (do this on a real device or emulator)
@@ -138,3 +139,4 @@ That script is not in the repository. Firebase's script came from its npm packag
 14. Account deletion and the activity log: sign in with a real phone number, claim a code, then **Me → Delete my data** → you're returned to onboarding and the app is signed out; in the Firebase console the user is gone and `users/<phone>` is gone. Turn on airplane mode and try again: it says nothing was deleted and your saved deals are still there. As a merchant's only owner, delete the account and confirm the merchant is suspended (its offers leave Home). As an admin, **Me → DealRadar team → Activity log** lists your last changes newest first with your number, *Show older* pages back, and a team member who deleted their account shows as *Former team member*. None of these screens has ever been drawn.
 15. Privacy policy and the web delete page (after step 6 of docs/BACKEND.md): open `https://YOUR_SITE/privacy` and `/delete-account` on a phone and a laptop, in light and dark: your name and email are in the text, no red "not set" marker is left, and the page is not blocked from search. On `/delete-account` use a **Firebase test number** (Authentication → Phone → numbers for testing) so no real SMS is sent: the code arrives, the confirmation shows your number, Delete stays off until you tick the box, and afterwards the Firebase user and `users/<phone>` are gone and the app on a phone signed in as that number is signed out on its next call. Try it once with a real number you own (the real reCAPTCHA and SMS), from your own domain (the *Authorized domains* check), and with the Firebase script blocked (the email notice appears). In the app, **Me → Privacy policy** opens the same `/privacy` page in the browser.
 16. Card rows and food pictures: on Home, **Card discounts** appears under *Hot for you* with the cards you ticked in *Me → My bank cards* first; *See all* opens Explore with the **Bank card discounts** filter on. In Explore with an empty box, **Trending card deals** sits under the trending searches. Look at a pizza, a burger and a coffee offer on Home, in a list row, on the offer page, in the Deal Deck and in the merchant editor's picture picker, in dark and light and with the largest font: the drawing should sit clear of the title and badge, and the Pass screen keeps its plain icon.
+17. Google AdMob banners (needs the Android SDK or a Mac; the code was never compiled, so expect small build fixes first; see [MONETIZATION.md](MONETIZATION.md) section 8). Run a **debug** build: banners must say *Test Ad*. With no merchant ads (a real server with no campaigns, or all hidden), up to three network banners appear on a screen, each under the app's own *Ad* label, in the same places merchant ads go (Home after every second section, the small strips, search results). With a merchant ad present it always takes the first position. Turn the network off (airplane mode): a banner that can't load disappears and no empty *Ad* label stays. Scroll a long Home away and back, and rotate: banners don't flash or reload each time. Check there is none on the codes tab, the pass, sign-in, onboarding, About or any merchant or admin screen. About → *Ads from Google* appears on this build and not on a build without a banner unit. A release build with no banner unit shows merchant ads only. **Never click a live ad on your own device.**
