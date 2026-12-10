@@ -36,11 +36,6 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
         return auth.verify(MockBackend.DEMO_MERCHANT_PHONE, MockBackend.DEMO_OTP)
     }
 
-    suspend fun signInDemoAdmin(): Session {
-        auth.requestOtp(MockBackend.DEMO_ADMIN_PHONE)
-        return auth.verify(MockBackend.DEMO_ADMIN_PHONE, MockBackend.DEMO_OTP)
-    }
-
     suspend fun offers(): List<Offer> = api.merchantOffers()
     suspend fun stats(): MerchantStats = api.merchantStats()
     suspend fun saveDraft(input: OfferDraftInput): Offer = api.saveDraft(input)

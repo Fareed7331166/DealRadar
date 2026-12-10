@@ -194,7 +194,6 @@ class CatalogAdminEngineTests {
         fail(409, "duplicate_merchant", merchantInput(name = "chai wala", owner = "0301 7654321"))
         fail(409, "owner_in_use", merchantInput(name = "Another", owner = "+92 300 1234567"))
         fail(409, "owner_in_use", merchantInput(name = "Another", owner = "0300 0000001"))   // the demo merchant's number
-        fail(409, "owner_in_use", merchantInput(name = "Another", owner = "0300 0000000"))   // the demo admin's number
         fail(409, "duplicate_merchant", merchantInput(name = "Karahi Junction", owner = "0301 7654321"))   // a seeded one
         val invalid = assertFailsWith<BackendError> { e.adminCreateMerchant(admin, merchantInput(owner = "nope", lat = 0.0, lon = 0.0)) }
         assertEquals(422, invalid.status); assertEquals("validation_failed", invalid.code)
@@ -259,7 +258,7 @@ class CatalogAdminEngineTests {
 
 class CatalogAdminApiTests {
     private var token: String? = null
-    private val backend = MockBackend({ NOW })
+    private val backend = MockBackend({ NOW }, config = TestAccounts.config)
     private val api = KtorDealRadarApi(mockHttpClient(backend, NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0))) { token }
     private suspend fun signIn(phone: String) { api.requestOtp(phone); token = api.verifyOtp(phone, MockBackend.DEMO_OTP).token }
 
@@ -272,7 +271,7 @@ class CatalogAdminApiTests {
         signIn(MockBackend.DEMO_MERCHANT_PHONE)
         assertEquals(403, assertFailsWith<ApiException.Http> { api.adminProducts() }.status)
 
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         val m = api.adminCreateMerchant(merchantInput())
         assertTrue(api.adminMerchants().any { it.merchant.id == m.merchant.id && it.ownerPhones == listOf("+923001234567") })
         val p = api.adminCreateProduct(productInput())
@@ -281,7 +280,7 @@ class CatalogAdminApiTests {
         assertTrue(api.directory("lahore").merchants.any { it.id == m.merchant.id }, "the public can see the merchant")
         assertEquals(2, api.compare(p.product.id, null).prices.size)
 
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         val dup = assertFailsWith<ApiException.Http> { api.adminCreateMerchant(merchantInput(owner = "0302 5555555")) }
         assertEquals(409, dup.status); assertEquals("duplicate_merchant", dup.error.code)
         val bad = assertFailsWith<ApiException.Http> { api.adminCreateProduct(productInput(name = "")) }
@@ -291,12 +290,12 @@ class CatalogAdminApiTests {
 
 class CatalogAdminChangeApiTests {
     private var token: String? = null
-    private val backend = MockBackend({ NOW })
+    private val backend = MockBackend({ NOW }, config = TestAccounts.config)
     private val api = KtorDealRadarApi(mockHttpClient(backend, NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0))) { token }
     private suspend fun signIn(phone: String) { api.requestOtp(phone); token = api.verifyOtp(phone, MockBackend.DEMO_OTP).token }
 
     @Test fun overHttpOnlyAnAdminCanChangeAndTheRoutesAllWork() = runTest {
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         val m = api.adminCreateMerchant(merchantInput()); val p = api.adminCreateProduct(productInput())
         val branch = m.branches.single(); val detail = api.adminProduct(p.product.id)
         for (who in listOf<String?>(null, "+92 300 1111111", MockBackend.DEMO_MERCHANT_PHONE)) {
@@ -314,7 +313,7 @@ class CatalogAdminChangeApiTests {
             denied { api.adminDeleteProduct(p.product.id) }
         }
 
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         val renamed = api.adminUpdateMerchant(m.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "New tagline", null, "", true))
         assertEquals("Chai Wala Gold", renamed.merchant.name); assertTrue(renamed.merchant.verified); assertEquals(listOf("+923001234567"), renamed.ownerPhones)
         assertTrue(api.adminSuspendMerchant(m.merchant.id, true).merchant.suspended)
@@ -335,7 +334,7 @@ class CatalogAdminChangeApiTests {
         assertEquals(1, api.compare(p.product.id, null).prices.size, "shoppers see the new prices")
         assertEquals(2, api.compare(p.product.id, null).history.size)
 
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         api.adminDeleteProduct(p.product.id)
         assertEquals(404, assertFailsWith<ApiException.Http> { api.adminProduct(p.product.id) }.status)
         api.adminDeleteMerchant(m.merchant.id)
@@ -929,7 +928,7 @@ class AccountDeletionTests {
 
 class AccountAndAuditApiTests {
     private var token: String? = null
-    private val backend = MockBackend({ NOW })
+    private val backend = MockBackend({ NOW }, config = TestAccounts.config)
     private val api = KtorDealRadarApi(mockHttpClient(backend, NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0))) { token }
     private suspend fun signIn(phone: String) { api.requestOtp(phone); token = api.verifyOtp(phone, MockBackend.DEMO_OTP).token }
 
@@ -946,16 +945,16 @@ class AccountAndAuditApiTests {
         assertEquals(1, erased.codesRemoved); assertNull(erased.merchantSuspended)
         assertEquals(0, api.deleteMyAccount().codesRemoved, "asking again is harmless")
 
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         assertEquals(emptyList(), api.adminAudit().entries)
         val m = api.adminCreateMerchant(merchantInput())
         api.adminSuspendMerchant(m.merchant.id, true)
         val page = api.adminAudit(limit = 1)
         assertEquals(listOf("merchant.suspend"), page.entries.map { it.action }); assertTrue(page.hasMore)
-        assertEquals(MockBackend.DEMO_ADMIN_PHONE, page.entries.single().actor)
+        assertEquals(TestAccounts.ADMIN_PHONE, page.entries.single().actor)
         assertEquals(listOf("merchant.create"), api.adminAudit(limit = 5, before = page.entries.single().seq).entries.map { it.action })
         api.deleteMyAccount()   // the admin deletes their own account
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         assertEquals(AuditEntry.FORMER_MEMBER, api.adminAudit().entries.first().actor, "an admin who deleted their account shows as a former member")
     }
 }

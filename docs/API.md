@@ -133,8 +133,9 @@ callers cannot create or redeem codes.
 **Ads and money.** Money is integer paisa everywhere, but ad **spend is metered in milli-paisa** (`MILLI = 1000`) so a per-view price is exact; a campaign's `spentMilli` is the source of truth and the `Money` fields are derived. The invariant `cash collected = free balance + unspent running budget + spend` holds after every operation. A campaign ends on its schedule, when its budget cannot cover one more billable event, when its offer ends or is removed, or when stopped; ending releases the whole unspent budget (a sub-paisa remainder stays with the platform). An offer that is merely paused or back in review only stops serving. Full rules: [Product rules §10](PRODUCT_RULES.md).
 
 **Auth, demo mode.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
-The demo merchant phone `+92 300 0000001` yields a `merchant` session, `+92 300 0000000` an `admin` session, and the owner phone of any merchant created through
-`POST /v1/admin/merchants` a `merchant` session for that merchant; anything else is a `consumer`.
+The demo merchant phone `+92 300 0000001` yields a `merchant` session, and the owner phone of any merchant created through
+`POST /v1/admin/merchants` a `merchant` session for that merchant; anything else is a `consumer`. **The demo has no admin account**: `EngineConfig.demoAdminPhones`
+is empty, so no number signs in as an admin through this path (only tests set one). On a real server an admin is a number in `ADMIN_PHONES` or a `users/{phone}` document.
 
 **Auth, real backend.** Firebase Authentication sends and checks the SMS code on the device and issues an ID token. The app sends that token as the
 Bearer token on every request (fetched fresh each time, so refreshes apply). The server verifies it with the Firebase Admin SDK on every request; a missing,

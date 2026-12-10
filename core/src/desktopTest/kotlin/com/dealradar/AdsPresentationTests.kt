@@ -67,7 +67,7 @@ class AdsPresentationTests {
         ads.recordView(ad)
         assertEquals(1, ads.pendingEvents(), "kept while offline")
         env.conditions.offline = false
-        merchantRepo.signInDemoAdmin()
+        env.signInAsAdmin()
         val before = merchantRepo.revenue().impressions
         ads.flush()
         assertEquals(0, ads.pendingEvents())

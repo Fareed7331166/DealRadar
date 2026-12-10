@@ -213,13 +213,13 @@ class AdRulesTests {
 class AdApiTests {
     private var clockNow: Instant = NOW
     private var token: String? = null
-    private val backend = MockBackend({ clockNow })
+    private val backend = MockBackend({ clockNow }, config = TestAccounts.config)
     private val api = KtorDealRadarApi(mockHttpClient(backend, NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0))) { token }
     private var keys = 0
 
     private suspend fun signIn(phone: String) { api.requestOtp(phone); token = api.verifyOtp(phone, MockBackend.DEMO_OTP).token }
     private suspend fun asMerchant() = signIn(MockBackend.DEMO_MERCHANT_PHONE)
-    private suspend fun asAdmin() = signIn(MockBackend.DEMO_ADMIN_PHONE)
+    private suspend fun asAdmin() = signIn(TestAccounts.ADMIN_PHONE)
     private fun rs(n: Long) = Money.rupees(n)
 
     private suspend fun fund(n: Long) = api.topUp(TopUpRequest(rs(n), PayMethod.Raast, "key-${keys++}"))

@@ -3,12 +3,16 @@ package com.dealradar
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import com.dealradar.data.remote.EngineConfig
+import com.dealradar.data.remote.MockBackend
+import com.dealradar.data.repo.AuthRepository
 import com.dealradar.data.repo.CatalogRepository
 import com.dealradar.data.repo.MerchantRepository
 import com.dealradar.data.repo.PrefsRepository
 import com.dealradar.di.createAppKoin
 import com.dealradar.domain.model.AppLanguage
 import com.dealradar.domain.model.ThemeMode
+import com.dealradar.platform.DevClock
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
 import com.dealradar.presentation.Tab
@@ -16,6 +20,7 @@ import com.dealradar.ui.DealRadarApp
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.koin.dsl.module
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -51,7 +56,11 @@ class RenderSmokeTest {
     fun rendersEveryScreen() {
         // Opt-in: ./gradlew :shared:desktopTest -Pdealradar.render=true   (writes PNGs to shared/build/shots)
         org.junit.Assume.assumeTrue("render smoke test is opt-in (-Pdealradar.render=true)", System.getProperty("dealradar.render") == "true")
-        val koin = createAppKoin()
+        // The app's demo has no admin account. To photograph the admin screens, this test (and only this test) gives its own demo server one.
+        val adminPhone = "+92 300 0000000"
+        val koin = createAppKoin(listOf(module {
+            single { MockBackend(clock = { get<DevClock>().now() }, config = EngineConfig(demoAdminPhones = setOf("923000000000"))) }
+        }))
         val nav = koin.get<Navigator>()
         val prefs = koin.get<PrefsRepository>()
         prefs.update { it.copy(theme = ThemeMode.Dark) }
@@ -95,7 +104,7 @@ class RenderSmokeTest {
             nav.push(Route.Wallet()); shot(scene, "16b-ad-balance", 1800); nav.back()
             nav.back()
             nav.push(Route.Search("", null)); shot(scene, "16c-search-with-ads", 2200); nav.back()
-            runBlocking { merchants.signInDemoAdmin() }
+            runBlocking { val auth = koin.get<AuthRepository>(); auth.requestOtp(adminPhone); auth.verify(adminPhone, MockBackend.DEMO_OTP) }
             nav.push(Route.AdminQueue); shot(scene, "17-admin", 2000); nav.back()
             runBlocking { merchants.simulateAdTraffic() }
             nav.push(Route.AdminRevenue); shot(scene, "17a-admin-revenue", 2000); nav.back()

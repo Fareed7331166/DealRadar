@@ -31,7 +31,7 @@ class ApiTests {
     private var clockNow: Instant = NOW
     private var token: String? = null
     private val conditions = NetworkConditions(minLatencyMs = 0, maxLatencyMs = 0)
-    private val backend = MockBackend({ clockNow })
+    private val backend = MockBackend({ clockNow }, config = TestAccounts.config)
     private val api = KtorDealRadarApi(mockHttpClient(backend, conditions)) { token }
 
     private suspend fun signIn(phone: String) { api.requestOtp(phone); token = api.verifyOtp(phone, MockBackend.DEMO_OTP).token }
@@ -99,7 +99,7 @@ class ApiTests {
         // merchants can't self-approve
         signIn(MockBackend.DEMO_MERCHANT_PHONE)
         assertEquals(403, assertFailsWith<ApiException.Http> { api.adminReview(draft.id, ReviewDecision.Approve, "") }.status)
-        signIn(MockBackend.DEMO_ADMIN_PHONE)
+        signIn(TestAccounts.ADMIN_PHONE)
         assertTrue(api.adminQueue().any { it.id == draft.id })
         val approved = api.adminReview(draft.id, ReviewDecision.Approve, "Looks good")
         assertEquals(OfferState.Active, approved.state)

@@ -2,7 +2,17 @@ package com.dealradar
 
 import com.dealradar.data.remote.BackendEngine
 import com.dealradar.data.remote.DealRadarApi
+import com.dealradar.data.remote.EngineConfig
 import com.dealradar.domain.model.Offer
+
+/**
+ * The test-only admin account. The app's demo has **no** admin account ([EngineConfig.demoAdminPhones] is empty by default), so tests that
+ * exercise the admin rules through the demo sign-in turn one on with [config]. Nothing in the app can do that.
+ */
+object TestAccounts {
+    const val ADMIN_PHONE = "+92 300 0000000"
+    val config = EngineConfig(demoAdminPhones = setOf("923000000000"))
+}
 
 /**
  * Every live offer in a city, following the feed's pages. The feed returns at most 50 offers at a time and the sample
