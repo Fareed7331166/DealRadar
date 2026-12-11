@@ -50,51 +50,17 @@ interface PhoneAuth {
 }
 
 /**
- * The real-backend API. Everything is the same HTTP contract as the demo, except sign-in. Two ways in:
- *  - SMS (always): the OTP is sent and checked by Firebase on the device, and then the server is asked who the signed-in user is
- *    (`POST /v1/auth/session`).
- *  - WhatsApp (when the server offers it, [whatsApp] non-null): the server sends and checks the code and returns a Firebase sign-in,
- *    and then the same `POST /v1/auth/session` says who it is. Only one of the two is ever signed in at a time.
+ * The real-backend API. Everything is the same HTTP contract as the demo, except sign-in: the OTP is sent and checked by Firebase
+ * on the device, and then the server is asked who the signed-in user is (`POST /v1/auth/session`).
  */
-class LiveDealRadarApi(
-    private val http: KtorDealRadarApi,
-    private val phoneAuth: PhoneAuth,
-    private val whatsApp: WhatsAppAuth? = null,
-) : DealRadarApi by http {
+class LiveDealRadarApi(private val http: KtorDealRadarApi, private val phoneAuth: PhoneAuth) : DealRadarApi by http {
 
     override suspend fun requestOtp(phone: String) = translate { phoneAuth.sendCode(phone) }
 
     override suspend fun verifyOtp(phone: String, code: String): Session {
         translate { phoneAuth.confirmCode(code) }
-        whatsApp?.signOut()   // only after Firebase accepted the code, so a typo never signs anyone out
         return http.createSession()
     }
-
-    /** Which extra channels the server offers. Failing to ask is not an error: SMS always works and sign-in must not depend on this. */
-    override suspend fun otpChannels(): AuthChannels {
-        val wa = whatsApp ?: return AuthChannels()
-        return try { wa.channels() } catch (e: ApiException) { AuthChannels() }
-    }
-
-    override suspend fun requestOtp(phone: String, channel: OtpChannel) {
-        if (channel != OtpChannel.WhatsApp) return requestOtp(phone)
-        (whatsApp ?: throw whatsAppUnavailable()).send(phone)
-    }
-
-    override suspend fun verifyOtp(phone: String, code: String, channel: OtpChannel): Session {
-        if (channel != OtpChannel.WhatsApp) return verifyOtp(phone, code)
-        val wa = whatsApp ?: throw whatsAppUnavailable()
-        val tokens = wa.verify(phone, code)
-        phoneAuth.signOut()
-        return try {
-            http.createSession().copy(newAccount = tokens.newAccount)
-        } catch (e: Throwable) {
-            wa.signOut()   // a sign-in that didn't finish leaves nothing behind
-            throw e
-        }
-    }
-
-    private fun whatsAppUnavailable() = ApiException.Http(503, ApiError("whatsapp_unavailable", "Codes through WhatsApp aren't available in this build. Use SMS instead."))
 
     // The simulation hooks only exist on the demo server.
     override suspend fun devTick() {}
@@ -114,12 +80,6 @@ class LiveDealRadarApi(
         }
     }
 }
-
-/** Holds the real backend's HTTP client, which is null in demo mode (the dependency container cannot hold a null itself). */
-class LiveHttp(val client: HttpClient?)
-
-/** Holds the WhatsApp sign-in, which exists only against the real backend. */
-class LiveAuth(val whatsApp: WhatsAppAuth?)
 
 /** An HTTP client for the real backend. Pass the platform's engine (OkHttp, Darwin, CIO). */
 fun liveHttpClient(baseUrl: String, engine: HttpClientEngine): HttpClient = HttpClient(engine) {

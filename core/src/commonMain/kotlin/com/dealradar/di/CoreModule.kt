@@ -7,11 +7,8 @@ import com.dealradar.data.remote.BackendConfig
 import com.dealradar.data.remote.LegalLinks
 import com.dealradar.data.remote.DealRadarApi
 import com.dealradar.data.remote.KtorDealRadarApi
-import com.dealradar.data.remote.LiveAuth
 import com.dealradar.data.remote.LiveDealRadarApi
-import com.dealradar.data.remote.LiveHttp
 import com.dealradar.data.remote.PhoneAuth
-import com.dealradar.data.remote.WhatsAppAuth
 import com.dealradar.data.remote.liveHttpClient
 import com.dealradar.data.remote.MockBackend
 import com.dealradar.data.remote.NetworkConditions
@@ -62,24 +59,18 @@ fun coreModule(): Module = module {
     single { SessionHolder(get()) }
     single { AppMode(live = getOrNull<BackendConfig>() != null) }
     single { LegalLinks(getOrNull<BackendConfig>()?.baseUrl) }
-    // The one HTTP client for the real backend (null in demo mode), shared by the API and the WhatsApp sign-in.
-    single { LiveHttp(getOrNull<BackendConfig>()?.let { liveHttpClient(it.baseUrl, platformHttpEngine()) }) }
-    // Null in demo mode. Its own calls need no sign-in, so it has a client of its own that sends no token.
-    single { LiveAuth(get<LiveHttp>().client?.let { WhatsAppAuth(KtorDealRadarApi(it, token = { null }), get()) }) }
     single<DealRadarApi> {
-        val live = get<LiveHttp>().client
-        if (live == null) {
+        val config = getOrNull<BackendConfig>()
+        if (config == null) {
             KtorDealRadarApi(mockHttpClient(get(), get()), token = { get<SessionHolder>().token() })
         } else {
             val phoneAuth = get<PhoneAuth>()
-            val whatsApp = get<LiveAuth>().whatsApp
-            // The ID token is asked for on every request. A WhatsApp sign-in renews its own; otherwise the Firebase SDK hands back a cached
-            // one and refreshes it when it is about to expire.
-            LiveDealRadarApi(KtorDealRadarApi(live, token = { whatsApp?.idToken() ?: phoneAuth.idToken() }), phoneAuth, whatsApp)
+            // The ID token is asked for on every request: the Firebase SDK hands back a cached one and refreshes it when it is about to expire.
+            LiveDealRadarApi(KtorDealRadarApi(liveHttpClient(config.baseUrl, platformHttpEngine()), token = { phoneAuth.idToken() }), phoneAuth)
         }
     }
 
-    single { AuthRepository(get(), get(), get(), getOrNull<PhoneAuth>(), get<LiveAuth>().whatsApp) }
+    single { AuthRepository(get(), get(), get(), getOrNull<PhoneAuth>()) }
     single { CatalogRepository(get(), get(), get(), get()) }
     single { LocationRepository(get(), get()) }
     single { SavedRepository(get(), get()) }

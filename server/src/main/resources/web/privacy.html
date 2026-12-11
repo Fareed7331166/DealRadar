@@ -19,7 +19,7 @@
 <table>
   <thead><tr><th>Information</th><th>When</th><th>Why</th><th>Where it is kept</th></tr></thead>
   <tbody>
-    <tr><td>Your mobile number</td><td data-label="When">When you sign in</td><td data-label="Why">To send you a one-time code (by SMS<!--if-whatsapp--> or, if you choose it, by WhatsApp<!--end-if-->), to recognise you next time, and to keep your redemption codes yours.</td><td data-label="Where">Firebase Authentication and our database (Google).</td></tr>
+    <tr><td>Your mobile number</td><td data-label="When">When you sign in</td><td data-label="Why">To text you a one-time code, to recognise you next time, and to keep your redemption codes yours.</td><td data-label="Where">Firebase Authentication and our database (Google).</td></tr>
     <tr><td>Redemption codes you create</td><td data-label="When">When you get a code for an offer</td><td data-label="Why">So you can show it at the shop, and so the merchant can check it once.</td><td data-label="Where">Our database. Each code is linked to your number. It records the offer, the merchant and branch, the code, its status and its times.</td></tr>
     <tr><td>Offers you report</td><td data-label="When">When you report a wrong or expired offer</td><td data-label="Why">To keep wrong offers off the app, and so each person counts once.</td><td data-label="Where">Our database. We keep which offer you reported and your number.</td></tr>
     <tr><td>What the ad service sees</td><td data-label="When">When the app asks for an ad</td><td data-label="Why">To choose an ad and to limit how often you see the same one.</td><td data-label="Where">Your city, the words you search and the categories you filter by, and a random number the app makes for this install. The per-device counters stay briefly in the server's memory. Ad views and taps are added up per day for each ad, for billing, and are not tied to a person.</td></tr>
@@ -36,7 +36,6 @@
 <h2 id="share">2. Who handles your information</h2>
 <ul>
   <li><strong>Google.</strong> We use Google Firebase and Google Cloud (Authentication, Firestore database, Cloud Run and Hosting) to run DealRadar. Google processes your information for us, including sending the SMS with your one-time code, and may do so in other countries. Mobile networks carry the SMS.</li>
-<!--if-whatsapp-->  <li><strong>WhatsApp (Meta).</strong> If you ask for your sign-in code through WhatsApp, we send your mobile number and the code to WhatsApp, which belongs to Meta, so that it can deliver the message. Meta handles it under its own terms and may process it in other countries. It can see that you received a message from us. We keep nothing about the message except the one-time code, which we hold in memory for a few minutes and then discard.</li><!--end-if-->
   <li><strong>Merchants.</strong> A merchant who checks one of your codes sees the code and the offer. They are not shown your mobile number.</li>
 <!--if-admob-->  <li><strong>Google AdMob (advertising).</strong> The app shows ads from Google AdMob in its ad spots. Google runs them and decides, under its own policies, how it uses the information it collects (section 1). We can't see that information.</li>
 <!--end-if-->
