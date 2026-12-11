@@ -47,7 +47,7 @@ ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this 
 category filters only. An ad that fails to load is simply absent.
 
 Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Compare, Me and the Deal Deck also carry **ad strips** (two on most of them). On a build with Google AdMob each strip shows a Google banner, the same size as Home's, under the app's own **Ad** label. Where Google has no ad
-for a strip, or the build has no AdMob, a merchant's small one-line ad takes its place, with the merchant's name and the same ⋮ menu. Two strips on one screen never show the same merchant ad. A strip never advertises the offer you are looking at, and there is none on the codes tab,
+for a strip, or the build has no AdMob, a merchant's small one-line ad takes its place, with the merchant's name and the same ⋮ menu. Two strips on one screen never show the same merchant ad, and an empty screen (no alerts yet, nothing saved, nothing in range) has none. A strip never advertises the offer you are looking at, and there is none on the codes tab,
 your pass, sign-in, or any merchant or admin screen.
 
 Some builds of the app show a **banner from Google** in the ad spots (on every page's strip, and in the leftover spots on Home and in search), with its own **Ad** label above it. It is not a deal and has no

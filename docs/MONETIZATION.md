@@ -237,7 +237,8 @@ wording below).
    isn't on a store with an `app-ads.txt` file on your developer website. These console steps are from Google's help pages as a web
    search summarised them; none was seen in a real console, so follow the console's current wording if a label differs.
 2. **Android.** In `~/.gradle/gradle.properties` (or with `-P`), set `dealradar.admobAppId` and `dealradar.admobBannerUnitId`
-   (optionally `dealradar.admobTestDevices`). **Debug builds always use Google's sample IDs**, so you can never click your own live
+   (optionally `dealradar.admobTestDevices`). **Keep your real IDs out of this repository's files:** they are not secret (they ship in the app),
+   but if the repository is public anyone can lift the banner unit ID into their own app and send invalid traffic to your account. **Debug builds always use Google's sample IDs**, so you can never click your own live
    ads while developing. Release builds use yours; with neither set they show merchant ads only. Setting only one of the two stops a
    release build with a clear error.
 3. **iOS.** In `iosApp/project.yml`, under `settings.configs.Release`, fill `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID`; Debug already has
@@ -273,11 +274,32 @@ within 4 months or ads stop, and three wrong entries also stop ads until you req
 21st, once the balance passes the payment threshold. Earnings depend on your number of users, how many banners
 they see, and advertisers' bids: **none of this is guaranteed**, and with few users the amounts are small.
 
-### 8.3 What is not verified
+### 8.3 AdMob policy checklist
+
+AdMob can restrict or disable ad serving in an app that breaks its policies, so this is worth reading before you publish. What follows is
+from Google's help pages as a web search summarised them (the policy pages themselves were not readable here), so read the live policy
+pages (for example Google's [Think about the user](https://support.google.com/admob/answer/2936217)) before you rely on it.
+
+- **No ads on a screen without content.** Google does not allow ads on screens without publisher content, with low-value content, or under
+  construction, and enforces it by restricting or disabling ad serving. The app therefore draws no strip over an empty state: none on
+  *No alerts yet*, none over an empty Saved or Watching list, none on Radar when nothing is within range, none on the Deck's *All caught up*
+  screen, and none on Compare until a product has loaded. Home's ads sit between sections that exist, and search results carry ads only when
+  there are at least 3 results.
+- **Not next to buttons.** Banners shouldn't sit right beside interactive elements, since close proximity is a leading cause of accidental
+  clicks. The Deck's strip is under the top bar, away from the swipe card and its buttons; the Saved lists end with a strip after the last
+  row, away from the swipe-to-remove rows; Me's strips sit between cards, not on a button. The first strip on Alerts, Radar and the Saved
+  lists has a gap under the filter chips. These gaps are guesses made without seeing the screen: **look at them on a device.**
+- **Every ad is labelled** with the app's own *Ad* label, and a banner Google cannot fill collapses instead of leaving an empty label.
+- **No interstitials, app-open ads or rewarded ads** are used, so none can launch unexpectedly.
+- **Never click your own live ads**, and don't ask others to (invalid traffic). Debug builds use Google's test ads for this reason.
+- **Reserved space.** A banner has a fixed 320x100 size from the moment its slot is drawn, so it doesn't push content down when it loads.
+  A slot Google cannot fill collapses, which does move content once; that is by design.
+
+### 8.4 What is not verified
 
 - **The Android and iOS code has never been compiled.** There was no Android SDK, no Mac, and no route to Google's Maven or Apple's
   package index. Expect small fixes on the first build. The Swift code is written for SDK v12 names; check them against the version
-  you install. `AdSize.BANNER` / `LARGE_BANNER` are fixed sizes; adaptive banners can fill better.
+  you install. `LARGE_BANNER` (320x100) is a fixed size; adaptive banners can fill better.
 - **Google calls `play-services-ads` "legacy"** and offers a successor (the GMA Next-Gen SDK). The code uses the legacy artifact
   because its API is the one known here; plan a migration.
 - **Google's sample App IDs** in the build files are from memory of Google's quick start and could not be re-checked. The sample banner unit

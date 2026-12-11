@@ -115,8 +115,8 @@ fun SavedScreen() {
             Segmented(Hub.entries, hub, { tr(it.label) }, { hub = it })
         }
         Spacer(Modifier.height(10.dp))
-        // No ad on the codes tab: those are shown at a shop counter.
-        if (hub != Hub.Wallet) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 10.dp), organic = savedIds, slot = 0, screen = "saved", vm = bannerVm)
+        // No ad on the codes tab (shown at a shop counter). The saved and watching lists place their own first strip below their header,
+        // so there is none over an empty list (AdMob forbids ads on a screen with no content).
         when (hub) {
             Hub.Saved -> SavedList(bannerVm, savedIds)
             Hub.Watching -> WatchList(bannerVm, savedIds)
@@ -144,6 +144,7 @@ private fun SavedList(bannerVm: com.dealradar.presentation.AdsViewModel, savedId
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(SavedSort.entries, key = { it.name }) { o -> DrChip(tr(o.label), s.sort == o, { vm.setSort(o) }) } }
             }
         }
+        item(key = "banner-ad-1") { BannerAd(Modifier.padding(vertical = 8.dp), organic = savedIds, slot = 0, screen = "saved", vm = bannerVm) }
         items(s.live, key = { it.offer.id }) { row ->
             val state = rememberSwipeToDismissBoxState(confirmValueChange = { if (it == SwipeToDismissBoxValue.EndToStart) { vm.remove(row.offer); true } else false })
             SwipeToDismissBox(state, enableDismissFromStartToEnd = false, backgroundContent = {
@@ -182,6 +183,7 @@ private fun WatchList(bannerVm: com.dealradar.presentation.AdsViewModel, savedId
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Sp.l, end = Sp.l, bottom = NavInset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(tr("{p} price alerts · {o} reminders", "p" to s.priceCount, "o" to s.offerCount), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim) }
+        item(key = "banner-ad-1") { BannerAd(Modifier.padding(vertical = 4.dp), organic = savedIds, slot = 0, screen = "saved", vm = bannerVm) }
         items(s.rows, key = { it.item.id }) { row ->
             WatchCard(row, onOpen = {
                 if (row.item.kind == WatchKind.Variant) row.productId?.let { p -> nav.push(Route.Compare(p, row.item.refId)) } else nav.openOffer(row.item.refId)

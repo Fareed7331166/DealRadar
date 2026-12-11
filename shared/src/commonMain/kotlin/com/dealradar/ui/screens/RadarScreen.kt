@@ -107,7 +107,8 @@ fun RadarScreen() {
         }
         Spacer(Modifier.height(8.dp))
         val shown = remember(s.blips) { s.blips.map { it.offer.id }.toSet() }
-        BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), organic = shown, slot = 0, screen = "radar", vm = bannerVm)
+        // No ad when nothing was found (AdMob forbids ads on a screen with no content); the gap keeps it off the filter chips.
+        if (s.blips.isNotEmpty()) BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 6.dp, bottom = 8.dp), organic = shown, slot = 0, screen = "radar", vm = bannerVm)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (s.mode) {
