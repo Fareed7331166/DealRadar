@@ -113,6 +113,15 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: suspen
     /** Real server only: asks who the signed-in Firebase user is (role, merchant) once the app holds an ID token. */
     suspend fun createSession(): Session = AppJson.decodeFromString(exec(HttpMethod.Post, "auth/session", body = "{}").bodyAsText())
 
+    // Sign-in with a code sent through WhatsApp (real server only; see WhatsAppApi.kt). None of these needs an existing sign-in.
+    suspend fun whatsAppChannels(): AuthChannels = AppJson.decodeFromString(exec(HttpMethod.Get, "auth/channels").bodyAsText())
+    suspend fun whatsAppSend(phone: String): WhatsAppSendReply =
+        AppJson.decodeFromString(exec(HttpMethod.Post, "auth/whatsapp/send", body = AppJson.encodeToString(WhatsAppSendRequest(phone))).bodyAsText())
+    suspend fun whatsAppVerify(phone: String, code: String): WhatsAppTokens =
+        AppJson.decodeFromString(exec(HttpMethod.Post, "auth/whatsapp/verify", body = AppJson.encodeToString(WhatsAppVerifyRequest(phone, code))).bodyAsText())
+    suspend fun whatsAppRefresh(refreshToken: String): WhatsAppTokens =
+        AppJson.decodeFromString(exec(HttpMethod.Post, "auth/whatsapp/refresh", body = AppJson.encodeToString(WhatsAppRefreshRequest(refreshToken))).bodyAsText())
+
 
     private suspend fun exec(method: HttpMethod, path: String, query: Map<String, String?> = emptyMap(), body: String? = null): HttpResponse {
         val resp = try {

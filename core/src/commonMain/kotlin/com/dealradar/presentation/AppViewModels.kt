@@ -2,6 +2,7 @@ package com.dealradar.presentation
 
 import com.dealradar.data.remote.ApiException
 import com.dealradar.data.remote.NetworkConditions
+import com.dealradar.data.remote.OtpChannel
 import com.dealradar.data.repo.AccountRepository
 import com.dealradar.data.repo.AlertsRepository
 import com.dealradar.data.repo.AuthRepository
@@ -166,6 +167,11 @@ data class AuthState(
     val error: String? = null,
     val resendIn: Int = 0,
     val done: Session? = null,
+    /** How the code will be sent. WhatsApp is chosen for the person when the server offers it; SMS is always possible. */
+    val channel: OtpChannel = OtpChannel.Sms,
+    val whatsAppAvailable: Boolean = false,
+    /** A WhatsApp send just failed in a way the person can get around by asking for the code by SMS instead. */
+    val smsFallback: Boolean = false,
 ) {
     val phoneValid get() = AuthViewModel.normalizePhone(phone) != null
     val codeValid get() = code.length == 6
@@ -175,18 +181,33 @@ class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : V
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
-    fun onPhone(v: String) = _state.update { it.copy(phone = v.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16), error = null) }
+    init {
+        // Ask the server what it can send codes through; if that fails the person simply gets SMS.
+        scope.launch { if (auth.channels().whatsapp) _state.update { it.copy(whatsAppAvailable = true, channel = OtpChannel.WhatsApp) } }
+    }
+
+    fun onChannel(c: OtpChannel) = _state.update { if (c == OtpChannel.WhatsApp && !it.whatsAppAvailable) it else it.copy(channel = c, error = null, smsFallback = false) }
+
+    /** Gives up on WhatsApp and asks for the same code by SMS, from the number step or the code step. */
+    fun useSmsInstead() { _state.update { it.copy(channel = OtpChannel.Sms, smsFallback = false, error = null) }; sendCode() }
+
+    fun onPhone(v: String) = _state.update { it.copy(phone = v.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16), error = null, smsFallback = false) }
     fun onCode(v: String) = _state.update { it.copy(code = v.filter(Char::isDigit).take(6), error = null) }
 
     fun sendCode() {
         val phone = AuthViewModel.normalizePhone(_state.value.phone) ?: return _state.update { it.copy(error = "Enter a valid Pakistani mobile number, e.g. 0300 1234567.") }
         scope.launch {
-            _state.update { it.copy(busy = true, error = null) }
+            val channel = _state.value.channel
+            _state.update { it.copy(busy = true, error = null, smsFallback = false) }
             try {
-                auth.requestOtp(phone)
-                _state.update { it.copy(busy = false, step = AuthStep.Code, code = "", resendIn = 30) }
+                auth.requestOtp(phone, channel)
+                _state.update { it.copy(busy = false, step = AuthStep.Code, code = "", resendIn = if (channel == OtpChannel.WhatsApp) WHATSAPP_RESEND_SECONDS else 30) }
                 while (_state.value.resendIn > 0) { delay(1000); _state.update { it.copy(resendIn = it.resendIn - 1) } }
-            } catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
+            } catch (e: Exception) {
+                // WhatsApp saying "not on WhatsApp" or "unavailable" is not the end of the road: offer SMS
+                val fallback = channel == OtpChannel.WhatsApp && e is ApiException.Http && e.error.code in WHATSAPP_FALLBACK_CODES
+                _state.update { it.copy(busy = false, error = e.userMessage(), smsFallback = fallback) }
+            }
         }
     }
 
@@ -197,7 +218,7 @@ class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : V
         scope.launch {
             _state.update { it.copy(busy = true, error = null) }
             try {
-                val session = auth.verify(phone, s.code)
+                val session = auth.verify(phone, s.code, s.channel)
                 _state.update { it.copy(busy = false, done = session) }
             } catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
         }
@@ -206,6 +227,12 @@ class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : V
     fun editPhone() = _state.update { it.copy(step = AuthStep.Phone, code = "", error = null) }
 
     companion object {
+        /** The server will not send another WhatsApp code to the same number for this long, so the Resend button waits for it. */
+        const val WHATSAPP_RESEND_SECONDS = 60
+
+        /** Server errors after which asking for the code by SMS is the sensible next step. */
+        val WHATSAPP_FALLBACK_CODES = setOf("not_on_whatsapp", "whatsapp_unavailable", "whatsapp_failed")
+
         /** "0300 1234567", "+92 300 1234567", "923001234567" -> "+923001234567"; null if not a PK mobile number. */
         fun normalizePhone(raw: String): String? = com.dealradar.domain.logic.PhoneNumbers.normalizePk(raw)
     }
