@@ -96,6 +96,22 @@ object AdPolicy {
         else -> AdFill.None
     }
 
+    /**
+     * What fills a small ad STRIP, the spots on every page other than Home's cards and the search results. Here the network banner comes
+     * first, at the same size as Home's, so every page looks alike; a merchant ad takes the strip only as a fallback, when this build has
+     * no network ([networkAvailable] false) or the network has nothing for it ([networkFailed]). The strip at [slot] then shows the
+     * merchant ad at the same index, so two strips on one page never show the same ad. Merchant ads keep Home's cards and the search
+     * results, where [fill] still gives them priority.
+     *
+     * A network banner is shown only for the first [NETWORK_MAX_PER_SCREEN] strips of a screen.
+     */
+    fun stripFill(slot: Int, merchantAdCount: Int, networkAvailable: Boolean, networkFailed: Boolean): AdFill = when {
+        slot < 0 -> AdFill.None
+        networkAvailable && !networkFailed && slot < NETWORK_MAX_PER_SCREEN -> AdFill.Network
+        slot < merchantAdCount -> AdFill.Merchant
+        else -> AdFill.None
+    }
+
     /** The fills for the first [positions] ad positions of a screen, stopping at the first one that stays empty. */
     fun fills(positions: Int, merchantAdCount: Int, merchantsLoaded: Boolean, networkAvailable: Boolean): List<AdFill> =
         (0 until positions).map { fill(it, merchantAdCount, merchantsLoaded, networkAvailable) }.takeWhile { it != AdFill.None }

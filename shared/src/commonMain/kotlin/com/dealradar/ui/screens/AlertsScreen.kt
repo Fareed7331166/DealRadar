@@ -92,12 +92,12 @@ fun AlertsScreen() {
                 DrChip(tr(t.label()), s.filter == t, { vm.setFilter(if (s.filter == t) null else t) }, badge = s.counts[t]?.toString())
             }
         }
-        BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 10.dp), slot = 0, vm = bannerVm)
+        BannerAd(Modifier.padding(horizontal = Sp.l).padding(top = 10.dp), slot = 0, screen = "alerts", vm = bannerVm)
         if (s.events.isEmpty()) {
             EmptyState(Icons.Rounded.NotificationsNone, tr("No alerts yet"), tr("Watch a product's price or tap the bell on a deal. Alerts land here, and we cap pushes at 4 a day."))
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Sp.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(s.events, key = { it.id }) { e -> AlertRow(e, Fmt.timeAgo(now - e.createdAt)) { vm.open(e)?.let(nav::push) } }
-            item(key = "banner-ad-2") { BannerAd(slot = 1, vm = bannerVm) }
+            item(key = "banner-ad-2") { BannerAd(slot = 1, screen = "alerts", vm = bannerVm) }
         }
     }
 }

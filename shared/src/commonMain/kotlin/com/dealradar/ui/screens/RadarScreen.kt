@@ -107,7 +107,7 @@ fun RadarScreen() {
         }
         Spacer(Modifier.height(8.dp))
         val shown = remember(s.blips) { s.blips.map { it.offer.id }.toSet() }
-        BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), organic = shown, slot = 0, vm = bannerVm)
+        BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), organic = shown, slot = 0, screen = "radar", vm = bannerVm)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (s.mode) {
@@ -124,7 +124,7 @@ fun RadarScreen() {
                 RadarMode.List -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Sp.l, end = Sp.l, bottom = NavInset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (s.blips.isEmpty()) item { EmptyState(Icons.Rounded.Radar, tr("Nothing within {r} km", "r" to s.radiusKm), tr("Try a wider radius or fewer filters.")) }
                     items(s.blips, key = { it.offer.id + it.branch.id }) { b -> BlipRow(b, now) { nav.openOffer(b.offer.id) } }
-                    if (s.blips.isNotEmpty()) item(key = "banner-ad-2") { BannerAd(organic = shown, slot = 1, vm = bannerVm) }
+                    if (s.blips.isNotEmpty()) item(key = "banner-ad-2") { BannerAd(organic = shown, slot = 1, screen = "radar", vm = bannerVm) }
                 }
             }
             if (selected != null && s.mode != RadarMode.List) {

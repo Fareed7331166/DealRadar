@@ -116,7 +116,7 @@ fun SavedScreen() {
         }
         Spacer(Modifier.height(10.dp))
         // No ad on the codes tab: those are shown at a shop counter.
-        if (hub != Hub.Wallet) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 10.dp), organic = savedIds, slot = 0, vm = bannerVm)
+        if (hub != Hub.Wallet) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 10.dp), organic = savedIds, slot = 0, screen = "saved", vm = bannerVm)
         when (hub) {
             Hub.Saved -> SavedList(bannerVm, savedIds)
             Hub.Watching -> WatchList(bannerVm, savedIds)
@@ -164,7 +164,7 @@ private fun SavedList(bannerVm: com.dealradar.presentation.AdsViewModel, savedId
             }
         }
         // Last in the list, away from the swipe-to-remove rows.
-        item(key = "banner-ad-2") { BannerAd(organic = savedIds, slot = 1, vm = bannerVm) }
+        item(key = "banner-ad-2") { BannerAd(organic = savedIds, slot = 1, screen = "saved", vm = bannerVm) }
     }
 }
 
@@ -187,7 +187,7 @@ private fun WatchList(bannerVm: com.dealradar.presentation.AdsViewModel, savedId
                 if (row.item.kind == WatchKind.Variant) row.productId?.let { p -> nav.push(Route.Compare(p, row.item.refId)) } else nav.openOffer(row.item.refId)
             }, onEdit = { editing = row }, onRemove = { vm.remove(row) })
         }
-        item(key = "banner-ad-2") { BannerAd(organic = savedIds, slot = 1, vm = bannerVm) }
+        item(key = "banner-ad-2") { BannerAd(organic = savedIds, slot = 1, screen = "saved", vm = bannerVm) }
     }
     editing?.let { row -> TargetDialog(row, { vm.setTarget(row, it); editing = null }, { editing = null }) }
 }

@@ -126,6 +126,45 @@ class AdRulesTests {
         assertEquals(AdFill.None, AdPolicy.fill(-1, 0, merchantsLoaded = true, networkAvailable = true))
     }
 
+    // ---- strips (every page but Home's cards and search): the Google banner first, a merchant ad as the fallback ----------------
+
+    @Test fun stripsShowTheGoogleBannerFirstWhateverMerchantAdsExist() {
+        // Google available and working: the first three strips are Google banners even when merchants have ads for them
+        for (merchants in 0..5) {
+            assertEquals(
+                listOf(AdFill.Network, AdFill.Network, AdFill.Network),
+                (0..2).map { AdPolicy.stripFill(it, merchants, networkAvailable = true, networkFailed = false) },
+                "$merchants merchant ads must not displace the banner on a strip",
+            )
+        }
+        // the per-screen cap still holds: a fourth strip is not a banner, and with no merchant ad it stays empty
+        assertEquals(AdFill.None, AdPolicy.stripFill(3, 0, networkAvailable = true, networkFailed = false))
+        assertEquals(AdFill.Merchant, AdPolicy.stripFill(3, 4, networkAvailable = true, networkFailed = false), "past the cap a merchant ad may still fill it")
+    }
+
+    @Test fun aStripFallsBackToTheMerchantAdAtTheSameIndexWhenGoogleHasNothing() {
+        // no AdMob on this build (demo, desktop, no unit id): merchants fill the strips exactly as before
+        assertEquals(
+            listOf(AdFill.Merchant, AdFill.Merchant, AdFill.None),
+            (0..2).map { AdPolicy.stripFill(it, 2, networkAvailable = false, networkFailed = false) },
+        )
+        // Google reported no fill for this strip: that strip (only) falls back
+        assertEquals(AdFill.Merchant, AdPolicy.stripFill(1, 2, networkAvailable = true, networkFailed = true))
+        assertEquals(AdFill.Network, AdPolicy.stripFill(0, 2, networkAvailable = true, networkFailed = false), "the other strip keeps its banner")
+        // nothing from Google and no merchant ad: the strip is empty, never a crash or an "Ad" label over nothing
+        assertEquals(AdFill.None, AdPolicy.stripFill(0, 0, networkAvailable = true, networkFailed = true))
+        assertEquals(AdFill.None, AdPolicy.stripFill(0, 0, networkAvailable = false, networkFailed = false))
+        assertEquals(AdFill.None, AdPolicy.stripFill(-1, 3, networkAvailable = true, networkFailed = false))
+    }
+
+    @Test fun twoStripsOnOnePageNeverShowTheSameMerchantAd() {
+        // both strips fall back: strip N takes merchant ad N, so they differ
+        val fills = (0..1).map { AdPolicy.stripFill(it, 2, networkAvailable = false, networkFailed = false) }
+        assertEquals(listOf(AdFill.Merchant, AdFill.Merchant), fills)
+        // a strip whose merchant index is past the ads it has gets nothing rather than repeating strip 0's ad
+        assertEquals(AdFill.None, AdPolicy.stripFill(1, 1, networkAvailable = false, networkFailed = false))
+    }
+
     @Test fun fillsListStopsAtTheFirstEmptyPosition() {
         assertEquals(listOf(AdFill.Merchant, AdFill.Network, AdFill.Network, AdFill.Network), AdPolicy.fills(4, 1, true, true))
         assertEquals(listOf(AdFill.Merchant, AdFill.Merchant), AdPolicy.fills(4, 2, true, false), "no network: just the merchant ads")

@@ -11,7 +11,7 @@ It can also run against a **real backend**: the `:server` module (Ktor on Cloud 
 [docs/BACKEND.md](docs/BACKEND.md) for what you must set up and what is untested.
 
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
-> and tested (268 core tests and 88 server tests, 0 failures; 11 of the server tests need the Firebase emulators); the Compose UI is
+> and tested (271 core tests and 88 server tests, 0 failures; 11 of the server tests need the Firebase emulators); the Compose UI is
 > type-checked but has **never been run**; the Android and iOS projects, including their Firebase code, are written but have
 > **never been built**; the real backend has run only against the Firebase emulators, never a live Firebase project.
 
@@ -24,7 +24,7 @@ SDK or macOS. That decides what could be checked:
 
 | Part | State | Evidence |
 |---|---|---|
-| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 268 tests, 0 failures |
+| `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 271 tests, 0 failures |
 | `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 88 tests, 0 failures (77 run anywhere; the other 10 need the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
 | Firebase phone sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, the Swift bridge and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity and APNs are untested |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
@@ -118,8 +118,10 @@ Added on top:
   search words, category), never change ranking or the Radar Score, and can be hidden. An admin revenue screen separates
   earned revenue from cash held for merchants. **Payments are mocked**; [docs/MONETIZATION.md](docs/MONETIZATION.md) explains how to
   collect real revenue.
-- **Google AdMob banners for the ad spots no merchant bought.** A merchant's ad always wins; where none is available, a small banner from
-  Google fills the spot (at most 3 per screen; a banner Google can't fill collapses; each carries the app's own *Ad* label). It asks for
+- **Google AdMob banners on every ad spot.** Every page's ad strip (Explore, offer detail, Radar, Saved, Alerts, Compare, Me, the Deal Deck) shows the
+  same 320x100 Google banner Home shows, and a merchant's small one-line ad takes the strip only when Google has nothing for it or the build has no AdMob.
+  On Home's cards and in search results a merchant's ad still comes first and Google fills the leftover spots (at most 3 per screen; a banner Google can't
+  fill collapses; each carries the app's own *Ad* label). It asks for
   non-personalised ads. The rule is tested; **the Android and iOS code has never been compiled or run** (no Android SDK, no Mac, no route to
   Google's Maven). Debug builds always use Google's test IDs, release builds use yours, and with none set the app shows merchant ads only.
   The privacy policy switches to disclosing Google's ad software when the server has `ADMOB_ENABLED=true`. Setup, Play and App Store
@@ -177,7 +179,7 @@ androidApp/  Android host (Application + Activity)         iosApp/  SwiftUI host
 
 ### Tests
 
-**`:core` (268).** 203 in `commonTest` (pure logic; 39 of them cover the ad rules (including which ad fills a position: merchant, network or none) and the ad API; 31 cover merchant and product creation, editing, suspension and deletion; 11 cover the admin activity log and server-side account deletion; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
+**`:core` (271).** 206 in `commonTest` (pure logic; 42 of them cover the ad rules (including which ad fills a position: merchant, network or none) and the ad API; 31 cover merchant and product creation, editing, suspension and deletion; 11 cover the admin activity log and server-side account deletion; 11 cover the live-API wiring and the snapshot and production rules): offer visibility and honest-discount rules, Radar Score, search and product matching,
 alert evaluator, price insight, offer validation, QR encoder, the food pictures (every drawing well-formed, the right dish picked from a title, look-alike words not matched), bank-card discounts and the Home and Trending card rows, who may call which route (every route of the shared URL table called as a visitor, a shopper, a merchant and an admin), and the `/v1` API contract (rate limits, merchant lifecycle,
 single-use codes, OTP). 65 in `desktopTest` (JVM + in-memory SQLite + mock server): repositories (sync, offline cache and
 expiry, saved, watchlist alerts, wallet), view-models (home, search, offer detail, compare, watchlist, radar, deck, saved,

@@ -16,7 +16,7 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (268 tests)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (271 tests)
 ./gradlew :server:test                      # the real backend (88 tests; 11 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
@@ -179,7 +179,7 @@ pushed) has not been built by the authoring sandbox; check the current Android K
 
 ### Google AdMob (ads for spots no merchant bought)
 
-The common code is `shared/.../ui/ads/NetworkAds.kt` (an interface, `NoNetworkAds` as the default, and the labelled `NetworkAdSlot`) and the pure rule `AdPolicy.fill`; a platform adds a `NetworkAds` through a Koin override, the way `PhoneAuth` is added. Android: set `dealradar.admobAppId`, `dealradar.admobBannerUnitId` and optionally `dealradar.admobTestDevices` in `~/.gradle/gradle.properties`; debug builds always use Google's sample IDs. iOS: `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID` under `settings.configs` in `iosApp/project.yml`. With no banner unit the app is merchant-ads-only. **None of the Android and iOS code has been compiled.** Full steps: [MONETIZATION.md](MONETIZATION.md) section 8.
+The common code is `shared/.../ui/ads/NetworkAds.kt` (an interface, `NoNetworkAds` as the default, and the labelled `NetworkAdSlot`) and the pure rules `AdPolicy.fill` (Home, search: merchants first) and `AdPolicy.stripFill` (every other page's strip: the banner first, a merchant as the fallback; pass a distinct `screen` to `BannerAd` on a new page); a platform adds a `NetworkAds` through a Koin override, the way `PhoneAuth` is added. Android: set `dealradar.admobAppId`, `dealradar.admobBannerUnitId` and optionally `dealradar.admobTestDevices` in `~/.gradle/gradle.properties`; debug builds always use Google's sample IDs. iOS: `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID` under `settings.configs` in `iosApp/project.yml`. With no banner unit the app is merchant-ads-only. **None of the Android and iOS code has been compiled.** Full steps: [MONETIZATION.md](MONETIZATION.md) section 8.
 
 ### Go to a real backend
 

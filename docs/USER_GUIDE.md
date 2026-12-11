@@ -46,11 +46,11 @@ with "Sponsored by {merchant}". They show the same Radar Score as any deal and n
 ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this device). Ads are chosen from your city, your search words and the
 category filters only. An ad that fails to load is simply absent.
 
-Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Compare, Me and the Deal Deck also carry **small one-line strips** (two on most of them) with the same **Ad** label,
-the merchant's name and the same ⋮ menu. Two strips on one screen never show the same ad. A strip never advertises the offer you are looking at, and there is none on the codes tab,
+Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Compare, Me and the Deal Deck also carry **ad strips** (two on most of them). On a build with Google AdMob each strip shows a Google banner, the same size as Home's, under the app's own **Ad** label. Where Google has no ad
+for a strip, or the build has no AdMob, a merchant's small one-line ad takes its place, with the merchant's name and the same ⋮ menu. Two strips on one screen never show the same merchant ad. A strip never advertises the offer you are looking at, and there is none on the codes tab,
 your pass, sign-in, or any merchant or admin screen.
 
-Where no merchant has bought an ad spot, some builds of the app show a **small banner from Google** instead, with its own **Ad** label above it. It is not a deal and has no
+Some builds of the app show a **banner from Google** in the ad spots (on every page's strip, and in the leftover spots on Home and in search), with its own **Ad** label above it. It is not a deal and has no
 Radar Score. These are asked for as non-personalised ads, and Google's ad software can still collect some device information; **About → Ads from Google** and the privacy policy
 explain what. A banner Google can't fill simply isn't drawn. Builds that have it show *Ads from Google* in About; builds without it never show a Google banner.
 

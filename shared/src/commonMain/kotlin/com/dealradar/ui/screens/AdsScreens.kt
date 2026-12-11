@@ -113,38 +113,40 @@ fun AdSlot(ad: AdDecision, now: Instant, vm: AdsViewModel, whyContext: String, m
 }
 
 /**
- * The small ad strip for consumer screens. Shows nothing while there is nothing to show (no ads, offline, all hidden or capped).
- * [organic] holds offers the screen already shows: an ad for one of those is skipped, never repeated.
+ * The ad strip for consumer screens (every page except Home's ad cards and the search results). It shows the same Google banner Home
+ * shows, at the same size; a merchant ad takes the strip only when Google has nothing for it or this build has no AdMob (see
+ * `AdPolicy.stripFill`). Shows nothing while there is nothing to show (no ads, offline, all hidden or capped).
+ * [organic] holds offers the screen already shows: a merchant ad for one of those is skipped, never repeated.
  *
- * A long screen may carry two strips. They must share one [vm] (create it once with `koinVm<AdsViewModel>(AdPlacement.Banner)` and pass it
- * to both) and take different [slot]s (0 for the first, 1 for the second): each strip then shows its own ad, so no ad appears twice on a
- * screen, even after one is hidden.
+ * A long screen may carry several strips. They must share one [vm] (create it once with `koinVm<AdsViewModel>(AdPlacement.Banner)` and pass it
+ * to all of them) and take different [slot]s (0 for the first, 1 for the second): each strip then shows its own ad, so no ad appears twice on a
+ * screen, even after one is hidden. [screen] names the page: the Google banner is kept per `screen-slot`, so two pages never fight over one.
  */
 @Composable
 fun BannerAd(
-    modifier: Modifier = Modifier, organic: Set<String> = emptySet(), slot: Int = 0,
+    modifier: Modifier = Modifier, organic: Set<String> = emptySet(), slot: Int = 0, screen: String = "strip",
     vm: AdsViewModel = koinVm<AdsViewModel>(AdPlacement.Banner),
 ) {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val network = rememberNetworkAds()
     val merchantAds = s.visible(organic)
-    val ad = merchantAds.getOrNull(slot)
-    if (ad == null) {
-        // no merchant ad for this strip: an ad-network banner fills it where this build has one (merchants always come first)
-        if (AdPolicy.fill(slot, merchantAds.size, s.loaded, network.available) == AdFill.Network) {
-            NetworkAdSlot("strip-$slot", NetworkBannerSize.Compact, modifier)
+    val key = "$screen-$slot"
+    when (AdPolicy.stripFill(slot, merchantAds.size, network.available, network.hasFailed(key))) {
+        AdFill.Network -> NetworkAdSlot(key, NetworkBannerSize.Card, modifier)
+        AdFill.Merchant -> {
+            val ad = merchantAds[slot]
+            AdBanner(
+                ad, whyContext = tr("It's a boosted deal in your city."),
+                onShown = { vm.shown(ad) },
+                onTap = { vm.tapped(ad); nav.openOffer(ad.offer.id) },
+                onHide = { vm.hide(ad) },
+                onHowAdsWork = { nav.push(Route.About) },
+                modifier = modifier,
+            )
         }
-        return
+        AdFill.None -> {}
     }
-    AdBanner(
-        ad, whyContext = tr("It's a boosted deal in your city."),
-        onShown = { vm.shown(ad) },
-        onTap = { vm.tapped(ad); nav.openOffer(ad.offer.id) },
-        onHide = { vm.hide(ad) },
-        onHowAdsWork = { nav.push(Route.About) },
-        modifier = modifier,
-    )
 }
 
 private val BUDGET_PRESETS = listOf(500L, 1000L, 2000L, 5000L, 10000L)

@@ -205,7 +205,7 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
                     }
                 }
                 // an ad strip between the trending rows and the product comparisons (never for a deal already in the trending row)
-                item("banner-ad") { BannerAd(organic = remember(s.trendingCards) { s.trendingCards.map { it.id }.toSet() }) }
+                item("banner-ad") { BannerAd(screen = "explore", organic = remember(s.trendingCards) { s.trendingCards.map { it.id }.toSet() }) }
                 if (s.products.isNotEmpty()) item("compare") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr("Compare prices"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
@@ -239,7 +239,7 @@ fun ExploreScreen(initialQuery: String = "", initialCategory: Category? = null, 
                         when (row) {
                             is FeedRow.Deal -> DealRow(row.card, now, { nav.openOffer(row.card.id) }, { vm.toggleSave(row.card.offer) })
                             is FeedRow.Sponsored -> AdSlot(row.ad, now, adsVm, adWhy)
-                            is FeedRow.Network -> NetworkAdSlot("search-${row.index}", NetworkBannerSize.Compact)
+                            is FeedRow.Network -> NetworkAdSlot("search-${row.index}", NetworkBannerSize.Card)
                         }
                     }
                     if (s.loadingMore) items(2, key = { "more$it" }) { DealRowSkeleton() }
