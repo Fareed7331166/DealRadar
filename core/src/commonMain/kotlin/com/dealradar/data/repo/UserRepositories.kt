@@ -81,25 +81,19 @@ class AuthRepository(
     private val prefs: PrefsRepository,
     /** Set only against the real backend: signing out must also end the Firebase session on the device. */
     private val phoneAuth: com.dealradar.data.remote.PhoneAuth? = null,
-    /** Set only against the real backend: a WhatsApp sign-in has its own tokens to forget. */
-    private val whatsApp: com.dealradar.data.remote.WhatsAppAuth? = null,
 ) {
     val session: StateFlow<Session?> get() = holder.session
 
-    /** What else (besides SMS) this server can send codes through. Never throws. */
-    suspend fun channels(): com.dealradar.data.remote.AuthChannels = runCatching { api.otpChannels() }.getOrDefault(com.dealradar.data.remote.AuthChannels())
+    suspend fun requestOtp(phone: String) = api.requestOtp(phone)
 
-    suspend fun requestOtp(phone: String, channel: com.dealradar.data.remote.OtpChannel = com.dealradar.data.remote.OtpChannel.Sms) = api.requestOtp(phone, channel)
-
-    /** The returned session may say whether the account is new ([Session.newAccount]); what is stored never does. */
-    suspend fun verify(phone: String, code: String, channel: com.dealradar.data.remote.OtpChannel = com.dealradar.data.remote.OtpChannel.Sms): Session {
-        val s = api.verifyOtp(phone, code, channel)
-        holder.set(s.copy(newAccount = null))
+    suspend fun verify(phone: String, code: String): Session {
+        val s = api.verifyOtp(phone, code)
+        holder.set(s)
         prefs.update { it.copy(phone = phone) }
         return s
     }
 
-    fun signOut() { phoneAuth?.signOut(); whatsApp?.signOut(); holder.set(null); prefs.update { it.copy(phone = null) } }
+    fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null) } }
 }
 
 // ------------------------------------------------------------------------------------------------------------------

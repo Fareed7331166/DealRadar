@@ -66,7 +66,6 @@ I could not create any of these for you: they live in your Google account.
 4. The phone numbers of the people who should be admins.
 5. For the privacy policy and the web delete page (step 6): the **name** of the person or business that runs DealRadar, a **contact email**, and
    the **API key of a Firebase web app**. Nobody but you can say who runs the service, so the policy shows a red "not set" marker until you do.
-6. Optional, for sign-in codes through WhatsApp (step 7): a Meta WhatsApp Business account with a phone number, an approved *authentication* message template and a permanent access token. Meta bills per message.
 
 ## What it costs, and the free plan
 
@@ -80,7 +79,6 @@ pay-as-you-go plan). Check the live pages before you decide ([Firestore quotas](
 | **Phone sign-in with real SMS** | **No.** Google's limits page says verification SMS is on the Blaze plan only. | **Fictional test numbers** (Authentication → Sign-in method → Phone → *Phone numbers for testing*) send no SMS, and Firebase suggests them for testing. I could not check in a console whether they are offered on Spark. |
 | **Cloud Run** (the server) and Cloud Build | **No: it needs a billing account.** Its own free tier is generous at low traffic. | I did not find Google's page stating this in my search; confirm it on the Cloud Run and Firebase pricing pages. |
 | **Hosting** | Has a free quota; the rewrite to Cloud Run in `firebase.json` is a Cloud Run feature. | |
-| **WhatsApp sign-in codes** (optional, step 7) | **No.** Meta's WhatsApp Business Platform, not Google, bills per authentication message. | I found no Meta price for Pakistan, only secondary sources saying about US$0.010 to 0.015 a message; `WHATSAPP_DAILY_CAP` bounds the daily cost. |
 
 **What step 2 below costs.** The deploy command in step 2 keeps one instance always running with its CPU always on and 1 GiB of memory (`--min-instances 1 --no-cpu-throttling --memory 1Gi`).
 That is outside Cloud Run's free tier and **costs money every month**, however few people use the app. A cheaper (untested) variant for a first launch is `--min-instances 0 --memory 512Mi`
@@ -226,78 +224,6 @@ check it against Pakistani law or Google's current policy text. It is in English
 
 Pages are cached for about 5 minutes in browsers and 15 minutes at Hosting's CDN, so a change can take that long to show.
 
-### 7. Sign-in codes through WhatsApp (optional)
-
-Out of the box people sign in with a code sent by SMS through Firebase. If you also do this step, the sign-in screen shows **WhatsApp** (preselected) next to **SMS**, and the code arrives as a WhatsApp message.
-**SMS stays as the fallback and is one tap away on the code step**: WhatsApp can accept a message and never deliver it, and nothing tells the server, so the app never leaves a person stuck waiting.
-
-**How it works.** The server, not the phone, sends and checks these codes (`WhatsAppRoutes.kt`, `WhatsAppCodes.kt`, `MetaCloud.kt`, `WhatsAppSignIn.kt`):
-
-1. The app calls `POST /v1/auth/whatsapp/send`. The server makes a 6-digit code, keeps only a keyed hash of it in memory (never in Firestore, never in a log), and sends it through Meta's WhatsApp Cloud API as an approved *authentication* message template.
-2. The person types the code. `POST /v1/auth/whatsapp/verify` checks it, then finds the Firebase user for that number (or creates one), mints a Firebase **custom token**, and exchanges it through Firebase's own `signInWithCustomToken` endpoint for an ID token and a refresh token, which it returns.
-3. From then on the app uses that ID token like any other: the same `POST /v1/auth/session`, the same roles, the same checks on every request. It renews the token through `POST /v1/auth/whatsapp/refresh`, which calls Firebase's secure-token endpoint. No Firebase code runs on the phone for this, so it needs nothing from the Android or iOS projects, and the Firebase web API key never leaves the server.
-
-It is the same Firebase user an SMS sign-in makes (they are keyed by the phone number), so a person can come in either way on different days and keeps one account, one role and one set of codes.
-
-**Account detection.** `verify` tells the app whether this number is new: a number with no Firebase user and no merchant or admin role is a new account (the app says "Welcome! Your account is ready."); anything else is returning ("Welcome back!"). Only the person who just proved they hold the number is told. An **SMS** sign-in does not report it, so the app just says "Signed in".
-
-**What you need from Meta.** None of this can be created for you, and I could not open Meta's pages from here, so check each point against Meta's current documentation:
-
-1. A Meta developer account and a Meta business account, with the **WhatsApp Business Platform** added.
-2. A WhatsApp Business account and a phone number registered on the Business Platform (a number already in use in the ordinary WhatsApp app generally has to be removed from it first). Its **phone number ID** is `WHATSAPP_PHONE_NUMBER_ID`.
-3. A message template in the **Authentication** category, approved by Meta. It has one variable (the code) and a copy-code button. Its name is `WHATSAPP_TEMPLATE_NAME` and its language `WHATSAPP_TEMPLATE_LANG` (default `en_US`; the language must match one you got approved).
-4. A **permanent access token** (from a system user with the `whatsapp_business_messaging` permission). That is `WHATSAPP_ACCESS_TOKEN`, and it is a secret: put it in Secret Manager, never in the repository or in `--set-env-vars`.
-
-**Settings.**
-
-| Variable | Meaning |
-|---|---|
-| `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_TEMPLATE_NAME` | All three are needed. With none of them set the feature is off and nothing changes; with only some set the server starts, logs which are missing, and keeps it off. |
-| `WHATSAPP_TEMPLATE_LANG` | Default `en_US`. |
-| `WHATSAPP_GRAPH_VERSION` | Default `v23.0`. Meta retires old versions, so check it when you deploy. |
-| `WHATSAPP_DAILY_CAP` | Default 3000 codes a day for the whole server (see "Cost and abuse" below). |
-| `WHATSAPP_DEV_LOG_CODES` | `true` logs the code instead of sending it. **Honoured only when the Firebase emulators are in use and Meta is not configured**, so it cannot leak codes in production. |
-| `FIREBASE_WEB_API_KEY` | Also required (step 6 sets it): the server needs it to exchange the custom token. Without it the feature stays off. |
-
-**On Cloud Run** (keep the token out of your shell history: the command reads it from the terminal, so paste it and press Ctrl-D):
-
-```bash
-gcloud secrets create whatsapp-access-token --data-file=-
-gcloud secrets add-iam-policy-binding whatsapp-access-token \
-  --member "serviceAccount:SERVICE_ACCOUNT_EMAIL" --role roles/secretmanager.secretAccessor
-
-# Minting the Firebase custom token needs the server to be allowed to sign. A service-account key can; Cloud Run's own account needs this grant on itself:
-gcloud services enable iamcredentials.googleapis.com
-gcloud iam service-accounts add-iam-policy-binding SERVICE_ACCOUNT_EMAIL \
-  --member "serviceAccount:SERVICE_ACCOUNT_EMAIL" --role roles/iam.serviceAccountTokenCreator
-
-gcloud run deploy dealradar-api --source . --region asia-south1 \
-  --update-secrets WHATSAPP_ACCESS_TOKEN=whatsapp-access-token:latest \
-  --update-env-vars "WHATSAPP_PHONE_NUMBER_ID=YOUR_PHONE_NUMBER_ID,WHATSAPP_TEMPLATE_NAME=YOUR_TEMPLATE_NAME"
-```
-
-`SERVICE_ACCOUNT_EMAIL` is the account the service runs as (by default `PROJECT_NUMBER-compute@developer.gserviceaccount.com`; `gcloud run services describe dealradar-api` shows it). **These commands are untested.** If a correct code
-returns "We couldn't finish signing you in" and the server log says something like `signBlob` or `iam.serviceAccounts` was denied, the grant above is what is missing.
-Check it works: `curl https://YOUR_URL/v1/auth/channels` should say `{"whatsapp":true}`, and the privacy policy then names WhatsApp (Meta) as handling the message. The policy only mentions it when this is really on.
-
-**The limits** (all per server, in memory, so they reset on a restart; `CodeLimits` in `WhatsAppCodes.kt`):
-
-| Rule | Value |
-|---|---|
-| A code is good for | 5 minutes, once |
-| Another code for the same number | not within 60 seconds |
-| Codes per number | 5 an hour |
-| Wrong tries per code | 5, then the code is dead and a new one must be asked for |
-| Wrong guesses per number | 10 an hour in total, across codes, then locked out until the oldest ages out |
-| Codes sent by the whole server | `WHATSAPP_DAILY_CAP` a day (default 3000) |
-
-A send that fails, or goes to a number that isn't on WhatsApp, costs the person none of these. A code that was right is used up even if Firebase then fails to finish the sign-in, so they ask for a new one.
-
-**Cost and abuse.** Meta charges per authentication message and **I did not find Meta's own price for Pakistan**; two secondary sources said roughly US$0.010 and US$0.015 per message, so read Meta's WhatsApp pricing page before relying on that. The daily cap is your worst case: cap x price a day
-(3000 x US$0.015 is about US$45 if that price is right), so set `WHATSAPP_DAILY_CAP` to what you are willing to spend. There is **no per-IP limit**: the server cannot tell a real client address from a forged one behind Hosting, so someone can still ask for codes for many different numbers until the cap is reached. When it is, new WhatsApp sends are refused with a message that points to SMS, and real people are not locked out. Neither is delivery failure detected: Meta reports it later through webhooks, which this server does not listen to.
-
-**Not covered.** The web "delete my account" page is still SMS only (it uses Firebase's browser script). The app keeps the WhatsApp refresh token in its private database like the rest of its signed-in state; on a rooted device someone with access to that storage could use it until the person signs out (the Firebase SDK stores its own tokens in app-private storage as well, but not in Keystore or Keychain either).
-
 ## Making yourself an admin
 
 Nothing makes anyone an admin until you do it. Besides the `ADMIN_PHONES` setting and adding the `users` document by hand in the console, a command does the second one for you, from your own computer, with the same credentials as `seed-demo`:
@@ -423,7 +349,7 @@ export FIREBASE_PROJECT_ID=demo-dealradar ADMIN_PHONES=+923009990000 SEED_DEMO_D
 ```
 
 Environment variables: `FIREBASE_PROJECT_ID` (required), `PORT` (8080), `ADMIN_PHONES`, `SEED_DEMO_DATA` (false),
-`FLUSH_INTERVAL_MS` (2000), for the policy and delete page `OPERATOR_NAME`, `CONTACT_EMAIL`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `ADMOB_ENABLED`, and for WhatsApp codes (step 7) `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_GRAPH_VERSION`, `WHATSAPP_DAILY_CAP`, `WHATSAPP_DEV_LOG_CODES`. With the
+`FLUSH_INTERVAL_MS` (2000), and for the policy and delete page `OPERATOR_NAME`, `CONTACT_EMAIL`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `ADMOB_ENABLED`. With the
 emulators, `FIREBASE_AUTH_EMULATOR_HOST` also makes the delete page talk to the Auth emulator: set `FIREBASE_WEB_API_KEY=anything` and open `http://localhost:8081/delete-account` (your browser still needs the internet to load Firebase's script; the codes show in the emulator UI). Credentials come from the platform (Application Default Credentials); there are no secrets in the repo.
 
 ## What the server guarantees, and what it does not
@@ -439,7 +365,6 @@ emulators, `FIREBASE_AUTH_EMULATOR_HOST` also makes the delete page talk to the 
 - **Reports can hide an offer, so they need a signed-in phone, and one phone counts once per offer.** Reporting is also rate
   limited per person (3 a minute).
 - **Redemption codes are random** from a cryptographic source, and a new code can never overwrite an existing one.
-- **WhatsApp sign-in codes** (when step 7 is on) are random from a cryptographic source, kept only as a keyed hash in memory, compared in constant time, good once, and never logged or put in a reply. Wrong guesses and sends are limited per number and in total.
 - Request bodies over 64 KB are refused. Responses carry `Cache-Control: no-store`.
 
 ## Limits and not built yet
@@ -465,8 +390,7 @@ Read these before you launch.
 - **The activity log is a team record, not an audit-grade one.** It is capped at the newest 5,000 entries, has no search, filter or export, records only admin actions, and can be edited by anyone with access to the database.
 - **Anonymous ad events are trusted by `deviceId`**, which anyone can change. Use [Firebase App Check](https://firebase.google.com/docs/app-check)
   and invalid-traffic checks before ad spend matters (see [MONETIZATION.md](MONETIZATION.md) §7).
-- **Rate limits are in memory** and reset on restart; there is no per-IP limit on reading, and none on asking for WhatsApp sign-in codes (the daily cap is the backstop; see step 7). Pending WhatsApp codes are forgotten on a restart, so a person who is mid-sign-in asks again.
-- **WhatsApp delivery is not tracked.** The server sees only whether Meta accepted the message, not whether it arrived (that comes later through webhooks, which are not handled), hence the always-available "Send it by SMS instead".
+- **Rate limits are in memory** and reset on restart; there is no per-IP limit on reading.
 - **Revoked users:** a Firebase user you disable keeps working until their ID token expires (up to an hour); the server does not check revocation on each request (that costs a network call).
 - **Session token storage** on the device is still the app database, not Keystore/Keychain.
 - Hosting serves a small landing page (`firebase/public/index.html`) that links to the policy and the delete page. Replace it with your own if you like.
@@ -475,16 +399,16 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **139 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 121 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **88 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 77 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **18 of the 139 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **11 of the 88 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
-  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 138 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
+  admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 87 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **298 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
+- **271 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.
@@ -495,7 +419,6 @@ Verified here, by running it:
   refuses; a server started on the seeded store serves the products and offers; and, against the Firestore emulator, all 625 documents land in Firestore, a second run adds nothing, and a server over that Firestore serves the products), plus 6 core tests that the sample
   data hangs together (unique ids, every price points at a real variant and branch, every variant has several sellers and a history, every product has a live offer that opens it, each such offer's price is one its own branch charges, and every offer belongs to a real merchant and its own branches). I also ran the packaged binary against the emulator: exit 0 and a per-collection summary, exit 2 on the second run, and a server started over the
   result served the 60 products: all 88 live offers across two feed pages, every one of the 60 products reachable from an offer, a comparison for each, and search finding products by name. **Not tried:** a real Firestore project, a real service-account key, or the Spark plan's actual limits.
-- **Sign-in codes through WhatsApp.** 44 server tests without emulators: the code rules and limits with a fake clock (13), the request sent to Meta (7), every route through the real Ktor app with fake Firebase pieces (22), and the privacy wording (2); plus 7 against the Auth emulator with the real Admin SDK and the real token check (a right code gives a real Firebase user and an ID token the server accepts, the same number is then returning, SMS and WhatsApp sign-ins land on one user in both orders, refresh, deleting the account ends the session, and a token without a `phone_number` claim still resolves the number from the Firebase user), and 27 app-side tests (token renewal and revocation, the live API, the sign-in view-model). I also broke nine rules one at a time (a right code not consumed, no refund when a number is not on WhatsApp, the `no-store` header, the role check in new-versus-returning, a refresh refusal not signing out, tokens kept after a failed session call, the new-account flag being stored, the lockout wording, SMS offered for every WhatsApp error) and each broke a test. **Not tried:** a real WhatsApp message (Meta's API has never been called and its request is written from search summaries), a live Firebase project (does it put `phone_number` in the ID token of a custom-token sign-in, and does Cloud Run's account have the signing permission), and the sign-in screen itself, which compiles but has never been drawn.
 - **The privacy policy and the web delete page.** 15 server tests (what the pages say, escaping, headers, the unconfigured state), plus a one-off run in Chromium against the packaged server and the Auth and Firestore emulators with
   real phone-code tokens: wrong and bad input refused, the confirmation step, deleting (the code, the Firebase user and the old token are gone; another person's account is untouched), cancelling, an unreachable server, a `502` retry, the email fallback when
   Firebase's script can't load, and screenshots at desktop and phone widths in both themes. That browser script is not in the repository. Not tried: that `gstatic.com` serves the pinned Firebase script version (my network blocked it; the browser run used the npm copy), the real reCAPTCHA, the *Authorized domains* check, a Hosting rewrite, a real SMS.
@@ -514,4 +437,3 @@ The emulator relaxes signature checks, so "forged token refused" is proven by th
 5. Restart the Cloud Run revision and confirm the wallet and boost are still there.
 6. Set a budget alert on the project; SMS and Cloud Run both bill.
 7. Fill in `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY`, read the policy (a lawyer should), add the two web addresses to Play Console, and add App Check; then use a real project.
-8. If you turn on WhatsApp codes (step 7): send yourself a real code first; check a number that is not on WhatsApp gets the "use SMS instead" button; check the Cloud Run log has no `signBlob` or permission error after a right code; set `WHATSAPP_DAILY_CAP` to a spend you accept; and read the privacy policy it now shows (it names Meta).
