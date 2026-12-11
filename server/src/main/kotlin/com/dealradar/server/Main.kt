@@ -69,9 +69,11 @@ fun main(args: Array<String>) {
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
     config.site.problems().forEach { log.warn(it) }
+    if (config.whatsApp.missing.isNotEmpty()) log.warn("WhatsApp codes are OFF: {} not set.", config.whatsApp.missing.joinToString(", "))
     log.info("The privacy policy says the app {} Google AdMob (ADMOB_ENABLED). Keep that matching the app build you have published.", if (config.site.adNetwork) "includes" else "does not include")
     val firebaseAuth = FirebaseAuth.getInstance(app)
-    val deps = ServerDeps(persistent, FirebaseTokenVerifier(firebaseAuth), users, FirebaseAccountEraser(firebaseAuth, db) { users.forget(it) }, config.site)
+    val whatsApp = buildWhatsAppSignIn(config, firebaseAuth, users)
+    val deps = ServerDeps(persistent, FirebaseTokenVerifier(firebaseAuth), users, FirebaseAccountEraser(firebaseAuth, db) { users.forget(it) }, config.site, whatsApp)
 
     val server = embeddedServer(Netty, port = config.port) { dealRadarModule(deps) }
     Runtime.getRuntime().addShutdownHook(Thread {
@@ -175,4 +177,24 @@ private fun seedDemo(db: com.google.cloud.firestore.Firestore, projectId: String
     System.err.println("Could not reach Firestore: ${e.message}")
     System.err.println("Check FIREBASE_PROJECT_ID, that the Firestore database exists (Firebase console -> Firestore Database -> Create database), and that GOOGLE_APPLICATION_CREDENTIALS points at a service-account key for this project.")
     1
+}
+
+/**
+ * Sign-in codes through WhatsApp, or null when they aren't set up: they need the WhatsApp settings (or the development log-only mode on
+ * the emulators) and the Firebase web API key, which the server uses to turn the verified person into a Firebase session.
+ */
+private fun buildWhatsAppSignIn(config: ServerConfig, auth: FirebaseAuth, users: UserDirectory): WhatsAppSignIn? {
+    val wa = config.whatsApp
+    if (!wa.enabled) return null
+    if (config.site.firebaseWebApiKey.isBlank()) {
+        log.warn("WhatsApp codes are OFF: FIREBASE_WEB_API_KEY is not set (the server needs it to complete the sign-in).")
+        return null
+    }
+    val http = JdkHttpPoster()
+    val sender: WhatsAppSender = wa.meta?.let { MetaCloudSender(http, it) } ?: LogOnlySender { log.warn(it) }
+    log.info("WhatsApp codes are ON ({}).", if (wa.meta != null) "Meta Cloud API, template ${wa.meta.templateName}" else "development mode: codes are written to this log")
+    return WhatsAppSignIn(
+        WhatsAppCodes(sender, wa.limits, log = { log.warn(it) }), AdminFirebaseAccounts(auth),
+        IdentityToolkitExchange(http, config.site.firebaseWebApiKey, config.site.authEmulatorHost), users,
+    )
 }

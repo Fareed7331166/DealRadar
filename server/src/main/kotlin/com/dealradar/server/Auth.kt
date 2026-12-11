@@ -17,17 +17,43 @@ fun interface TokenVerifier {
     suspend fun verify(idToken: String): VerifiedUser?
 }
 
-/** Checks Firebase ID tokens with Google's own Admin SDK: signature, expiry, audience and issuer. */
-class FirebaseTokenVerifier(private val auth: FirebaseAuth) : TokenVerifier {
+/**
+ * Checks Firebase ID tokens with Google's own Admin SDK: signature, expiry, audience and issuer.
+ *
+ * The person's number is read from the token's `phone_number` claim. A sign-in that Firebase didn't do by SMS (the WhatsApp sign-in goes
+ * through a custom token) might not carry that claim, so when it is missing the number is read from the Firebase user instead. Only this
+ * server writes that number, and only after the person proved they hold it, so it is as trustworthy as the claim. The lookup is
+ * remembered for a few minutes so it costs one call per person, not one per request.
+ */
+class FirebaseTokenVerifier(
+    private val auth: FirebaseAuth,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) : TokenVerifier {
+    private val phoneByUid = ConcurrentHashMap<String, Pair<String, Long>>()
+
     override suspend fun verify(idToken: String): VerifiedUser? = withContext(Dispatchers.IO) {
         try {
             val t = auth.verifyIdToken(idToken)
-            VerifiedUser(t.uid, t.claims["phone_number"] as? String)
+            VerifiedUser(t.uid, (t.claims["phone_number"] as? String) ?: phoneOf(t.uid))
         } catch (e: FirebaseAuthException) {
             null
         } catch (e: IllegalArgumentException) {
             null
         }
+    }
+
+    private fun phoneOf(uid: String): String? {
+        val now = nowMs()
+        phoneByUid[uid]?.let { (phone, at) -> if (now - at < PHONE_LOOKUP_TTL_MS) return phone }
+        val phone = try { auth.getUser(uid).phoneNumber } catch (e: FirebaseAuthException) { null } ?: return null
+        if (phoneByUid.size >= PHONE_LOOKUP_MAX) phoneByUid.clear()   // a crude bound; the next lookups simply refill it
+        phoneByUid[uid] = phone to now
+        return phone
+    }
+
+    private companion object {
+        const val PHONE_LOOKUP_TTL_MS = 5 * 60 * 1000L
+        const val PHONE_LOOKUP_MAX = 10_000
     }
 }
 
