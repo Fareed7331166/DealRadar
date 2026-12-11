@@ -93,7 +93,7 @@ fun CompareScreen(productId: String, variantId: String?) {
 
     Column(Modifier.fillMaxSize()) {
         DrTopBar(s.product?.name ?: tr("Compare prices"), { nav.back() })
-        if (s.product != null) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), slot = 0, vm = bannerVm)
+        if (s.product != null) BannerAd(Modifier.padding(horizontal = Sp.l).padding(bottom = 8.dp), slot = 0, screen = "compare", vm = bannerVm)
         when {
             s.error != null && s.product == null -> ErrorState(s.error!!, vm::load)
             s.product == null -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,7 +161,7 @@ private fun CompareBody(s: CompareState, vm: CompareViewModel, now: Instant, ban
             )
         }
         // Below the seller list, never between price rows: the ranking must stay unbroken.
-        item(key = "banner-ad-2") { BannerAd(slot = 1, vm = bannerVm) }
+        item(key = "banner-ad-2") { BannerAd(slot = 1, screen = "compare", vm = bannerVm) }
     }
 }
 

@@ -16,14 +16,18 @@ import com.dealradar.ui.common.Pill
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.Dr
 
-/** The two banner shapes the app uses. Compact is 320x50 (a strip between list items), Card is 320x100 (a block between Home's sections). */
+/**
+ * The two banner shapes a network can draw. Card is 320x100 and is what every ad position in the app uses (Home's sections, the strips on
+ * every other page, and search results), so all pages look alike. Compact is 320x50 and is not used at the moment.
+ */
 enum class NetworkBannerSize { Compact, Card }
 
 /**
  * An ad network (Google AdMob) that fills ad positions no merchant bought. The app draws and labels the position; the platform
  * supplies the banner itself.
  *
- * Merchant ads always come first: see `AdPolicy.fill`. A build with no network leaves [available] false, so nothing is drawn.
+ * On Home's cards and in search results merchant ads come first (`AdPolicy.fill`); on every other page's strips the network banner comes first and a
+ * merchant ad is the fallback (`AdPolicy.stripFill`). A build with no network leaves [available] false, so nothing is drawn.
  *
  * UNVERIFIED: the Android and iOS implementations (androidApp's `AdMobNetworkAds`, iosApp's `AdMobBannerBridge`) cannot be compiled
  * in the environment this was written in.
@@ -39,7 +43,7 @@ interface NetworkAds {
     fun hasFailed(slot: String): Boolean = false
 
     /**
-     * Draws one banner. [slot] identifies the position on the screen ("home-2", "strip-1"): the platform keeps one loaded banner per
+     * Draws one banner. [slot] identifies the position on the screen ("home-2", "offer-1"): the platform keeps one loaded banner per
      * slot so scrolling a list does not reload it every time it comes back into view.
      */
     @Composable

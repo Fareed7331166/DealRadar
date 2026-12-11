@@ -58,7 +58,7 @@ class Page(val body: String, val contentType: ContentType = ContentType.Text.Htm
 /** The privacy policy and the "delete my account" page: plain HTML from `resources/web`, filled in from [SiteConfig]. */
 object LegalPages {
     /** Bump when the policy text changes. */
-    const val POLICY_UPDATED = "10 December 2026"
+    const val POLICY_UPDATED = "11 December 2026"
 
     /** The Firebase JS SDK served by Google. Bump to a current release from https://firebase.google.com/support/release-notes/js */
     const val FIREBASE_JS_VERSION = "11.10.0"

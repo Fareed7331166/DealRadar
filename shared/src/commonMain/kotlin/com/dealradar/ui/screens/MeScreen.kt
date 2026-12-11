@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.dealradar.domain.logic.AdFill
 import com.dealradar.domain.logic.AdPolicy
 import com.dealradar.domain.model.AdPlacement
 import com.dealradar.domain.model.AlertFrequency
@@ -72,6 +73,7 @@ import com.dealradar.presentation.AdsViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
 import com.dealradar.presentation.SettingsViewModel
+import com.dealradar.ui.ads.rememberNetworkAds
 import com.dealradar.ui.common.AnimatedAmount
 import com.dealradar.ui.common.DrCard
 import com.dealradar.ui.common.DrChip
@@ -98,6 +100,7 @@ fun MeScreen() {
     // Two strips share one view-model so they never show the same ad.
     val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
     val bannerAds by bannerVm.state.collectAsState()
+    val network = rememberNetworkAds()
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val unread = koinGet<com.dealradar.data.repo.AlertsRepository>().events.collectAsState().value.count { !it.read }
@@ -116,7 +119,10 @@ fun MeScreen() {
         fun cardShown() {
             sections++
             AdPolicy.adIndexAfterSection(sections, AdPolicy.BANNER_MAX)?.let { i ->
-                if (bannerAds.visible(emptySet()).getOrNull(i) != null) item(key = "banner-ad-$i") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = i, vm = bannerVm) }
+                // a strip is added only if Google's banner or a merchant fallback will fill it, so a page with neither leaves no gap
+                if (AdPolicy.stripFill(i, bannerAds.visible(emptySet()).size, network.available, network.hasFailed("me-$i")) != AdFill.None) {
+                    item(key = "banner-ad-$i") { BannerAd(Modifier.padding(horizontal = Sp.l), slot = i, screen = "me", vm = bannerVm) }
+                }
             }
         }
         item {

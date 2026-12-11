@@ -32,11 +32,11 @@ re-review simply stops showing until it is live again.
 
 **Where it appears.** Home (at most 5 ads, one after every second section: Flash deals, Hot for you, Card discounts, Price drops, each collection and Near you, counted in the order they appear) and search results (at most 4:
 after the 3rd, 8th, 13th and 18th organic result; never first; none if there are fewer than 3 results). Those are full cards. On other
-consumer screens **small one-line strips** (the `Banner` placement) show ads, each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view) and Saved (saved and watching tabs), three on Me (after every second settings card), and one on
+consumer screens **ad strips** (the `Banner` placement) show a Google AdMob banner, the same size as Home's (section 8), and on a build with no AdMob, or when Google has nothing for a strip, a merchant's **small one-line ad** instead, each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view) and Saved (saved and watching tabs), three on Me (after every second settings card), and one on
 Explore's idle page and the Deal Deck (under the top bar, away from the swipe card and its buttons). They are not shown on the codes tab,
 the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
 screens where an ad is distracting, risky (a QR shown at a counter) or aimed at the wrong person (a merchant looking at their own
-dashboard). Where **no merchant ad** is available for a position and the build has Google AdMob, a network banner fills it (section 8). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip shows **Ad** and the merchant's name. Both have a ⋮
+dashboard). On Home's cards and in search results a merchant ad comes first and a network banner fills a position **no merchant ad** is available for; on the strips the network banner comes first and the merchant ad is the fallback (section 8). Cards show an **Ad** label and "Sponsored by {merchant}"; the strip shows **Ad** and the merchant's name. Both have a ⋮
 menu (*Why this ad?* and *Hide this ad*), and cards show the same Radar Score every deal gets.
 
 **More spots do not mean more revenue by themselves.** Revenue needs merchants paying for boosts. The demo build seeds eight sample campaigns so the spots fill; the real
@@ -199,9 +199,16 @@ balance and managing campaigns. Read the current policies before submitting.
 
 ## 8. Google AdMob: ads for the spots no merchant bought
 
-**What it does.** A merchant's Boost is first-party and always wins. Wherever a screen has an ad position and **no merchant ad is
-available for it**, an AdMob banner fills it instead, so those spots earn money before (or between) merchant sales. The rule is the
-pure function `AdPolicy.fill` (`core/.../domain/logic/AdEngine.kt`, tested in `AdTests.kt`):
+**What it does.** Every ad position carries a Google AdMob banner, so the app earns on every page from the first day, before any merchant has
+paid. There are two rules, both pure functions in `core/.../domain/logic/AdEngine.kt`, tested in `AdTests.kt`.
+
+**Strips (every consumer page except Home's cards and search): Google first.** `AdPolicy.stripFill`: a strip shows the Google banner, the same
+320x100 size as Home's, whatever merchant ads exist. A merchant's small one-line ad takes the strip only when this build has no AdMob (the demo, the
+desktop build, a release build with no unit id) or Google reported no fill for that strip. Two strips on one page take different merchant ads. Only
+the first 3 strips of a screen can be banners. **The effect on merchants:** where an AdMob build is live, a merchant's Boost reaches shoppers on
+Home and in search; the strips show a merchant only as a fallback, so the strips will serve far fewer merchant views than the demo suggests.
+
+**Home's cards and search results: merchants first.** `AdPolicy.fill`:
 
 - Positions below the number of merchant ads are merchant ads, always. A network banner never displaces one.
 - After that a network banner fills a position, but only **once the merchant ads have finished loading** (so a banner is not drawn and
@@ -209,8 +216,8 @@ pure function `AdPolicy.fill` (`core/.../domain/logic/AdEngine.kt`, tested in `A
   (`NETWORK_MAX_PER_SCREEN`), so a screen with no merchant ads is not wall-to-wall banners.
 - A banner Google cannot fill collapses: no empty "Ad" label is left behind. Each banner is requested once per screen and kept, not
   reloaded as you scroll.
-- Positions: Home (the same spot after every second section, as a 320x100 block), the small strips on the other consumer screens
-  (320x50), and search results (after the 3rd, 8th, 13th result). The screens that carry no ads (codes, the pass, sign-in, onboarding,
+- Positions: Home (the same spot after every second section, as a 320x100 block), the strips on the other consumer screens (the same 320x100
+  block), and search results (after the 3rd, 8th, 13th result, also 320x100). The screens that carry no ads (codes, the pass, sign-in, onboarding,
   About, merchant, admin and money screens) carry no network ads either.
 - Every network banner has the app's own **Ad** label above it and clear space around it, because AdMob's policies require ads to be
   distinguishable and not tapped by accident.
@@ -223,9 +230,15 @@ wording below).
 
 1. **AdMob account.** Create one at admob.google.com. Register the Android app and the iOS app **separately**. Each gets an **App ID**
    (`ca-app-pub-…~…`). In each, create one **Banner** ad unit, which gets a **unit ID** (`ca-app-pub-…/…`). The IDs are not secret
-   (they ship inside the app).
+   (they ship inside the app). In the AdMob console (apps.admob.com, sign in with a Google account): **Apps → Add app** (answer that
+   the app is not on a store yet if it isn't; link it to its Play or App Store listing once it is live), then **Ad units → Add ad unit
+   → Banner → Create ad unit**. The App ID is in the *App ID* column under **Apps → View all apps**, and each ad unit ID in the *Ad unit
+   ID* column. A new account is reviewed first (usually within a day, rarely up to two weeks), and Google asks you to verify an app that
+   isn't on a store with an `app-ads.txt` file on your developer website. These console steps are from Google's help pages as a web
+   search summarised them; none was seen in a real console, so follow the console's current wording if a label differs.
 2. **Android.** In `~/.gradle/gradle.properties` (or with `-P`), set `dealradar.admobAppId` and `dealradar.admobBannerUnitId`
-   (optionally `dealradar.admobTestDevices`). **Debug builds always use Google's sample IDs**, so you can never click your own live
+   (optionally `dealradar.admobTestDevices`). **Keep your real IDs out of this repository's files:** they are not secret (they ship in the app),
+   but if the repository is public anyone can lift the banner unit ID into their own app and send invalid traffic to your account. **Debug builds always use Google's sample IDs**, so you can never click your own live
    ads while developing. Release builds use yours; with neither set they show merchant ads only. Setting only one of the two stops a
    release build with a clear error.
 3. **iOS.** In `iosApp/project.yml`, under `settings.configs.Release`, fill `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID`; Debug already has
@@ -254,14 +267,39 @@ wording below).
 Revenue comes from your **AdMob account**, not from DealRadar's *Ad revenue* screen, which only reports merchant Boosts. Google pays
 monthly once your balance passes a threshold (US$100 on Google's help page for payment thresholds, which varies by currency). The payment
 methods you are offered depend on your payment address; whether Pakistan is supported for the method you want was **not confirmed**, so
-check the *Payments* page of your own AdMob account before you rely on it. Earnings depend on your number of users, how many banners
+check the *Payments* page of your own AdMob account before you rely on it. From Google's help pages (summarised by a web search, not seen in
+a console): once your earnings pass Google's verification threshold it asks you to verify your identity and payee address, and mails a
+six-digit PIN to that address; you enter it under **Payments → Verification** (mail can take about three weeks; the PIN must be entered
+within 4 months or ads stop, and three wrong entries also stop ads until you request a new PIN). Payments are issued monthly, around the
+21st, once the balance passes the payment threshold. Earnings depend on your number of users, how many banners
 they see, and advertisers' bids: **none of this is guaranteed**, and with few users the amounts are small.
 
-### 8.3 What is not verified
+### 8.3 AdMob policy checklist
+
+AdMob can restrict or disable ad serving in an app that breaks its policies, so this is worth reading before you publish. What follows is
+from Google's help pages as a web search summarised them (the policy pages themselves were not readable here), so read the live policy
+pages (for example Google's [Think about the user](https://support.google.com/admob/answer/2936217)) before you rely on it.
+
+- **No ads on a screen without content.** Google does not allow ads on screens without publisher content, with low-value content, or under
+  construction, and enforces it by restricting or disabling ad serving. The app therefore draws no strip over an empty state: none on
+  *No alerts yet*, none over an empty Saved or Watching list, none on Radar when nothing is within range, none on the Deck's *All caught up*
+  screen, and none on Compare until a product has loaded. Home's ads sit between sections that exist, and search results carry ads only when
+  there are at least 3 results.
+- **Not next to buttons.** Banners shouldn't sit right beside interactive elements, since close proximity is a leading cause of accidental
+  clicks. The Deck's strip is under the top bar, away from the swipe card and its buttons; the Saved lists end with a strip after the last
+  row, away from the swipe-to-remove rows; Me's strips sit between cards, not on a button. The first strip on Alerts, Radar and the Saved
+  lists has a gap under the filter chips. These gaps are guesses made without seeing the screen: **look at them on a device.**
+- **Every ad is labelled** with the app's own *Ad* label, and a banner Google cannot fill collapses instead of leaving an empty label.
+- **No interstitials, app-open ads or rewarded ads** are used, so none can launch unexpectedly.
+- **Never click your own live ads**, and don't ask others to (invalid traffic). Debug builds use Google's test ads for this reason.
+- **Reserved space.** A banner has a fixed 320x100 size from the moment its slot is drawn, so it doesn't push content down when it loads.
+  A slot Google cannot fill collapses, which does move content once; that is by design.
+
+### 8.4 What is not verified
 
 - **The Android and iOS code has never been compiled.** There was no Android SDK, no Mac, and no route to Google's Maven or Apple's
   package index. Expect small fixes on the first build. The Swift code is written for SDK v12 names; check them against the version
-  you install. `AdSize.BANNER` / `LARGE_BANNER` are fixed sizes; adaptive banners can fill better.
+  you install. `LARGE_BANNER` (320x100) is a fixed size; adaptive banners can fill better.
 - **Google calls `play-services-ads` "legacy"** and offers a successor (the GMA Next-Gen SDK). The code uses the legacy artifact
   because its API is the one known here; plan a migration.
 - **Google's sample App IDs** in the build files are from memory of Google's quick start and could not be re-checked. The sample banner unit
