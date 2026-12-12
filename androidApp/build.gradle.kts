@@ -79,14 +79,16 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
 
     // Phone sign-in (SMS code). Bump the BoM to the latest on https://firebase.google.com/support/release-notes/android
     implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
     implementation("com.google.firebase:firebase-auth")
+    implementation(libs.androidx.foundation.layout)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     // Google AdMob banners. Google now calls this artifact "legacy" and offers a successor (the "GMA Next-Gen SDK",
     // com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk); migrate when you are ready, see docs/MONETIZATION.md section 8.
     // Check https://developers.google.com/admob/android/rel-notes for the newest version.
-    implementation("com.google.android.gms:play-services-ads:25.4.0")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 }

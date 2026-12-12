@@ -25,5 +25,23 @@
       <a href="/delete-account">Delete my account</a>
     </nav>
   </main>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyACZiBpRtYMgOtKMLxlbuXDxARO7dvv9vA",
+      authDomain: "dealradar-891f6.firebaseapp.com",
+      databaseURL: "https://dealradar-891f6-default-rtdb.firebaseio.com",
+      projectId: "dealradar-891f6",
+      storageBucket: "dealradar-891f6.firebasestorage.app",
+      messagingSenderId: "977978576953",
+      appId: "1:977978576953:web:3aed1ff96d73bae8ba7de8",
+      measurementId: "G-C4BN7Y5NPG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+  </script>
 </body>
 </html>
