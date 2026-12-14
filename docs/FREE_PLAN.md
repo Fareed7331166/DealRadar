@@ -65,74 +65,13 @@ This comes from Firebase's pages ([pricing](https://firebase.google.com/pricing)
 
 ---
 
-## 4. Put data into Firestore (from your computer, once)
+## 4. How to run it
 
-```bash
-export FIREBASE_PROJECT_ID=dealradar-891f6
-export GOOGLE_APPLICATION_CREDENTIALS=/full/path/to/key.json     # kept outside the repository
-./gradlew :server:run --args=seed-demo
-```
-
-On Windows PowerShell use `$env:FIREBASE_PROJECT_ID="dealradar-891f6"` and `$env:GOOGLE_APPLICATION_CREDENTIALS="C:\...\key.json"` instead of `export`.
-
-- It writes **only into an empty** database and never overwrites. Exit code `0` means it worked, `1` means it could not reach Firestore (check the project id and the key), and `2` means data was already there.
-- In the console you should see collections such as `merchants`, `products` and `offers`. Each document has one `json` field.
-- Sample ads (optional, **test projects only**, and they include pretend wallet money): `./gradlew :server:run --args=seed-demo-ads`
-
-**Make yourself an admin** (your own Google email in place of `you@example.com`):
-
-```bash
-./gradlew :server:run --args="set-admin you@example.com"
-```
+The step-by-step commands (fill Firestore, start the server, point the app at it, check the data, fix problems) are in **[RUN_BACKEND.md](RUN_BACKEND.md)**. Section 3 above is the one-time Firebase console set-up it relies on.
 
 ---
 
-## 5. Run the server on your PC
-
-```bash
-export FIREBASE_PROJECT_ID=dealradar-891f6
-export GOOGLE_APPLICATION_CREDENTIALS=/full/path/to/key.json
-export ADMIN_EMAILS=you@example.com          # optional: does the same job as set-admin
-./gradlew :server:run
-```
-
-- The first log line should read `DealRadar server for project dealradar-891f6 listening on port 8080`. If it names another project, the server is pointed at the wrong one.
-- Check it: `curl http://localhost:8080/healthz` should print `ok`, and `curl "http://localhost:8080/v1/feed?city=lahore"` should return your offers.
-- **The server reads Firestore only when it starts.** If you edit data by hand in the console, restart the server.
-- The app gets data only while the server is running.
-
----
-
-## 6. Point the app at the server (Android debug build)
-
-Android refuses plain `http://` addresses by default. This branch therefore adds a small allowance in `androidApp/src/debug/` for **debug builds only**. Release builds do not have it and stay https-only. I could not compile this change.
-
-- **Android Studio emulator:** add this line to `~/.gradle/gradle.properties` (Windows: `C:\Users\<you>\.gradle\gradle.properties`):
-  ```
-  dealradar.backendUrl=http://10.0.2.2:8080
-  ```
-  `10.0.2.2` is how the emulator refers to your PC. Then **Sync Project with Gradle Files** and Run. (From the command line: `./gradlew :androidApp:installDebug -Pdealradar.backendUrl=http://10.0.2.2:8080`.)
-- **A real phone:** the phone and the PC must be on the same Wi-Fi. Use `dealradar.backendUrl=http://<your PC's IP>:8080`, for example `http://192.168.1.20:8080`, and allow port 8080 in the Windows firewall.
-- After changing the address, run **Build → Clean Project** and rebuild, because the address is baked into the app at build time.
-- Remove `dealradar.backendUrl` and the app goes back to **demo mode**.
-
-To sign in: **Me → Sign in → Continue with Google**, and choose the Gmail you made admin. If **Me → DealRadar team** appears, you are an admin.
-
----
-
-## 7. If something does not work
-
-| Symptom | Usual cause |
-|---|---|
-| "Google sign-in isn't set up" | `google-services.json` is the old one. Repeat steps 4 and 5 of section 3 |
-| An error, or nothing happens, after choosing Google | The SHA-1 or SHA-256 is not in the console, or the app was built with a different keystore |
-| "Offline" or a connection error in the app | The server is not running, the address is wrong (`10.0.2.2` works only on the emulator), or the firewall is blocking it |
-| The feed is empty | `seed-demo` was not run, or the server was not restarted after it |
-| Server says `FIREBASE_PROJECT_ID is not set` | Set the variable in the same terminal that runs the server |
-| The server cannot reach Firestore | Wrong project id, no database yet, or the key belongs to another project |
-| **Me → About** still says "demonstration build" | `dealradar.backendUrl` is not taking effect. Sync Gradle, clean, and rebuild |
-
-## 8. What has not been tested
+## 5. What has not been tested
 
 - The whole path against a real Firebase project (Google sign-in, server, Firestore), and any Android or iOS build.
 - The debug-only `http://` allowance.

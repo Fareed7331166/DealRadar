@@ -143,7 +143,8 @@ Added on top:
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every screen and feature, the developer tools and a 5-minute demo script |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
 | [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, how the real backend differs |
-| [docs/FREE_PLAN.md](docs/FREE_PLAN.md) | **Running on the free Firebase (Spark) plan**: how to confirm the app really shows Firestore data, what is free, the server on your own PC, Google sign-in, an Android debug build |
+| [docs/RUN_BACKEND.md](docs/RUN_BACKEND.md) | **Run the backend so the app shows your Firebase data**: a step-by-step checklist (key, seed Firestore, start the server, point the Android app at it, check it, Google sign-in, fixes) |
+| [docs/FREE_PLAN.md](docs/FREE_PLAN.md) | **The free Firebase (Spark) plan**: how to confirm the app really shows Firestore data, what is free and what is not, the one-time console set-up |
 | [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + Google and Apple sign-in; setup, deploy, roles, data, payments, limits, what is untested |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
 | [docs/MONETIZATION.md](docs/MONETIZATION.md) | The ads product, how money flows, **how to collect revenue** (payments, tax, app-store rules), what is mock, what to build next |
