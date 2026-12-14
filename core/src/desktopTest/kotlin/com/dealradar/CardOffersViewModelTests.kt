@@ -5,6 +5,7 @@ import com.dealradar.data.repo.SyncCoordinator
 import com.dealradar.domain.logic.CardBrowser
 import com.dealradar.domain.logic.CardSort
 import com.dealradar.domain.model.CardKind
+import com.dealradar.domain.model.CardNetwork
 import com.dealradar.presentation.CardOffersViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -46,6 +47,25 @@ class CardOffersViewModelTests {
         val back = vm.state.first { !it.filter.narrowed }
         assertEquals(CardSort.EndingSoon, back.filter.sort, "clearing keeps the sort")
         assertEquals(all.totalDeals, back.deals.size)
+    }
+
+    @Test fun theNetworkChipsNarrowTheListAndTappingTheChosenOneTurnsItOff() = runTest(timeout = limit) {
+        val env = Env(); assertTrue(env.get<SyncCoordinator>().syncAll())
+        val vm = env.vm<CardOffersViewModel>(backgroundScope, null)
+        val all = vm.state.first { !it.loading && it.deals.isNotEmpty() }
+        assertTrue(all.networks.isNotEmpty(), "the sample names some networks, so there are chips")
+        assertEquals(CardNetwork.Any, all.filter.network)
+        val n = all.networks.first()
+        vm.setNetwork(n)
+        val one = vm.state.first { it.filter.network == n }
+        assertTrue(one.deals.isNotEmpty() && one.deals.all { it.card.network == n || it.card.network == CardNetwork.Any }, "that network, or a card open to every network")
+        assertTrue(one.filter.narrowed)
+        assertEquals(all.networks, one.networks, "the chips do not change when one is picked")
+        vm.setNetwork(n)
+        val back = vm.state.first { it.filter.network == CardNetwork.Any }
+        assertEquals(all.totalDeals, back.deals.size); assertTrue(!back.filter.narrowed)
+        vm.setNetwork(all.networks.last()); vm.setNetwork(CardNetwork.Any)
+        assertEquals(CardNetwork.Any, vm.state.first { it.filter.network == CardNetwork.Any }.filter.network, "the Any chip clears the choice")
     }
 
     @Test fun aPlaceListHoldsOnlyThatPlacesDealsAndNamesIt() = runTest(timeout = limit) {

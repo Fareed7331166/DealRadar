@@ -29,6 +29,7 @@ data class CardOffersState(
     /** Chips to offer: only banks and levels that appear in the list. */
     val banks: List<String> = emptyList(),
     val tiers: List<CardTier> = emptyList(),
+    val networks: List<CardNetwork> = emptyList(),
     val myBanks: Set<String> = emptySet(),
     /** The place's name when the list is for one merchant. */
     val placeName: String? = null,
@@ -53,7 +54,7 @@ class CardOffersViewModel(
         val shown = CardBrowser.filter(inPlace, f, p.myBanks)
         CardOffersState(
             loading = cat.offers.isEmpty(), filter = f, deals = shown, totalDeals = inPlace.size, summary = CardBrowser.summary(shown),
-            banks = CardBrowser.banksIn(inPlace), tiers = CardBrowser.tiersIn(inPlace), myBanks = p.myBanks,
+            banks = CardBrowser.banksIn(inPlace), tiers = CardBrowser.tiersIn(inPlace), networks = CardBrowser.networksIn(inPlace), myBanks = p.myBanks,
             placeName = merchantId?.let { cat.merchants[it]?.name }, merchants = cat.merchants.mapValues { it.value.name }, now = now,
         )
     }.asState(CardOffersState())
@@ -62,7 +63,8 @@ class CardOffersViewModel(
     fun clearBanks() = filter.update { it.copy(banks = emptySet()) }
     fun setKind(kind: CardKind) = filter.update { it.copy(kind = kind) }
     fun toggleTier(tier: CardTier) = filter.update { it.copy(tiers = if (tier in it.tiers) it.tiers - tier else it.tiers + tier) }
-    fun setNetwork(network: CardNetwork) = filter.update { it.copy(network = network) }
+    /** Picks a network; picking the one already chosen turns it off, like the level chips. */
+    fun setNetwork(network: CardNetwork) = filter.update { it.copy(network = if (network == it.network) CardNetwork.Any else network) }
     fun setSort(sort: CardSort) = filter.update { it.copy(sort = sort) }
     fun clear() = filter.update { CardBrowseFilter(merchantId = merchantId, sort = it.sort) }
 }
