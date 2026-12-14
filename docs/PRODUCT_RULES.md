@@ -288,11 +288,16 @@ A document or owner email never outranks the admin list, and an owner email neve
 | Delete your own account (`DELETE /me`) | no (401) | yes | yes | yes |
 | Your offers, stats, drafts, submit / pause / resume, redeem a customer's code, ad balance and campaigns (`/merchant/...`) | no (401) | no (403) | **its own only** | no (403) |
 | The review queue, revenue, activity log, recording a payment, merchants, branches and products (`/admin/...`) | no (401) | no (403) | no (403) | yes |
+| Post an offer for a merchant (live at once, no second review), and pause or resume one (`POST /admin/merchants/{id}/offers`, `.../{offerId}/pause\|resume`) | no (401) | no (403) | no (403) | yes |
 
 - **Roles do not stack.** An admin is refused on `/merchant/...` and a merchant on `/admin/...` (403). A person who is both needs two accounts. An admin or merchant *can* use the shopper features (they are signed in), such as getting a code.
 - **A merchant reaches only its own business.** Which merchant it is comes from the account, never from the request: another merchant's offer is refused (403) or not found (404), and a merchant cannot read another's wallet or campaigns.
 - **`401 unauthenticated`** means "sign in"; **`403 forbidden`** means "signed in, but your account can't do that". A `403` with another code (for example `payments_manual` on a self-serve top-up) is a different rule, not the role check.
 - **Not role checks, but limits that apply to everyone:** per-device ad caps, report and code rate limits, the honest-discount rules and the review queue.
+
+### 18.2a No-server mode
+
+With no server (docs/NO_SERVER.md) the same rules run inside the app, and **Firestore's security rules are the only real protection**. The role comes from the person's verified Google or Apple email and `users/{email}`. Anyone may read the catalogue; only an admin may write it; `users` documents cannot be written from an app at all. A merchant account can use its screens, but what it saves is not written to Firestore, and ad billing, the wallet and single-use codes are not shared between phones. An admin's post requires every chosen branch to belong to that merchant (422 otherwise): this also applies to a merchant's own drafts.
 
 ### 18.3 Making someone an admin or a merchant
 

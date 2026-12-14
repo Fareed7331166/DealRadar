@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Delete
@@ -41,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dealradar.domain.logic.CatalogValidator
 import com.dealradar.domain.logic.Fmt
@@ -50,6 +54,9 @@ import com.dealradar.domain.model.AdminProduct
 import com.dealradar.domain.model.AuditEntry
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.ItemCondition
+import com.dealradar.domain.model.Offer
+import com.dealradar.domain.model.OfferState
+import com.dealradar.presentation.AdminSampleDataViewModel
 import com.dealradar.domain.model.SellerKind
 import com.dealradar.presentation.AdminMerchantFormViewModel
 import com.dealradar.presentation.AdminMerchantViewModel
@@ -85,6 +92,7 @@ import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.common.rememberNow
 import com.dealradar.ui.i18n.tr
+import com.dealradar.ui.theme.ArtBox
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
 import com.dealradar.ui.theme.categoryIcon
@@ -129,8 +137,11 @@ private fun FormProblems(errors: List<String>, error: String?) {
 @Composable
 fun AdminMerchantsScreen() {
     val vm = koinVm<AdminMerchantsViewModel>()
+    val sampleVm = koinVm<AdminSampleDataViewModel>()
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
+    val sample by sampleVm.state.collectAsState()
+    LaunchedEffect(sample.added) { if (sample.added != null) vm.reload() }
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Merchants"), { nav.back() })
         AdminGate(s.signedIn, s.error) {
@@ -141,6 +152,7 @@ fun AdminMerchantsScreen() {
                 s.error != null && s.items.isEmpty() -> ErrorState(s.error!!, vm::reload)
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item("add") { PrimaryButton(tr("Add a merchant"), { nav.push(Route.AdminNewMerchant) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add) }
+                    if (sample.available && s.items.isEmpty() && !s.loading) item("sample") { SampleDataCard(sample, sampleVm::load) }
                     if (s.items.isEmpty()) item("empty") {
                         EmptyState(Icons.Rounded.Storefront, tr("No merchants yet"), tr("Add the first one. Its owner can then sign in and create offers."))
                     }
@@ -501,6 +513,12 @@ fun AdminMerchantDetailScreen(merchantId: String) {
                         }
                     }
 
+                    SectionHeader(tr("Offers"), subtitle = tr("Post an offer for this merchant. It goes live for everyone at once."))
+                    if (a.branches.isEmpty()) Text(tr("Add a branch first: an offer has to say where it is valid."), style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim)
+                    else PrimaryButton(tr("Post an offer"), { nav.push(Route.MerchantEditor(null, a.merchant.id)) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, enabled = !s.busy && !a.merchant.suspended)
+                    s.offersError?.let { Banner(it, tone = Tone.Error) }
+                    s.offers.forEach { o -> AdminOfferRow(o, busy = s.offerBusyId == o.id, onEdit = { nav.push(Route.MerchantEditor(o.id, a.merchant.id)) }, onPause = { p -> vm.setOfferPaused(o.id, p) }) }
+
                     SectionHeader(tr("Branches ({n})", "n" to a.branches.size), subtitle = tr("Offers say which branches they are valid at."))
                     a.branches.forEach { b -> BranchCard(b, s, vm) }
                     val draft = s.branch
@@ -629,6 +647,49 @@ private fun AuditRow(e: AuditEntry) {
             Text(e.summary, style = MaterialTheme.typography.bodyMedium, color = Dr.c.text)
             val who = when (e.actor) { AuditEntry.SYSTEM -> tr("DealRadar (automatic)"); AuditEntry.FORMER_MEMBER -> tr("Former team member"); else -> e.actor }
             SelectionContainer { Text(who + " · " + shortDateTime(e.at), style = MaterialTheme.typography.labelMedium, color = Dr.c.textFaint) }
+        }
+    }
+}
+
+
+@Composable
+private fun AdminOfferRow(o: Offer, busy: Boolean, onEdit: () -> Unit, onPause: (Boolean) -> Unit) {
+    val c = stateColor(o.state)
+    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                ArtBox(o.art, Modifier.size(48.dp), RoundedCornerShape(14.dp), glyphSize = 34.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(o.title, style = MaterialTheme.typography.titleSmall, color = Dr.c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Pill(stateLabel(o.state), fg = c, bg = c.copy(alpha = 0.14f))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(tr("Edit"), onEdit, Modifier.weight(1f).height(44.dp), icon = Icons.Rounded.Edit)
+                when (o.state) {
+                    OfferState.Active, OfferState.Approved -> SecondaryButton(tr("Pause"), { onPause(true) }, Modifier.weight(1f).height(44.dp), icon = Icons.Rounded.Pause, enabled = !busy)
+                    OfferState.Paused -> PrimaryButton(tr("Resume"), { onPause(false) }, Modifier.weight(1f).height(44.dp), icon = Icons.Rounded.PlayArrow, loading = busy)
+                    else -> {}
+                }
+            }
+        }
+    }
+}
+
+
+/** No-server mode, empty Firestore: one tap puts the built-in sample merchants, products and offers into it so the app has something to show. */
+@Composable
+private fun SampleDataCard(state: com.dealradar.presentation.SampleDataState, onLoad: () -> Unit) {
+    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("Your Firebase database is empty"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
+            Text(
+                tr("You can put the built-in sample merchants, products and offers into it to try the app. Every phone then shows them. This only works while the database is empty."),
+                style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim,
+            )
+            state.error?.let { Banner(it, tone = Tone.Error) }
+            PrimaryButton(tr("Put the sample data into Firebase"), onLoad, Modifier.fillMaxWidth(), loading = state.busy)
         }
     }
 }

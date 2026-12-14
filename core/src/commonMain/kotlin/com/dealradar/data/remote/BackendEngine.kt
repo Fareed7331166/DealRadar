@@ -350,6 +350,9 @@ class BackendEngine(
         val mid = mine(p)
         val merchant = s.merchants.first { it.id == mid }
         val discount = input.toDiscount() ?: Discount.Percent(10)
+        // An offer can only be valid at this business's own branches: never at one that does not exist or that belongs to someone else.
+        val own = s.branches.filter { it.merchantId == mid }.map { it.id }.toSet()
+        if (input.branchIds.any { it !in own }) throw BackendError(422, "validation_failed", "Pick only branches that belong to this business.")
         val existingIdx = input.id?.let { id -> s.offers.indexOfFirst { it.id == id } } ?: -1
         if (existingIdx >= 0 && s.offers[existingIdx].merchantId != mid) throw BackendError(403, "forbidden", "That offer belongs to another merchant.")
         val t = now()
@@ -503,6 +506,46 @@ class BackendEngine(
     }
 
     // ---- admin: catalogue ------------------------------------------------------------------------------------------
+
+    // ---- an admin posts offers on a merchant's behalf ----------------------------------------------------------------
+
+    /** The merchant's own view of itself, for an admin acting for it. 404 if there is no such merchant. */
+    private fun actingFor(p: Principal, merchantId: String): Principal {
+        require(p, Principal.Role.Admin)
+        if (s.merchants.none { it.id == merchantId }) throw BackendError(404, "not_found", "Merchant not found.")
+        return Principal(Principal.Role.Merchant, p.phone, merchantId)
+    }
+
+    /** Every offer of [merchantId], drafts and paused ones included, newest first. */
+    fun adminMerchantOffers(p: Principal, merchantId: String): List<Offer> = merchantOffers(actingFor(p, merchantId))
+
+    /**
+     * Posts (or edits) an offer for [merchantId] and makes it live in one step: it is saved, submitted and approved, with the same checks a
+     * merchant's offer gets. An admin's own post needs no second reviewer. All or nothing: if any step refuses, nothing is changed.
+     */
+    fun adminPostOffer(p: Principal, merchantId: String, input: OfferDraftInput): Offer {
+        val asMerchant = actingFor(p, merchantId)
+        requireNotSuspended(merchantId)
+        val before = snapshot()
+        try {
+            val draft = saveDraft(asMerchant, input)
+            submitOffer(asMerchant, draft.id)
+            val live = adminReview(p, draft.id, ReviewDecision.Approve, "")
+            record(p, "offer.post", "offer:${live.id}", "Posted “${live.title}” for ${merchantName(merchantId)}.")
+            return live
+        } catch (e: BackendError) {
+            restore(before)
+            throw e
+        }
+    }
+
+    /** Pauses or resumes one of [merchantId]'s offers. */
+    fun adminSetOfferPaused(p: Principal, merchantId: String, offerId: String, paused: Boolean): Offer {
+        val asMerchant = actingFor(p, merchantId)
+        return setPaused(asMerchant, offerId, paused).also {
+            record(p, if (paused) "offer.pause" else "offer.resume", "offer:${it.id}", "${if (paused) "Paused" else "Resumed"} “${it.title}” for ${merchantName(merchantId)}.")
+        }
+    }
 
     fun adminMerchants(p: Principal): List<AdminMerchant> { require(p, Principal.Role.Admin); return catalog.merchants() }
     fun adminProducts(p: Principal): List<AdminProduct> { require(p, Principal.Role.Admin); return catalog.products() }

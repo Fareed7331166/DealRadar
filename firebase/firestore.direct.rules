@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// "No server" mode (docs/NO_SERVER.md): the apps read and write Firestore directly, so THESE RULES are the only thing protecting your data.
+// Paste this whole file into Firebase console -> Firestore Database -> Rules -> Publish. (Do not use it together with the server in
+// firestore.rules; that one denies everything because the server uses the Admin SDK, which ignores rules.)
+//
+//   - Anyone may READ the shared catalogue (merchants, branches, products, offers, prices, price history). Shoppers need no account.
+//   - Only an ADMIN may WRITE it. An admin is somebody signed in with Google or Apple whose verified email has a document
+//     users/<their email in lower case> with the field role = "admin". You create that document by hand in the console, which is
+//     how you make the first admin. Nobody can create or change a users document from an app.
+//   - merchantOwners and audit (who signs in as which merchant, and the admin activity log) are for admins only.
+//   - A signed-in person may read only their own users document.
+//   - Everything else is closed, including anything a modified app might try to add.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'apple.com'];
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.token.email.lower())).data.role.lower() == 'admin';
+    }
+
+    // The app stores one entity per document as JSON text, plus a server timestamp. Refuse anything else, and anything huge.
+    function wellFormed() {
+      return request.resource.data.keys().hasOnly(['json', 'updatedAt'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 100000;
+    }
+
+    match /merchants/{id}     { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+    match /branches/{id}      { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+    match /products/{id}      { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+    match /offers/{id}        { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+    match /sellerPrices/{id}  { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+    match /priceHistory/{id}  { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+
+    // One small document every admin write touches, so phones can see that something changed by reading just this.
+    match /meta/{id}          { allow read: if true; allow create, update: if isAdmin() && wellFormed(); allow delete: if false; }
+
+    match /merchantOwners/{id} { allow read: if isAdmin(); allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+    match /audit/{id}          { allow read: if isAdmin(); allow create, update: if isAdmin() && wellFormed(); allow delete: if isAdmin(); }
+
+    match /users/{email} {
+      allow read: if signedIn() && request.auth.token.email.lower() == email;
+      allow write: if false;
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

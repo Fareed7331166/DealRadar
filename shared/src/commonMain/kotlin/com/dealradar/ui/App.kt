@@ -193,7 +193,7 @@ private fun RouteContent(route: Route) {
         Route.DevTools -> DevToolsScreen()
         Route.About -> AboutScreen()
         Route.Merchant -> MerchantScreen()
-        is Route.MerchantEditor -> MerchantEditorScreen(route.offerId)
+        is Route.MerchantEditor -> MerchantEditorScreen(route.offerId, route.forMerchantId)
         Route.MerchantRedeem -> MerchantRedeemScreen()
         Route.AdminQueue -> AdminQueueScreen()
         is Route.Boost -> BoostScreen(route.offerId)

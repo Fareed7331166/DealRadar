@@ -161,11 +161,13 @@ class MerchantEditorViewModel(
     private val catalog: CatalogRepository,
     private val clock: AppClock,
     private val bus: MessageBus,
+    /** An admin posting for this merchant (the offer goes live at once). Null: the signed-in merchant's own editor. */
+    private val forMerchantId: String? = null,
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(EditorState(input = blank(), branches = branchOptions()))
     val state: StateFlow<EditorState> = _state.asStateFlow()
 
-    private fun merchantId() = auth.session.value?.merchantId
+    private fun merchantId() = forMerchantId ?: auth.session.value?.merchantId
     private fun branchOptions() = catalog.catalog.value.branches.values.filter { it.merchantId == merchantId() }.sortedBy { it.name }
 
     private fun blank(): OfferDraftInput {
@@ -174,10 +176,19 @@ class MerchantEditorViewModel(
     }
 
     init {
+        // An admin posting for a merchant picks from that merchant's branches as the database holds them now, not from this phone's cached
+        // catalogue, which does not have a merchant (or branch) added a moment ago.
+        if (forMerchantId != null) scope.launch {
+            try {
+                repo.adminMerchants().firstOrNull { it.merchant.id == forMerchantId }?.let { m ->
+                    _state.update { it.copy(branches = m.branches.sortedBy { b -> b.name }) }
+                }
+            } catch (_: Exception) { /* the cached branches stay; saving reports the real problem */ }
+        }
         if (offerId != null) scope.launch {
             _state.update { it.copy(loading = true) }
             try {
-                val o = repo.offers().firstOrNull { it.id == offerId }
+                val o = (if (forMerchantId != null) repo.adminMerchantOffers(forMerchantId) else repo.offers()).firstOrNull { it.id == offerId }
                 if (o != null) apply(o.toDraftInput(), o) else bus.show("Couldn't find that offer.", UiMessage.Kind.Error)
             } catch (e: Exception) { bus.show(e.userMessage(), UiMessage.Kind.Error) }
             _state.update { it.copy(loading = false) }
@@ -215,6 +226,13 @@ class MerchantEditorViewModel(
         scope.launch {
             _state.update { it.copy(saving = !thenSubmit, submitting = thenSubmit) }
             try {
+                if (forMerchantId != null) {
+                    // An admin's post is saved, checked and approved in one step by the backend.
+                    val live = repo.postOfferFor(forMerchantId, s.input)
+                    _state.update { it.copy(input = it.input.copy(id = live.id), savedOffer = live, done = true) }
+                    bus.show("Posted. It's live now.", UiMessage.Kind.Success)
+                    return@launch
+                }
                 val draft = repo.saveDraft(s.input)
                 val final = if (thenSubmit) repo.submit(draft.id) else draft
                 _state.update { it.copy(input = it.input.copy(id = final.id), savedOffer = final) }

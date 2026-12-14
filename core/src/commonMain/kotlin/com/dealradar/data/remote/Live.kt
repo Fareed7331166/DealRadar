@@ -22,7 +22,7 @@ class LegalLinks(baseUrl: String?) {
 }
 
 /** Tells the UI which world it is in, so demo-only hints (fixed codes, "try the demo merchant") never show on a real backend. */
-class AppMode(val live: Boolean) {
+class AppMode(val live: Boolean, /** Live, but with no server of your own: the app reads and writes Firestore directly (docs/NO_SERVER.md). */ val direct: Boolean = false) {
     val demo: Boolean get() = !live
 }
 

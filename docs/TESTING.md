@@ -4,13 +4,15 @@
 
 | Suite | Where | Count | Runs on | Verified |
 |---|---|---|---|---|
-| Pure logic and the `/v1` contract | `core/src/commonTest` | 203 | any target (run on JVM) | Yes, all pass |
-| Repositories, view-models, startup, live mode | `core/src/desktopTest` | 65 | JVM + in-memory SQLite + mock server | Yes, all pass |
-| The real backend | `server/src/test` | 108 (95 run anywhere, 13 need the Firebase emulators) | JVM; the 13 also need the Auth and Firestore emulators | Yes, all pass (see "Server tests") |
+| Pure logic and the `/v1` contract | `core/src/commonTest` | 240 | any target (run on JVM) | Yes, all pass |
+| Repositories, view-models, startup, live mode | `core/src/desktopTest` | 84 | JVM + in-memory SQLite + mock server | Yes, all pass |
+| The real backend | `server/src/test` | 122 (95 run anywhere, 27 need the Firebase emulators) | JVM; the 27 also need the Auth and Firestore emulators | Yes, all pass (see "Server tests") |
 | UI render smoke test | `shared/src/desktopTest/.../RenderSmokeTest.kt` | 1 | JVM, offscreen Skia | **Never executed** (opt-in) |
 | Android / iOS | none | 0 | - | - |
 
-Total executed: **283 core tests, 0 failures** (`./gradlew :core:desktopTest`) and **108 server tests, 0 failures** (`./gradlew :server:test`: 95 run without the emulators, 107 with them, the 108th being skipped by design; see "Server tests").
+Total executed: **324 core tests, 0 failures** (`./gradlew :core:desktopTest`) and **122 server tests, 0 failures** (`./gradlew :server:test`: 95 run without the emulators, 121 with them, the 122nd being skipped by design; see "Server tests").
+
+The no-server mode (the app talking to Firestore directly) is covered by `DirectModeTests.kt` (30 tests in `commonTest`: reading the sign-in token, reading and writing Firestore documents over REST, the freshness check, the on-phone copy, and an admin posting an offer), `DirectCacheTests.kt` (6 tests in `desktopTest`: the on-phone copy against real SQLite) and `DirectModeEmulatorTests.kt` (14 tests, emulators only: the real security rules, including that a shopper cannot write and an admin can).
 
 ### `commonTest`
 
@@ -56,7 +58,7 @@ Reports: `core/build/reports/tests/desktopTest/index.html`.
 ## Server tests (`:server`)
 
 ```bash
-./gradlew :server:test        # 95 run, 13 skipped (they need the emulators), 0 failures
+./gradlew :server:test        # 95 run, 27 skipped (they need the emulators), 0 failures
 # With Google's emulators (npm i -g firebase-tools; firebase emulators:start --only auth,firestore --project demo-dealradar):
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 ./gradlew :server:test   # 87 run, 1 skipped, 0 failures
 ```

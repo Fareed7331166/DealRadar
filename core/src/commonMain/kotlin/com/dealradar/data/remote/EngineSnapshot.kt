@@ -43,6 +43,16 @@ class EngineSnapshot(
     val audit: List<AuditEntry> = emptyList(),
 ) {
     val isEmpty: Boolean get() = merchants.isEmpty() && offers.isEmpty() && products.isEmpty() && campaigns.isEmpty()
+
+    /**
+     * This snapshot, with the shared catalogue (merchants, branches, products, offers, prices, price history, owners, audit) taken from [o].
+     * Everything that belongs to one device or to the ad system (codes, reports, campaigns, wallet, metering) is kept as it is.
+     */
+    fun withCatalogueFrom(o: EngineSnapshot) = EngineSnapshot(
+        merchants = o.merchants, branches = o.branches, products = o.products, offers = o.offers, sellerPrices = o.sellerPrices, history = o.history,
+        redemptions = redemptions, campaigns = campaigns, ledger = ledger, topUpKeys = topUpKeys, days = days, reports = reports,
+        owners = o.owners, audit = o.audit,
+    )
 }
 
 /**

@@ -1,5 +1,7 @@
 # Run the backend so the app shows your Firebase data
 
+> **Advanced. You do not need this to see your Firebase data in the app.** Without any server, follow **[NO_SERVER.md](NO_SERVER.md)** instead: the app reads Firestore directly. Use this document only if you want your own server (merchants publishing for themselves, ad billing, a wallet, shared redemption codes).
+
 This is a step-by-step checklist. At the end, the app on your emulator or phone shows the products, offers and ads that are stored in **your own Firestore database**, not the sample data built into the app.
 
 > **Honest warning:** every command here was run against the local **Firebase emulators** (seed, set-admin, start the server, read the feed). Nothing has been run against a real Firebase project or a real Android phone, and the Android code has never been compiled. If a step fails, copy the error text from that step and send it to me.

@@ -2,6 +2,9 @@ package com.dealradar.di
 
 import app.cash.sqldelight.db.SqlDriver
 import com.dealradar.data.local.LocalStore
+import com.dealradar.data.direct.DirectBackend
+import com.dealradar.data.direct.DirectConfig
+import com.dealradar.data.direct.LocalDirectCache
 import com.dealradar.data.remote.AppMode
 import com.dealradar.data.remote.BackendConfig
 import com.dealradar.data.remote.LegalLinks
@@ -37,6 +40,8 @@ import com.dealradar.platform.DevClock
 import com.dealradar.platform.TrustedClock
 import com.dealradar.platform.platformHttpEngine
 import com.dealradar.platform.platformSocialProviders
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -58,16 +63,31 @@ fun coreModule(): Module = module {
     single { LocalStore(get()) }
     single { PrefsRepository(get()) }
     single { SessionHolder(get()) }
-    single { AppMode(live = getOrNull<BackendConfig>() != null) }
+    single { AppMode(live = getOrNull<BackendConfig>() != null || getOrNull<DirectConfig>() != null, direct = getOrNull<BackendConfig>() == null && getOrNull<DirectConfig>() != null) }
     single { LegalLinks(getOrNull<BackendConfig>()?.baseUrl) }
+    // "No server" mode: the rules run on the phone and Firestore is read and written straight from it. Only built when the host app supplies a DirectConfig.
+    single {
+        DirectBackend(
+            get<DirectConfig>(),
+            HttpClient(platformHttpEngine()) { expectSuccess = false; install(HttpTimeout) { connectTimeoutMillis = 10_000; requestTimeoutMillis = 25_000; socketTimeoutMillis = 25_000 } },
+            clock = { get<DevClock>().now() },
+            cache = LocalDirectCache(get()),
+        )
+    }
     single<DealRadarApi> {
         val config = getOrNull<BackendConfig>()
-        if (config == null) {
-            KtorDealRadarApi(mockHttpClient(get(), get()), token = { get<SessionHolder>().token() })
-        } else {
-            val phoneAuth = get<PhoneAuth>()
-            // The ID token is asked for on every request: the Firebase SDK hands back a cached one and refreshes it when it is about to expire.
-            LiveDealRadarApi(KtorDealRadarApi(liveHttpClient(config.baseUrl, platformHttpEngine()), token = { phoneAuth.idToken() }), phoneAuth)
+        val direct = getOrNull<DirectConfig>()
+        when {
+            config != null -> {
+                val phoneAuth = get<PhoneAuth>()
+                // The ID token is asked for on every request: the Firebase SDK hands back a cached one and refreshes it when it is about to expire.
+                LiveDealRadarApi(KtorDealRadarApi(liveHttpClient(config.baseUrl, platformHttpEngine()), token = { phoneAuth.idToken() }), phoneAuth)
+            }
+            direct != null -> {
+                val phoneAuth = get<PhoneAuth>()
+                LiveDealRadarApi(KtorDealRadarApi(get<DirectBackend>().httpClient(), token = { phoneAuth.idToken() }), phoneAuth)
+            }
+            else -> KtorDealRadarApi(mockHttpClient(get(), get()), token = { get<SessionHolder>().token() })
         }
     }
 

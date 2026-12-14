@@ -111,6 +111,9 @@ class AccessRightsTests {
         R("GET", "admin/products", Gate.AdminOnly), R("POST", "admin/products", Gate.AdminOnly, AppJson.encodeToString(ProductInput.serializer(), productInput)),
         R("GET", "admin/products/p_none", Gate.AdminOnly), R("PUT", "admin/products/p_none", Gate.AdminOnly, AppJson.encodeToString(ProductInput.serializer(), productInput)),
         R("DELETE", "admin/products/p_none", Gate.AdminOnly),
+        R("GET", "admin/merchants/m_none/offers", Gate.AdminOnly),
+        R("POST", "admin/merchants/m_none/offers", Gate.AdminOnly, AppJson.encodeToString(OfferDraftInput.serializer(), OfferDraftInput(startsAt = now, expiresAt = now))),
+        R("POST", "admin/merchants/m_none/offers/o_none/pause", Gate.AdminOnly), R("POST", "admin/merchants/m_none/offers/o_none/resume", Gate.AdminOnly),
     )
 
     private fun newEngine() = BackendEngine({ now }, SeedData.build(now), EngineConfig.Production, idGen = { "${it}_new" }, rnd = Random(4))

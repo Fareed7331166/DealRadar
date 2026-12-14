@@ -1,5 +1,7 @@
 # Running DealRadar on the free Firebase plan
 
+> **The simplest free way is [NO_SERVER.md](NO_SERVER.md): no server and no localhost, the app reads your Firestore directly.** This document is the longer explanation of what is free and what is not, and describes the path that uses a server on your own PC.
+
 This guide is for a Firebase project on the **Spark (free, no card)** plan. The full backend reference is [BACKEND.md](BACKEND.md).
 
 > **Honest warning:** I have never run these steps against a real Firebase project or a real Android phone. The Android and iOS code has never been compiled. Expect small problems on the first run, and send me the error from whichever step fails.

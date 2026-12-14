@@ -3,7 +3,8 @@
 //
 // Demo vs real backend: by default the app runs on its built-in demo server. To talk to the real backend (docs/BACKEND.md):
 //   1. put your google-services.json (Firebase console -> Project settings -> Your apps -> Android) in androidApp/
-//   2. build with  -Pdealradar.backendUrl=https://<your-project>.web.app   (or set it in ~/.gradle/gradle.properties)
+//   2. just build: the app reads and writes your Firestore directly (docs/NO_SERVER.md). Add -Pdealradar.demo=true for the built-in sample data instead,
+//      or -Pdealradar.backendUrl=https://<your-project>.web.app to talk to your own server (docs/BACKEND.md).
 //
 // Google AdMob (fills ad positions no merchant bought; docs/MONETIZATION.md section 8). The IDs are not secret (they ship inside the app), but
 // keep them out of this file so one build file serves every environment: set them in ~/.gradle/gradle.properties or pass them with -P:
@@ -24,6 +25,9 @@ plugins {
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 val backendUrl: String = (project.findProperty("dealradar.backendUrl") as String?).orEmpty()
+// -Pdealradar.demo=true runs on the built-in sample data and ignores Firebase (no sign-in, nothing leaves the phone). Otherwise, with a google-services.json,
+// the app reads and writes your own Firestore directly (docs/NO_SERVER.md), or your server if you also pass dealradar.backendUrl.
+val demoMode: Boolean = (project.findProperty("dealradar.demo") as String?).orEmpty().trim().equals("true", ignoreCase = true)
 
 // Google's published sample IDs for AdMob testing. They serve test ads only and earn nothing.
 val admobSampleAppId = "ca-app-pub-3940256099942544~3347511713"
@@ -51,6 +55,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
+        buildConfigField("boolean", "DEMO_MODE", "$demoMode")
         // The AdMob App ID must be in the manifest or the app crashes at launch, so it always has a value: yours, else Google's sample.
         manifestPlaceholders["admobAppId"] = admobAppId.ifBlank { admobSampleAppId }
         buildConfigField("String", "ADMOB_TEST_DEVICES", "\"$admobTestDevices\"")

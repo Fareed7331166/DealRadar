@@ -89,6 +89,26 @@ abstract class AdminListViewModel<T>(
 class AdminMerchantsViewModel(scope: CoroutineScope, repo: MerchantRepository, auth: AuthRepository) :
     AdminListViewModel<AdminMerchant>(scope, repo, auth, { repo.adminMerchants() })
 
+data class SampleDataState(val available: Boolean, val busy: Boolean = false, val added: Int? = null, val error: String? = null)
+
+/**
+ * "Put the sample data into Firebase": only offered in no-server mode (docs/NO_SERVER.md), where the admin's phone writes straight to an empty
+ * Firestore. Elsewhere [SampleDataState.available] is false and the screens show nothing.
+ */
+class AdminSampleDataViewModel(scope: CoroutineScope, private val repo: MerchantRepository, mode: com.dealradar.data.remote.AppMode) : ViewModel(scope) {
+    private val _state = MutableStateFlow(SampleDataState(available = mode.direct))
+    val state: StateFlow<SampleDataState> = _state.asStateFlow()
+
+    fun load() {
+        if (_state.value.busy) return
+        scope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            try { val n = repo.loadSampleData(); _state.update { it.copy(busy = false, added = n) } }
+            catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
+        }
+    }
+}
+
 class AdminProductsViewModel(scope: CoroutineScope, repo: MerchantRepository, auth: AuthRepository) :
     AdminListViewModel<AdminProduct>(scope, repo, auth, { repo.adminProducts() })
 
@@ -512,6 +532,11 @@ data class MerchantDetailState(
     val branch: BranchDraft? = null,
     val branchErrors: List<String> = emptyList(),
     val pending: PendingAction? = null,
+    /** The merchant's offers, newest first (drafts and paused ones too), for the "Offers" section. */
+    val offers: List<com.dealradar.domain.model.Offer> = emptyList(),
+    val offersError: String? = null,
+    /** The offer whose pause or resume is in flight. */
+    val offerBusyId: String? = null,
     /** The merchant was deleted: the screen should close. */
     val deleted: Boolean = false,
 )
@@ -540,7 +565,29 @@ class AdminMerchantViewModel(
             try {
                 val m = repo.adminMerchants().firstOrNull { it.merchant.id == merchantId } ?: throw NoSuchElementException("We couldn't find that merchant. It may have been deleted.")
                 _state.update { it.copy(loading = false) }; apply(m)
+                loadOffers()
             } catch (e: Exception) { _state.update { it.copy(loading = false, loadError = e.userMessage()) } }
+        }
+    }
+
+    /** Refreshes the offers list. Also called when the screen comes back from the offer editor. */
+    fun loadOffers() {
+        scope.launch {
+            try { val list = repo.adminMerchantOffers(merchantId); _state.update { it.copy(offers = list, offersError = null) } }
+            catch (e: Exception) { _state.update { it.copy(offersError = e.userMessage()) } }
+        }
+    }
+
+    fun setOfferPaused(offerId: String, paused: Boolean) {
+        if (_state.value.offerBusyId != null) return
+        scope.launch {
+            _state.update { it.copy(offerBusyId = offerId, error = null) }
+            try {
+                repo.setOfferPausedFor(merchantId, offerId, paused)
+                bus.show(if (paused) "Paused: shoppers no longer see it" else "Resumed: it is live again", UiMessage.Kind.Success)
+                loadOffers()
+            } catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
+            _state.update { it.copy(offerBusyId = null) }
         }
     }
 
