@@ -29,7 +29,7 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Everything the mock backend serves. The merchants, branches, products and prices are fictional and their times are
- * relative to `now`. The one exception is `SeedData.bankSiteOffers`: four real Lahore restaurants whose card discounts were
+ * relative to `now`. The one exception is `SeedData.bankSiteOffers`: real Lahore restaurants whose card discounts were
  * copied from a bank's own web page, with that page as the source, the date it was read and fixed end dates.
  */
 class SeedState(
@@ -83,6 +83,9 @@ object SeedData {
         Merchant("m_web_chinatown", "Chinatown", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 4, null, null),
         Merchant("m_web_barbq", "Bar BQ Tonight", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 6, null, null),
         Merchant("m_web_marcopolo", "Marco Polo (Pearl-Continental Lahore)", Category.Food, "Listed on Bank AL Habib's Platinum card offers", false, 9, null, null),
+        Merchant("m_web_pfchangs", "P.F. Chang's (MM Alam Road)", Category.Food, "Listed on Bank AL Habib's card offers", false, 3, null, null),
+        Merchant("m_web_aylanto", "Café Aylanto (MM Alam Road)", Category.Food, "Listed on Bank AL Habib's card offers", false, 5, null, null),
+        Merchant("m_web_spicebazaar", "Spice Bazaar (Gulberg, off MM Alam Road)", Category.Food, "Listed on Bank AL Habib's card offers", false, 7, null, null),
     )
 
     private fun branches() = listOf(
@@ -407,36 +410,44 @@ object SeedData {
     }
 
     /**
-     * Four real Lahore restaurants and the card discount Bank AL Habib lists for each on its own "Platinum Debit Card Discounts"
-     * pages (www.bankalhabib.com/discounts-platinum/...). They were read on 10 December 2026, so each one carries that page as its
-     * source (type `WebPage`, which the app labels "Copied from a web page", never "Checked by our team"), `Unverified`, no saves or views, and the end date the bank prints; they stop being live on their own after it.
-     * Only offers whose page gave a percentage, a cap, an end date and a Lahore outlet are here. Nothing is guessed: there is no
-     * rating, no opening hours and no coordinates, so the offers have no branches and the outlets are named in the conditions.
+     * Seven real Lahore restaurants and the card discounts Bank AL Habib lists for them on its own pages
+     * (www.bankalhabib.com/discounts-platinum/..., /signature-discount/..., /discounts/...). The figures were taken on 10 December 2026 from web-search
+     * results that quote those pages, NOT from the pages themselves (the bank's site could not be opened from where they were collected), so each
+     * offer carries the bank's page as its source (type `WebPage`, which the app labels "Copied from a web page", never "Checked by our team"),
+     * `Unverified`, no saves or views, and the end date the bank prints; they stop being live on their own after it.
+     * Only offers whose page gave a percentage, a cap, an end date and a Lahore outlet are here. Nothing is guessed: there is no rating, no opening
+     * hours and no coordinates, so the offers have no branches and the outlets are named in the conditions.
      * "Open offer" takes the shopper to the bank's page, because a restaurant that is not on DealRadar cannot confirm a code.
      * These are a snapshot, not a feed: the bank can change or withdraw them at any time.
      */
     private fun bankSiteOffers(now: Instant): List<Offer> {
         val read = Instant.parse("2026-12-10T00:00:00Z")   // the day (10 December 2026); the time of day was not recorded
         val page = "https://www.bankalhabib.com/discounts-platinum/"
-        val card = "Bank AL Habib Platinum debit card"
-        val steps = listOf(
-            "Pay with your $card at the restaurant.",
-            "Ask for the card discount before you pay. If the bank requires a card-machine (POS) payment, don't pay in cash.",
-            "Tap “Open offer” to read the bank's current terms before you go.",
-        )
+        val platinum = "Bank AL Habib Platinum debit card"
         fun rs(n: Long) = if (n >= 1000) "${n / 1000},${(n % 1000).toString().padStart(3, '0')}" else "$n"
         fun offer(
             id: String, merchant: String, slug: String, name: String, percent: Int, cap: Long, until: String, endsAt: String,
             outlets: String, palette: Int, extra: List<String> = emptyList(), glyph: String = "plate",
+            card: String = platinum, kind: CardKind = CardKind.Debit, url: String = "$page$slug", tags: List<String> = listOf("platinum", "debit card"),
         ): Offer = o(
-            now, id, merchant, emptyList(), Category.Food, "$percent% off at $name with a Bank AL Habib Platinum debit card",
+            now, id, merchant, emptyList(), Category.Food, "$percent% off at $name with a $card",
             "Up to Rs ${rs(cap)} off · until $until", Discount.Percent(percent), null, null, 0.0, 0,
             SourceType.WebPage, VerificationStatus.Unverified, 0, glyph, palette,
-            listOf("dining", "restaurant", "bank al habib", "platinum", "debit card"),
+            listOf("dining", "restaurant", "bank al habib") + tags,
             listOf("$card only", "The bank takes off at most Rs ${rs(cap)}", "Valid until $until", outlets) + extra +
                 "Set by the bank, which may change or withdraw it. DealRadar has not checked it with the bank or the restaurant.",
-            steps, affiliate = "$page$slug", ref = "web:$page$slug", checkedOn = read, endsAt = Instant.parse(endsAt),
-        ).copy(cardOffers = listOf(CardOffer("Bank Al Habib", CardKind.Debit, percent, Money.rupees(cap), null)), cardOnly = true)
+            listOf(
+                "Pay with your $card at the restaurant.",
+                "Ask for the card discount before you pay. If the bank requires a card-machine (POS) payment, don't pay in cash.",
+                "Tap “Open offer” to read the bank's current terms before you go.",
+            ), affiliate = url, ref = "web:$url", checkedOn = read, endsAt = Instant.parse(endsAt),
+        ).copy(cardOffers = listOf(CardOffer("Bank Al Habib", kind, percent, Money.rupees(cap), null)), cardOnly = true)
+
+        // The bank's Signature pages say "Signature card" and do not say whether that is credit, debit or both, so these say so instead of guessing.
+        val signature = "Bank AL Habib Signature card"
+        val signatureTags = listOf("signature")
+        val signatureNote = "The bank's page says \"Signature card\" and does not say whether that means credit, debit or both: check yours"
+        val perCardDay = "The bank's cap is per card, per transaction, per day, and the offer can't be combined with other promotions"
 
         return listOf(
             offer("o_bank_jade", "m_web_jade", "jade_cafe", "Jade Café", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
@@ -448,6 +459,21 @@ object SeedData {
             offer("o_bank_marcopolo", "m_web_marcopolo", "marco_polo", "Marco Polo", 30, 3_000, "31 May 2027", "2027-05-31T18:59:00Z",
                 "Pearl-Continental Lahore (the bank's page says Pearl-Continental hotels only)", 9,
                 extra = listOf("Card-machine (POS) payments only", "At most four transactions a calendar month, and not with other promotions")),
+
+            // ---- MM Alam Road. Each figure below is what the bank's page printed on 10 December 2026, read through a web search, not from the page itself.
+            offer("o_bank_pfchangs_signature", "m_web_pfchangs", "pf_changs_signature", "P.F. Chang's", 30, 3_000, "30 March 2027", "2027-03-30T18:59:00Z",
+                "Outlet the bank lists in Lahore: 17 C1, MM Alam Road, Gulberg", 3, extra = listOf(perCardDay, signatureNote),
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/pf_changs_signature", tags = signatureTags),
+            offer("o_bank_pfchangs_credit", "m_web_pfchangs", "pf_changs_platinum_creditcard", "P.F. Chang's", 20, 2_000, "31 May 2027", "2027-05-31T18:59:00Z",
+                "Outlet the bank lists in Lahore: 17 C1, MM Alam Road, Gulberg", 3, extra = listOf("The bank's cap is per card, per transaction, per day"),
+                card = "Bank AL Habib Platinum credit card", kind = CardKind.Credit, url = "https://www.bankalhabib.com/discounts/pf_changs_platinum_creditcard", tags = listOf("platinum", "credit card")),
+            offer("o_bank_aylanto_platinum", "m_web_aylanto", "cafe_aylanto", "Café Aylanto", 35, 5_000, "30 June 2027", "2027-06-30T18:59:00Z",
+                "Outlet the bank lists in Lahore: 12/C-1, MM Alam Road, Gulberg III", 5, extra = listOf("The bank's cap is per card, per day")),
+            offer("o_bank_aylanto_signature", "m_web_aylanto", "cafe_aylanto_signature", "Café Aylanto", 50, 7_000, "30 June 2027", "2027-06-30T18:59:00Z",
+                "Outlet the bank lists in Lahore: 12/C-1, MM Alam Road, Gulberg III", 5, extra = listOf(perCardDay, signatureNote),
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/cafe_aylanto_signature", tags = signatureTags),
+            offer("o_bank_spicebazaar", "m_web_spicebazaar", "spice_bazaar", "Spice Bazaar", 15, 1_500, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlet the bank lists in Lahore: T Block, Gulberg, off MM Alam Road (the page also lists DHA Phase 6 and Gujranwala Cantt)", 7),
         )
     }
 

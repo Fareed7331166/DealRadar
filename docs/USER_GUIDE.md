@@ -47,7 +47,7 @@ ad?** to see why you're seeing it, or **Hide this ad** (it stays hidden on this 
 category filters only. An ad that fails to load is simply absent.
 
 Explore, Offer detail, Radar (list view), Saved (saved and watching), Alerts, Compare, Me and the Deal Deck also carry **ad strips** (two on most of them). On a build with Google AdMob each strip shows a Google banner, the same size as Home's, under the app's own **Ad** label. Where Google has no ad
-for a strip, or the build has no AdMob, a merchant's small one-line ad takes its place, with the merchant's name and the same ⋮ menu. Two strips on one screen never show the same merchant ad, and an empty screen (no alerts yet, nothing saved, nothing in range) has none. A strip never advertises the offer you are looking at, and there is none on the codes tab,
+for a strip, or the build has no AdMob, a merchant's ad takes its place, drawn as the same card Home uses, with the merchant's name and the same ⋮ menu. Two strips on one screen never show the same merchant ad, and an empty screen (no alerts yet, nothing saved, nothing in range) has none. A strip never advertises the offer you are looking at, and there is none on the codes tab,
 your pass, sign-in, or any merchant or admin screen.
 
 Some builds of the app show a **banner from Google** in the ad spots (on every page's strip, and in the leftover spots on Home and in search), with its own **Ad** label above it. It is not a deal and has no
@@ -61,7 +61,7 @@ was last checked and whether it was reviewed by DealRadar. Then terms, how to re
 
 - **Get code**: needs sign-in and a connection; gives a one-time code (shown on the **Pass** screen). **View my code** once you have one.
 - **Save** (heart), **Share**, **Remind me before it ends** / **Stop reminder**.
-- **Offers copied from a bank's page** (the sample has four, for Bank AL Habib's Platinum debit card at Jade Café, Chinatown, Bar BQ Tonight and Marco Polo) say *Unverified*, list the outlets and end date the bank gave, and have an **Open offer** button that takes you to the bank's page. Read it before you go: the bank sets the terms and can change them. There is no code, because those restaurants are not on DealRadar.
+- **Offers copied from a bank's page** (the sample has nine, for Bank AL Habib cards at Jade Café, Chinatown, Bar BQ Tonight, Marco Polo, and on or beside MM Alam Road P.F. Chang's, Café Aylanto and Spice Bazaar; their figures are second-hand, so check them with the bank) say *Unverified*, list the outlets and end date the bank gave, and have an **Open offer** button that takes you to the bank's page. Read it before you go: the bank sets the terms and can change them. There is no code, because those restaurants are not on DealRadar.
 - **Bank card discounts**, when the offer has them: a card lists each bank, credit or debit, the percentage, the most it takes off and the smallest bill that qualifies. For an *extra* discount it also shows what you would pay with that card (for example *You pay Rs 86,449*). A *card-only* offer says the discount applies only when you pay with one of the listed cards. The banks you hold a card from are marked **Your card**.
 - **Compare prices across sellers** when the offer is linked to a product, and **More like this**.
 - **Report a problem** with a reason and optional details. Three open reports pull an offer from public lists until it's checked; reporting
@@ -163,7 +163,7 @@ Open a merchant (**Merchants →** the merchant) and look at **Offers**. **Post 
 
 ### Putting the sample data into an empty Firebase (admin, no-server mode only)
 
-When the database is empty, **Merchants** shows **Your Firebase database is empty** with a button **Put the sample data into Firebase**. It writes the built-in sample catalogue (625 documents) and refuses if the database already holds a catalogue. Details and the free-plan read limits: [NO_SERVER.md](NO_SERVER.md).
+When the database is empty, **Merchants** shows **Your Firebase database is empty** with a button **Put the sample data into Firebase**. It writes the built-in sample catalogue (633 documents) and refuses if the database already holds a catalogue. If your database already has data, scroll down to **Add what's new in the sample data** and tap **Add what's new**: it adds only the sample merchants, products and offers that are missing, such as the MM Alam Road restaurants, and never changes or deletes anything that is already there. Details and the free-plan read limits: [NO_SERVER.md](NO_SERVER.md).
 
 ### The activity log
 

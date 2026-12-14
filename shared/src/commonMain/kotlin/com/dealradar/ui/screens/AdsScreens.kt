@@ -67,7 +67,6 @@ import com.dealradar.presentation.BoostState
 import com.dealradar.presentation.BoostViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
-import com.dealradar.ui.common.AdBanner
 import com.dealradar.ui.common.AdCard
 import com.dealradar.ui.common.AnimatedAmount
 import com.dealradar.ui.common.Banner
@@ -90,6 +89,7 @@ import com.dealradar.ui.common.Tone
 import com.dealradar.ui.common.DrTextField
 import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
+import com.dealradar.ui.common.rememberNow
 import com.dealradar.ui.common.shortDate
 import com.dealradar.ui.common.shortDateTime
 import com.dealradar.ui.i18n.tr
@@ -115,7 +115,7 @@ fun AdSlot(ad: AdDecision, now: Instant, vm: AdsViewModel, whyContext: String, m
 /**
  * The ad strip for consumer screens (every page except Home's ad cards and the search results). It shows the same Google banner Home
  * shows, at the same size; a merchant ad takes the strip only when Google has nothing for it or this build has no AdMob (see
- * `AdPolicy.stripFill`). Shows nothing while there is nothing to show (no ads, offline, all hidden or capped).
+ * `AdPolicy.stripFill`), and then it is drawn as the same [AdCard] Home uses, so the desktop app and the demo look like the mobile apps. Shows nothing while there is nothing to show (no ads, offline, all hidden or capped).
  * [organic] holds offers the screen already shows: a merchant ad for one of those is skipped, never repeated.
  *
  * A long screen may carry several strips. They must share one [vm] (create it once with `koinVm<AdsViewModel>(AdPlacement.Banner)` and pass it
@@ -135,14 +135,16 @@ fun BannerAd(
     when (AdPolicy.stripFill(slot, merchantAds.size, network.available, network.hasFailed(key))) {
         AdFill.Network -> NetworkAdSlot(key, NetworkBannerSize.Card, modifier)
         AdFill.Merchant -> {
+            // The same card Home and search use, so a build with no Google banner (the desktop app, the demo) looks like one that has it.
             val ad = merchantAds[slot]
-            AdBanner(
-                ad, whyContext = tr("It's a boosted deal in your city."),
+            val now by rememberNow(1000)
+            AdCard(
+                ad, now, whyContext = tr("It's a boosted deal in your city."),
                 onShown = { vm.shown(ad) },
                 onTap = { vm.tapped(ad); nav.openOffer(ad.offer.id) },
                 onHide = { vm.hide(ad) },
                 onHowAdsWork = { nav.push(Route.About) },
-                modifier = modifier,
+                modifier = modifier.padding(vertical = 4.dp),
             )
         }
         AdFill.None -> {}

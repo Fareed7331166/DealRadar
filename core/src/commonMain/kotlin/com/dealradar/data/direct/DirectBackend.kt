@@ -101,13 +101,14 @@ class DirectBackend(
      * Reads Firestore's change marker (one read) and re-reads the catalogue only if it moved. Never throws: offline, the phone keeps what it
      * has. On a cold start the catalogue comes from the phone's own copy when the marker still matches it, so starting the app costs one read.
      */
-    suspend fun ensureFresh(force: Boolean = false) = freshLock.withLock {
+    /** [reload] reads every public collection again even when the change marker has not moved (a hand edit in the console never moves it). */
+    suspend fun ensureFresh(force: Boolean = false, reload: Boolean = false) = freshLock.withLock {
         val t = nowMs()
         if (!force && loaded && t - lastCheck < checkEveryMs) return@withLock
         lastCheck = t
         try {
             val stamp = rest.get(RestDocStore.META)?.updateTime ?: "none"
-            if (!loaded || stamp != lastStamp) {
+            if (!loaded || reload || stamp != lastStamp) {
                 val kept = if (!loaded) cache.load()?.takeIf { it.stamp == stamp } else null
                 val pub = kept?.docs ?: store.loadPublic().also { runCatching { cache.save(stamp, it) } }
                 publicDocs = pub
@@ -197,7 +198,7 @@ class DirectBackend(
         // Never answer from an empty engine just because Firestore could not be read: the app would think the catalogue is empty and could drop what it
         // has cached. An error keeps the cached copy on screen.
         if (!loaded) return ApiReply.error(BackendError(503, "storage_unavailable", loadProblem ?: "Couldn't reach Firebase. Please try again."))
-        if (method == "POST" && path == listOf("admin", "sample-data")) return loadSampleData(principal)
+        if (method == "POST" && path == listOf("admin", "sample-data")) return loadSampleData(principal, onlyMissing = query["missing"] == "1")
         return callLock.withLock {
             val commitsBefore = store.commits
             try {
@@ -216,16 +217,20 @@ class DirectBackend(
      * Puts the app's built-in sample catalogue into Firestore, for an admin, and only into an EMPTY database. It is a convenience for trying the app; it
      * never merges with or overwrites what is already there.
      */
-    private suspend fun loadSampleData(principal: Principal): ApiReply {
+    private suspend fun loadSampleData(principal: Principal, onlyMissing: Boolean = false): ApiReply {
         if (principal.role == Principal.Role.Anonymous) return ApiReply.error(BackendError(401, "unauthenticated", "Please sign in."))
         if (principal.role != Principal.Role.Admin) return ApiReply.error(BackendError(403, "forbidden", "Your account can't do that."))
+        if (onlyMissing) ensureFresh(force = true, reload = true)      // look at Firestore as it is right now, so that nothing another admin just added is overwritten
         return callLock.withLock {
             try {
                 val have = persistent.read { it.directory("").let { d -> d.merchants.size + d.products.size } } + persistent.read { it.snapshot().offers.size }
-                if (have > 0) throw BackendError(409, "not_empty", "The database already has a catalogue, so the sample data was not added. Delete the documents in the Firebase console first if you want it.")
+                if (!onlyMissing && have > 0) throw BackendError(409, "not_empty", "The database already has a catalogue, so the sample data was not added. Delete the documents in the Firebase console first if you want it.")
+                if (!loaded) throw BackendError(503, "storage_unavailable", loadProblem ?: "Couldn't reach Firebase. Please try again.")
                 val now = clock()
                 val sample = BackendEngine(clock = { now }, seed = SeedData.build(now), config = EngineConfig.Production, idGen = { prefix -> prefix + "_" + Random.nextLong().toULong().toString(36) }).snapshot()
-                val docs = EngineDocs.encode(sample).filterKeys { it.substringBefore('/') in RestDocStore.PUBLIC }
+                // "Add what's new" writes only the sample documents Firestore does not have yet, so it never changes or removes anything that is there.
+                val docs = EngineDocs.encode(sample).filterKeys { it.substringBefore('/') in RestDocStore.PUBLIC && (!onlyMissing || it !in publicDocs) }
+                if (docs.isEmpty()) return@withLock ApiReply(200, AppJson.encodeToString(SampleDataResult(0)))
                 try {
                     store.commit(docs, emptyList(), atomic = false)
                 } catch (e: FirestoreRestException) {
