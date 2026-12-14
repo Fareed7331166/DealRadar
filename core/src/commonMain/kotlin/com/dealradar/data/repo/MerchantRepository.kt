@@ -68,7 +68,7 @@ class MerchantRepository(private val api: DealRadarApi, private val auth: AuthRe
     suspend fun adminProduct(id: String): AdminProductDetail = api.adminProduct(id)
     suspend fun updateProduct(id: String, input: ProductInput): AdminProduct = api.adminUpdateProduct(id, input)
     suspend fun deleteProduct(id: String) = api.adminDeleteProduct(id)
-    suspend fun loadSampleData(): Int = api.adminLoadSampleData().documents
+    suspend fun loadSampleData(onlyMissing: Boolean = false): Int = api.adminLoadSampleData(onlyMissing).documents
     suspend fun adminMerchantOffers(merchantId: String): List<Offer> = api.adminMerchantOffers(merchantId)
     suspend fun postOfferFor(merchantId: String, input: OfferDraftInput): Offer = api.adminPostOffer(merchantId, input)
     suspend fun setOfferPausedFor(merchantId: String, offerId: String, paused: Boolean): Offer = api.adminSetOfferPaused(merchantId, offerId, paused)

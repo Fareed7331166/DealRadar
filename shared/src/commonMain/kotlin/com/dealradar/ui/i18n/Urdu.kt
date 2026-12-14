@@ -707,4 +707,10 @@ val UrduStrings: Map<String, String> = mapOf(
     "You are posting for this merchant. The offer goes live for everyone as soon as you publish it." to "آپ اس تاجر کے لیے پوسٹ کر رہے ہیں۔ شائع کرتے ہی آفر سب کے لیے لائیو ہو جاتی ہے۔",
     "Fix the highlighted items to publish this." to "اسے شائع کرنے کے لیے نشان زدہ چیزیں درست کریں۔",
     "Publish now" to "ابھی شائع کریں",
+    "Add what's new in the sample data" to "نمونہ ڈیٹا میں جو نیا ہے وہ شامل کریں",
+    "Adds any sample merchants, products and offers your database does not have yet. It never changes or deletes anything that is already there. Sample offers are made-up examples, apart from the restaurant card offers, which are second-hand copies of a bank's published offers and may be out of date." to "یہ ان تمام نمونہ تاجروں، مصنوعات اور آفرز کو شامل کرتا ہے جو آپ کے ڈیٹا بیس میں ابھی نہیں ہیں۔ یہ وہاں پہلے سے موجود کسی چیز کو نہ بدلتا ہے نہ مٹاتا ہے۔ نمونہ آفرز فرضی مثالیں ہیں، سوائے ریستورانوں کی کارڈ آفرز کے، جو کسی بینک کی شائع کردہ آفرز کی دوسرے ہاتھ سے لی گئی نقلیں ہیں اور پرانی ہو سکتی ہیں۔",
+    "Nothing new: your database already has all of it." to "کچھ نیا نہیں: آپ کے ڈیٹا بیس میں یہ سب پہلے سے موجود ہے۔",
+    "Added {n} documents." to "{n} دستاویزات شامل ہو گئیں۔",
+    "Add what's new" to "نیا شامل کریں",
+    "Adding…" to "شامل ہو رہا ہے…",
 )

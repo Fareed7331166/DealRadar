@@ -141,7 +141,7 @@ fun AdminMerchantsScreen() {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val sample by sampleVm.state.collectAsState()
-    LaunchedEffect(sample.added) { if (sample.added != null) vm.reload() }
+    LaunchedEffect(sample.added, sample.addedNew) { if (sample.added != null || sample.addedNew != null) vm.reload() }
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Merchants"), { nav.back() })
         AdminGate(s.signedIn, s.error) {
@@ -157,6 +157,7 @@ fun AdminMerchantsScreen() {
                         EmptyState(Icons.Rounded.Storefront, tr("No merchants yet"), tr("Add the first one. Its owner can then sign in and create offers."))
                     }
                     items(s.items, key = { it.merchant.id }) { a -> MerchantCard(a) { nav.push(Route.AdminMerchantDetail(a.merchant.id)) } }
+                    if (sample.available && s.items.isNotEmpty()) item("addNew") { AddNewSampleCard(sample, sampleVm::addNew) }
                     item("end") { Spacer(Modifier.height(24.dp)) }
                 }
             }
@@ -677,6 +678,25 @@ private fun AdminOfferRow(o: Offer, busy: Boolean, onEdit: () -> Unit, onPause: 
     }
 }
 
+
+/** No-server mode, Firestore that already has data: adds only the sample documents it is missing, so new restaurants and offers reach a database loaded earlier. */
+@Composable
+private fun AddNewSampleCard(state: com.dealradar.presentation.SampleDataState, onAdd: () -> Unit) {
+    DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("Add what's new in the sample data"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
+            Text(
+                tr("Adds any sample merchants, products and offers your database does not have yet. It never changes or deletes anything that is already there. Sample offers are made-up examples, apart from the restaurant card offers, which are second-hand copies of a bank's published offers and may be out of date."),
+                style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim,
+            )
+            state.error?.let { Banner(it, tone = Tone.Error) }
+            state.addedNew?.let { n ->
+                Banner(if (n == 0) tr("Nothing new: your database already has all of it.") else tr("Added {n} documents.", "n" to n), tone = Tone.Info)
+            }
+            SecondaryButton(if (state.busy) tr("Adding…") else tr("Add what's new"), onAdd, Modifier.fillMaxWidth(), enabled = !state.busy)
+        }
+    }
+}
 
 /** No-server mode, empty Firestore: one tap puts the built-in sample merchants, products and offers into it so the app has something to show. */
 @Composable
