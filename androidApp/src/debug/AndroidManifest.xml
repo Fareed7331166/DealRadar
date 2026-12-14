@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Debug builds only. Android blocks plain http:// by default, so without this the app could not talk to a server running on your own
+      computer (docs/FREE_PLAN.md). Release builds do not include this file and keep the default: https only.
+    -->
+    <application android:networkSecurityConfig="@xml/network_security_config_debug" />
+</manifest>

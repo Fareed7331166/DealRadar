@@ -14,6 +14,8 @@ The server is not a second implementation. It runs the **same rules** as the dem
 visibility, review, ownership, single-use codes, ad billing) behind real HTTP. The `/v1` URL table is written once
 (`ApiRouter`) and used by both, so they cannot drift apart.
 
+> **On the free (Spark) plan?** Read [FREE_PLAN.md](FREE_PLAN.md): what is free, how to run the server on your own computer, and how to confirm the app is really showing Firestore data.
+
 ## How it fits together
 
 ```
