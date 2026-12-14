@@ -95,6 +95,8 @@ object SeedData {
         Merchant("m_web_asianwok", "Asian Wok", Category.Food, "Listed on Bank AL Habib's card offers", false, 4, null, null),
         Merchant("m_web_eggspectation", "Eggspectation", Category.Food, "Listed on Bank AL Habib's card offers", false, 6, null, null),
         Merchant("m_web_carnivore", "The Carnivore (Gulberg III)", Category.Food, "Listed on Bank AL Habib's card offers", false, 9, null, null),
+        Merchant("m_web_loafology", "Loafology (Gold Crest Mall, DHA)", Category.Food, "Listed on Bank AL Habib's card offers", false, 3, null, null),
+        Merchant("m_web_monal", "Monal (Gulberg II)", Category.Food, "Listed on Bank AL Habib's card offers", false, 5, null, null),
     )
 
     private fun branches() = listOf(
@@ -420,7 +422,7 @@ object SeedData {
     }
 
     /**
-     * Thirteen real Lahore restaurants and the card discounts Bank AL Habib lists for them on its own pages
+     * Fifteen real Lahore restaurants and the card discounts Bank AL Habib lists for them on its own pages
      * (www.bankalhabib.com/discounts-platinum/..., /signature-discount/..., /discounts/...). The figures were taken on 10 December 2026 (six of the
      * restaurants on 14 December 2026) from web-search
      * results that quote those pages, NOT from the pages themselves (the bank's site could not be opened from where they were collected), so each
@@ -489,8 +491,9 @@ object SeedData {
                 "Outlet the bank lists in Lahore: T Block, Gulberg, off MM Alam Road (the page also lists DHA Phase 6 and Gujranwala Cantt)", 7),
 
             // ---- More Lahore restaurants from the same pages, read the same way (through a web search, not from the pages) on 14 December 2026.
-            // Only ones whose page gave a percentage, a cap, an end date AND a Lahore outlet are here; the others it listed (for example Yum, Loafology,
-            // Kababjees and Del Frio) did not say which city, or did not give a percentage, so they are left out rather than guessed.
+            // Only ones whose page gave a percentage, a cap, an end date AND a Lahore outlet are here; the others it listed (for example Yum, Kababjees
+            // and Del Frio) did not say which city, or did not give a percentage, so they are left out rather than guessed. Loafology and Monal were
+            // added later, from a second search on 14 December 2026 that did give those details.
             offer("o_bank_mandarin", "m_web_mandarin", "mandarin_kitchen_signature", "Mandarin Kitchen", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
                 "Outlets the bank lists in Lahore: DHA and Gulberg 2", 2, extra = listOf(perCardDay, signatureNote), readOn = read2,
                 card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/mandarin_kitchen_signature", tags = signatureTags),
@@ -510,6 +513,16 @@ object SeedData {
                 "Outlet the bank lists in Lahore: opposite Xinwa Mall, Mehmood Ali Qasoori Road, Gulberg III", 9, glyph = "flame", readOn = read2,
                 extra = listOf("Card-machine (POS) payments only", "Not on government taxes such as GST", perCardDay, signatureNote),
                 card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/the_carnivore_signature", tags = signatureTags),
+            offer("o_bank_loafology", "m_web_loafology", "loafology", "Loafology", 20, 2_000, "31 May 2027", "2027-05-31T18:59:00Z",
+                "Outlet the bank lists in Lahore: Gold Crest Mall, DHA Phase 4 (its page may list more: check it)", 3, glyph = "coffee", readOn = read2,
+                extra = listOf("Card-machine (POS) payments only", "At most four transactions a calendar month", perCardDay)),
+            offer("o_bank_monal_signature", "m_web_monal", "monal_restaurant_signature", "Monal", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlet the bank lists in Lahore: Gulberg II", 5, readOn = read2,
+                extra = listOf("Card-machine (POS) payments only", "At most four transactions a calendar month", perCardDay, signatureNote),
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/monal_restaurant_signature", tags = signatureTags),
+            offer("o_bank_monal_platinum", "m_web_monal", "monal_resturant", "Monal", 20, 2_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlet the bank lists in Lahore: Gulberg II", 5, readOn = read2,
+                extra = listOf("The bank's page does not say whether the cap is per transaction or per day: check it")),
         )
     }
 

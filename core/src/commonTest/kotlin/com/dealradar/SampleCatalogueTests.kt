@@ -131,6 +131,9 @@ class SampleCatalogueTests {
             "o_bank_mandarin" to Ex(30, 3_000L, "2027-02-28T18:59:00Z", CardKind.Any), "o_bank_tayto" to Ex(30, 3_000L, "2027-02-28T18:59:00Z", CardKind.Any),
             "o_bank_kitchencuisine" to Ex(30, 1_500L, "2027-04-30T18:59:00Z", CardKind.Any), "o_bank_carnivore" to Ex(30, 3_000L, "2027-03-31T18:59:00Z", CardKind.Any),
             "o_bank_asianwok" to Ex(20, 2_000L, "2027-02-28T18:59:00Z", CardKind.Debit), "o_bank_eggspectation" to Ex(20, 2_000L, "2027-02-28T18:59:00Z", CardKind.Debit),
+            // read on 14 December 2026 in a second search: Loafology and Monal's Platinum debit pages, Monal's Signature page (kind not stated)
+            "o_bank_loafology" to Ex(20, 2_000L, "2027-05-31T18:59:00Z", CardKind.Debit), "o_bank_monal_platinum" to Ex(20, 2_000L, "2027-02-28T18:59:00Z", CardKind.Debit),
+            "o_bank_monal_signature" to Ex(30, 3_000L, "2027-02-28T18:59:00Z", CardKind.Any),
         )
         assertEquals(expected.keys, web.map { it.id }.toSet())
         for (o in web) {
@@ -174,7 +177,7 @@ class SampleCatalogueTests {
         }
         val signature = s.offers.filter { "signature" in it.tags }
         assertEquals(
-            setOf("o_bank_pfchangs_signature", "o_bank_aylanto_signature", "o_bank_mandarin", "o_bank_tayto", "o_bank_kitchencuisine", "o_bank_carnivore"),
+            setOf("o_bank_pfchangs_signature", "o_bank_aylanto_signature", "o_bank_mandarin", "o_bank_tayto", "o_bank_kitchencuisine", "o_bank_carnivore", "o_bank_monal_signature"),
             signature.map { it.id }.toSet(),
         )
         assertTrue(signature.all { o -> o.terms.conditions.any { "does not say whether that means credit, debit or both" in it } }, "a Signature card is not guessed to be credit or debit")
@@ -182,5 +185,6 @@ class SampleCatalogueTests {
         // the two Café Aylanto and P.F. Chang's offers do not replace each other: a shopper holding either card finds the right one
         assertEquals(setOf(30, 20), s.offers.filter { it.merchantId == "m_web_pfchangs" }.map { (it.discount as Discount.Percent).percent }.toSet())
         assertEquals(setOf(35, 50), s.offers.filter { it.merchantId == "m_web_aylanto" }.map { (it.discount as Discount.Percent).percent }.toSet())
+        assertEquals(setOf(30, 20), s.offers.filter { it.merchantId == "m_web_monal" }.map { (it.discount as Discount.Percent).percent }.toSet())
     }
 }
