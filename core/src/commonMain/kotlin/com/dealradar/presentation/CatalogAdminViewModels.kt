@@ -89,7 +89,7 @@ abstract class AdminListViewModel<T>(
 class AdminMerchantsViewModel(scope: CoroutineScope, repo: MerchantRepository, auth: AuthRepository) :
     AdminListViewModel<AdminMerchant>(scope, repo, auth, { repo.adminMerchants() })
 
-data class SampleDataState(val available: Boolean, val busy: Boolean = false, val added: Int? = null, val error: String? = null)
+data class SampleDataState(val available: Boolean, val busy: Boolean = false, val added: Int? = null, val error: String? = null, val addedNew: Int? = null)
 
 /**
  * "Put the sample data into Firebase": only offered in no-server mode (docs/NO_SERVER.md), where the admin's phone writes straight to an empty
@@ -104,6 +104,16 @@ class AdminSampleDataViewModel(scope: CoroutineScope, private val repo: Merchant
         scope.launch {
             _state.update { it.copy(busy = true, error = null) }
             try { val n = repo.loadSampleData(); _state.update { it.copy(busy = false, added = n) } }
+            catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
+        }
+    }
+
+    /** For a database that already has data: writes only the sample documents it does not have yet (new restaurants and offers added to the sample since it was loaded). */
+    fun addNew() {
+        if (_state.value.busy) return
+        scope.launch {
+            _state.update { it.copy(busy = true, error = null, addedNew = null) }
+            try { val n = repo.loadSampleData(onlyMissing = true); _state.update { it.copy(busy = false, addedNew = n) } }
             catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
         }
     }

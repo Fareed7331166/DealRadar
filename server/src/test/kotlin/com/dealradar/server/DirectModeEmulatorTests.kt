@@ -242,6 +242,36 @@ class DirectModeEmulatorTests {
         assertTrue(freshApi.allLiveOffers().isNotEmpty() && freshApi.directory("lahore").merchants.isNotEmpty(), "everybody sees the data")
     }
 
+    @Test fun addWhatIsNewPutsBackOnlyWhatIsMissingThroughTheRealRulesAndLeavesTheRestAlone() = runBlocking<Unit> {
+        asOwnerPutUser(ADMIN_MAIL, "admin")
+        asOwnerPutUser(SHOPPER_MAIL, "shopper")
+        val (adminBackend, adminApi) = phone { token(ADMIN_MAIL) }
+        adminBackend.start()
+        adminApi.adminLoadSampleData()
+        val removed = listOf("merchants/m_web_pfchangs", "merchants/m_web_aylanto", "merchants/m_web_spicebazaar",
+            "offers/o_bank_pfchangs_signature", "offers/o_bank_pfchangs_credit", "offers/o_bank_aylanto_platinum",
+            "offers/o_bank_aylanto_signature", "offers/o_bank_spicebazaar")
+        removed.forEach { assertNotNull(rest.get(it), "$it is in the full sample") }
+        val mine = "merchants/m_web_jade"                               // the owner of the database edits one document by hand
+        val edited = rest.get(mine)!!.json!!.replace("Jade Café", "Jade Café (edited by hand)")
+        rest.commit(mapOf(mine to edited), removed, token = "owner")      // and an older database never had the eight new ones
+        removed.forEach { assertNull(rest.get(it), "$it is gone, as in an older database") }
+
+        val (shopperBackend, shopperApi) = phone { token(SHOPPER_MAIL) }
+        shopperBackend.start()
+        assertEquals(403, assertFailsWith<ApiException.Http> { shopperApi.adminLoadSampleData(onlyMissing = true) }.status, "a shopper cannot")
+        removed.forEach { assertNull(rest.get(it), "and nothing was written for a shopper") }
+
+        assertEquals(removed.size, adminApi.adminLoadSampleData(onlyMissing = true).documents, "the admin gets back exactly the missing ones")
+        removed.forEach { assertNotNull(rest.get(it), "$it is back") }
+        assertEquals(edited, rest.get(mine)!!.json, "the document that was already there is untouched")
+        assertEquals(0, adminApi.adminLoadSampleData(onlyMissing = true).documents, "a second tap finds nothing to add")
+
+        val (freshBackend, freshApi) = phone()                           // a phone that has never signed in
+        freshBackend.start()
+        assertTrue(freshApi.directory("lahore").merchants.any { it.name.startsWith("Spice Bazaar") }, "every phone sees the new restaurant")
+    }
+
     @Test fun aRestartedPhoneReadsOnlyTheMarkerWhileNothingHasChanged() = runBlocking<Unit> {
         seedCatalogue()
         rest.commit(mapOf(RestDocStore.META to "{}"), emptyList(), token = "owner")
