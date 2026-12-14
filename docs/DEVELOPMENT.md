@@ -16,8 +16,8 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (298 tests)
-./gradlew :server:test                      # the real backend (139 tests; 18 of them need the Firebase emulators and are skipped without them)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (283 tests)
+./gradlew :server:test                      # the real backend (108 tests; 13 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
@@ -40,13 +40,11 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:909
 ./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app   # needs androidApp/google-services.json
 ```
 
-The demo build has **no admin account**, so this is also how you try the admin screens: put your own number (`+92...`, no spaces) in `ADMIN_PHONES` instead of `+923009990000` and sign in with it against that server. Against a real Firestore, `./gradlew :server:run --args="set-admin 03001234567"` makes a number an admin (see [BACKEND.md](BACKEND.md) "Making yourself an admin").
+The demo build has **no admin account**, so this is also how you try the admin screens: put your own number (`+92...`, no spaces) in `ADMIN_PHONES` instead of `+923009990000` and sign in with it against that server. To sign in with Google or Apple instead, put your email in `ADMIN_EMAILS` (the Auth emulator accepts a fake Google sign-in; a real project needs the set-up in [BACKEND.md](BACKEND.md) "Google and Apple sign-in"). Against a real Firestore, `./gradlew :server:run --args="set-admin 03001234567"` (or `set-admin you@example.com`) makes an account an admin (see [BACKEND.md](BACKEND.md) "Making yourself an admin").
 
 `./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in"). `./gradlew :server:run --args=seed-demo-ads` then adds eight made-up sponsored campaigns (and made-up wallet money) to a database that already holds the catalogue, so merchants' ads show on your own server; it refuses if ads or wallet entries already exist (staging only).
 
 The server also serves the privacy policy and the web delete page (`/privacy`, `/delete-account`). They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` to be complete (and `ADMOB_ENABLED=true` when the published app contains Google AdMob); without them they still render, with red "not set" markers. Edit the text in `server/src/main/resources/web/` (see [BACKEND.md](BACKEND.md) step 6), and bump `LegalPages.POLICY_UPDATED` when the policy changes.
-
-**Trying the WhatsApp sign-in without Meta.** With the emulators running, start the server with `WHATSAPP_DEV_LOG_CODES=true` and `FIREBASE_WEB_API_KEY=anything` (and no `WHATSAPP_*` Meta settings). Codes are then written to the server log instead of being sent, so you can read one and type it into the app. The setting is ignored unless an emulator host variable is set, so it cannot leak codes on a real project. The app side needs a build with a backend address (`-Pdealradar.backendUrl=...`), which the Android app cannot yet point at the emulators (BACKEND.md, "Running it on your machine"); the server tests exercise the whole flow against the Auth emulator instead.
 
 The desktop database lives in `~/.dealradar/dealradar.db`; delete it, or set `DEALRADAR_DB=:memory:`, for a clean start. Me → Developer tools →
 "Wipe local data" does the same from inside the app.
@@ -67,7 +65,7 @@ core/                       Compose-free Kotlin Multiplatform library (JVM "desk
     domain/logic/           pure rules: OfferRules, DealScore, SearchEngine, ProductMatcher, AlertEvaluator, PriceInsights,
                             OfferValidator, Nearby, GeoAndFormat, QrCode, AdEngine (AdPolicy, AdPricing, AdBilling, AdEngine)
     data/remote/            Api.kt (the /v1 contract), Http.kt (Ktor client + MockEngine), ApiRouter.kt (the URL table), BackendEngine.kt (the rules),
-                            AdServer.kt, EngineSnapshot.kt (state <-> documents), Live.kt (real-backend wiring, PhoneAuth), WhatsAppApi.kt + WhatsAppAuth.kt (sign-in codes through WhatsApp: wire types, token keeping and renewal), SeedData.kt, SeedMoreProducts.kt (30 more products as a table)
+                            AdServer.kt, EngineSnapshot.kt (state <-> documents), Live.kt (real-backend wiring, PhoneAuth), SeedData.kt, SeedMoreProducts.kt (30 more products as a table)
     data/local/             LocalStore.kt over the SQLDelight schema in commonMain/sqldelight/.../DealRadarDb.sq
     data/repo/              Catalog / User / Merchant / Ads repositories (cache-first StateFlows)
     presentation/           view-models, Navigator and Route
@@ -91,7 +89,6 @@ server/                     The real backend (JVM): Ktor + Netty, Firebase Admin
   src/main/kotlin/com/dealradar/server/    App.kt (routes), Auth.kt (token check, roles), Persistence.kt (PersistentEngine, DocStore),
                                            FirestoreStores.kt, Main.kt (wiring, shutdown, the seed-demo, seed-demo-ads and set-admin commands), DemoSeeding.kt, AdminCommand.kt, ServerConfig.kt, Ids.kt,
                                            LegalPages.kt (the privacy policy and web delete page; their HTML, CSS and JS are in src/main/resources/web)
-                                           WhatsAppRoutes.kt, WhatsAppCodes.kt, WhatsAppSignIn.kt, MetaCloud.kt, HttpPoster.kt (sign-in codes through WhatsApp)
   src/test/kotlin/com/dealradar/server/    contract, persistence, real-HTTP, production-mode and emulator tests
 
 androidApp/                 Application + MainActivity, manifest, resources, FirebasePhoneAuth.kt, AdMobNetworkAds.kt (never compiled)

@@ -10,6 +10,10 @@ package com.dealradar.ui.i18n
  * Placeholders like {n} must be kept exactly as they are.
  */
 val UrduStrings: Map<String, String> = mapOf(
+    "Sign in or create an account" to "سائن اِن کریں یا اکاؤنٹ بنائیں",
+    "or" to "یا",
+    "Continue with Google" to "گوگل کے ساتھ جاری رکھیں",
+    "Continue with Apple" to "ایپل کے ساتھ جاری رکھیں",
     "% off" to "% رعایت",
     "+{n} more at this place" to "اس جگہ پر مزید {n}",
     "1 day" to "1 دن",
@@ -312,13 +316,6 @@ val UrduStrings: Map<String, String> = mapOf(
     "Search deals, brands, areas…" to "ڈیلز، برانڈ، علاقے تلاش کریں…",
     "Sellers" to "سیلرز",
     "Send code" to "کوڈ بھیجیں",
-    "Send code on WhatsApp" to "واٹس ایپ پر کوڈ بھیجیں",
-    "Send it by SMS instead" to "اس کے بجائے ایس ایم ایس پر بھیجیں",
-    "WhatsApp" to "واٹس ایپ",
-    "SMS" to "ایس ایم ایس",
-    "We sent a code to {p} on WhatsApp. Open WhatsApp to read it." to "ہم نے {p} پر واٹس ایپ میں کوڈ بھیجا ہے۔ اسے پڑھنے کے لیے واٹس ایپ کھولیں۔",
-    "Welcome! Your account is ready." to "خوش آمدید! آپ کا اکاؤنٹ تیار ہے۔",
-    "Welcome back!" to "واپسی پر خوش آمدید!",
     "Send report" to "رپورٹ بھیجیں",
     "Set alert" to "الرٹ لگائیں",
     "Share" to "شیئر",

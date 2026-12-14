@@ -319,11 +319,13 @@ data class UserPrefs(
     val alertFrequency: AlertFrequency = AlertFrequency.Instant,
     val quietHours: Boolean = true,
     val phone: String? = null,
+    /** The email of a Google or Apple sign-in. Only a label for the Me screen; the server decides who the account is. */
+    val email: String? = null,
     val waitlistCities: Set<String> = emptySet(),
     /** Banks the person holds a card from (names from [Banks.all]); their offers are marked "Your card". */
     val myBanks: Set<String> = emptySet(),
 ) {
-    val signedIn get() = phone != null
+    val signedIn get() = phone != null || email != null
 }
 
 // ---------------------------------------------------------------------------------------------------------------

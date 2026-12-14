@@ -26,9 +26,19 @@ class AppMode(val live: Boolean) {
     val demo: Boolean get() = !live
 }
 
-/** Why a phone sign-in step failed, in terms the UI can word kindly. */
+/** The sign-in methods besides a phone number. Google is offered on Android, Apple on iOS (Apple requires it next to any other social sign-in there). */
+enum class SocialProvider { Google, Apple }
+
+/** What the provider told the device about the person: shown in the Me screen. The server never trusts this, it reads the verified Firebase token. */
+data class SocialAccount(val email: String?, val displayName: String? = null)
+
+/** A finished Google or Apple sign-in: the server's answer, and who the provider said it was. */
+data class SocialSession(val session: Session, val account: SocialAccount)
+
+/** Why a sign-in step failed, in terms the UI can word kindly. */
 class PhoneAuthException(val kind: Kind, message: String, cause: Throwable? = null) : Exception(message, cause) {
-    enum class Kind { InvalidPhone, TooManyRequests, InvalidCode, ExpiredCode, Network, NotConfigured, Failed }
+    /** [Cancelled]: the person closed the Google or Apple sheet. [NoAccount]: no Google account on the device. */
+    enum class Kind { InvalidPhone, TooManyRequests, InvalidCode, ExpiredCode, Network, NotConfigured, Failed, Cancelled, NoAccount }
 }
 
 /**
@@ -47,54 +57,40 @@ interface PhoneAuth {
     suspend fun idToken(): String?
 
     fun signOut()
+
+    /** The other sign-in methods this platform can offer. Empty unless the platform implements [signInWith]. */
+    val socialProviders: List<SocialProvider> get() = emptyList()
+
+    /**
+     * Shows the provider's own sign-in sheet and signs in to Firebase with the result. Firebase then holds the session, so [idToken] works as for a
+     * phone sign-in. Throws [PhoneAuthException] ([PhoneAuthException.Kind.Cancelled] when the person backs out).
+     */
+    suspend fun signInWith(provider: SocialProvider): SocialAccount =
+        throw PhoneAuthException(PhoneAuthException.Kind.NotConfigured, "${provider.name} sign-in isn't available on this platform.")
 }
 
 /**
- * The real-backend API. Everything is the same HTTP contract as the demo, except sign-in. Two ways in:
- *  - SMS (always): the OTP is sent and checked by Firebase on the device, and then the server is asked who the signed-in user is
- *    (`POST /v1/auth/session`).
- *  - WhatsApp (when the server offers it, [whatsApp] non-null): the server sends and checks the code and returns a Firebase sign-in,
- *    and then the same `POST /v1/auth/session` says who it is. Only one of the two is ever signed in at a time.
+ * The real-backend API. Everything is the same HTTP contract as the demo, except sign-in: the OTP is sent and checked by Firebase
+ * on the device, and then the server is asked who the signed-in user is (`POST /v1/auth/session`).
  */
-class LiveDealRadarApi(
-    private val http: KtorDealRadarApi,
-    private val phoneAuth: PhoneAuth,
-    private val whatsApp: WhatsAppAuth? = null,
-) : DealRadarApi by http {
+class LiveDealRadarApi(private val http: KtorDealRadarApi, private val phoneAuth: PhoneAuth) : DealRadarApi by http {
 
     override suspend fun requestOtp(phone: String) = translate { phoneAuth.sendCode(phone) }
 
     override suspend fun verifyOtp(phone: String, code: String): Session {
         translate { phoneAuth.confirmCode(code) }
-        whatsApp?.signOut()   // only after Firebase accepted the code, so a typo never signs anyone out
         return http.createSession()
     }
 
-    /** Which extra channels the server offers. Failing to ask is not an error: SMS always works and sign-in must not depend on this. */
-    override suspend fun otpChannels(): AuthChannels {
-        val wa = whatsApp ?: return AuthChannels()
-        return try { wa.channels() } catch (e: ApiException) { AuthChannels() }
-    }
-
-    override suspend fun requestOtp(phone: String, channel: OtpChannel) {
-        if (channel != OtpChannel.WhatsApp) return requestOtp(phone)
-        (whatsApp ?: throw whatsAppUnavailable()).send(phone)
-    }
-
-    override suspend fun verifyOtp(phone: String, code: String, channel: OtpChannel): Session {
-        if (channel != OtpChannel.WhatsApp) return verifyOtp(phone, code)
-        val wa = whatsApp ?: throw whatsAppUnavailable()
-        val tokens = wa.verify(phone, code)
-        phoneAuth.signOut()
-        return try {
-            http.createSession().copy(newAccount = tokens.newAccount)
-        } catch (e: Throwable) {
-            wa.signOut()   // a sign-in that didn't finish leaves nothing behind
+    override suspend fun signInWithProvider(provider: SocialProvider): SocialSession? {
+        val account = try {
+            translate { phoneAuth.signInWith(provider) }
+        } catch (e: ApiException) {
+            if (e is ApiException.Http && e.error.code == "cancelled") return null
             throw e
         }
+        return SocialSession(http.createSession(), account)
     }
-
-    private fun whatsAppUnavailable() = ApiException.Http(503, ApiError("whatsapp_unavailable", "Codes through WhatsApp aren't available in this build. Use SMS instead."))
 
     // The simulation hooks only exist on the demo server.
     override suspend fun devTick() {}
@@ -111,15 +107,11 @@ class LiveDealRadarApi(
             PhoneAuthException.Kind.Network -> ApiException.Network(e)
             PhoneAuthException.Kind.NotConfigured -> ApiException.Http(503, ApiError("auth_unavailable", "Sign-in isn't available in this build yet."))
             PhoneAuthException.Kind.Failed -> ApiException.Http(502, ApiError("auth_failed", "We couldn't sign you in. Please try again."))
+            PhoneAuthException.Kind.Cancelled -> ApiException.Http(499, ApiError("cancelled", "Sign-in was cancelled."))
+            PhoneAuthException.Kind.NoAccount -> ApiException.Http(422, ApiError("no_account", "No Google account was found on this device. Add one in your phone's settings and try again."))
         }
     }
 }
-
-/** Holds the real backend's HTTP client, which is null in demo mode (the dependency container cannot hold a null itself). */
-class LiveHttp(val client: HttpClient?)
-
-/** Holds the WhatsApp sign-in, which exists only against the real backend. */
-class LiveAuth(val whatsApp: WhatsAppAuth?)
 
 /** An HTTP client for the real backend. Pass the platform's engine (OkHttp, Darwin, CIO). */
 fun liveHttpClient(baseUrl: String, engine: HttpClientEngine): HttpClient = HttpClient(engine) {

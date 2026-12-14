@@ -14,7 +14,7 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 
 - **JSON** bodies, `kotlinx.serialization` models from `domain/model` and `Api.kt`.
 - **Auth:** `Authorization: Bearer <token>`. In demo mode the token comes from `POST /v1/auth/verify`; against the real backend it is a
-  **Firebase ID token** (see "Auth" below), from an SMS code checked by Firebase on the device or, when the server offers it, a WhatsApp code checked by the server (`/v1/auth/whatsapp/*` in "Real backend only"). Roles: `consumer`, `merchant`, `admin`.
+  **Firebase ID token** (see "Auth" below). Roles: `consumer`, `merchant`, `admin`.
 - **Errors:** a non-2xx response carries `{"code": "...", "message": "..."}`. The client maps it to `ApiException.Http(status, error)`;
   transport failures become `ApiException.Network` (the UI treats that as "offline").
 - **Pagination:** cursor based (`cursor` in, `nextCursor` out). Feed responses include `serverTime`, which the client uses to correct
@@ -100,11 +100,7 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 
 | Method & path | Body → response | Errors |
 |---|---|---|
-| `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `phone_required` (a valid token that has no phone number) |
-| `GET /v1/auth/channels` | → `{whatsapp: bool}`. Public. Whether this server can send sign-in codes through WhatsApp (SMS always works). The app asks once on the sign-in screen and shows the WhatsApp choice only on `true`. | |
-| `POST /v1/auth/whatsapp/send` | `{phone}` → `{resendInSeconds, expiresInSeconds}`. Public (it is how you sign in). Sends a 6-digit code to the number as a WhatsApp message. The number is normalised like everywhere else (`0300 1234567` and `+923001234567` are the same). | 422 `invalid_phone`; 422 `not_on_whatsapp` (use SMS); 429 `rate_limited` with `Retry-After` (one a minute and five an hour per number); 503 `whatsapp_unavailable` (not set up, or the server's daily cap is reached); 502 `whatsapp_failed` (Meta refused or could not be reached) |
-| `POST /v1/auth/whatsapp/verify` | `{phone, code}` → `WhatsAppTokens{idToken, refreshToken, expiresInSeconds, newAccount}`. Public. On the right code it finds or creates the Firebase user for the number and returns a real Firebase sign-in; the `idToken` then goes in `Authorization: Bearer` exactly like an SMS sign-in's, and `POST /v1/auth/session` gives the role. `newAccount` is true when the number had no account and no merchant or admin role before. | 422 `invalid_code` (the message says how many tries are left); 422 `code_expired` (never asked for, expired, used, or burnt by five wrong tries); 429 `too_many_attempts` (five wrong tries on this code, or ten an hour on this number); 502 `sign_in_failed` (the code was right but Firebase could not finish; the code is used up, ask for a new one) |
-| `POST /v1/auth/whatsapp/refresh` | `{refreshToken}` → `WhatsAppTokens` (a new `idToken`; Firebase may also return a new `refreshToken`, which replaces the old one; `newAccount` is always false). Public. | 401 `refresh_rejected` (Firebase refuses it for good: revoked, or the account was deleted, so the person signs in again); 502 `refresh_failed` (try again; keep the tokens) |
+| `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `account_required` (a valid token that carries neither a phone number nor a verified Google or Apple email) |
 | `GET /healthz` | → `ok` (not under `/v1`; for health checks) | |
 | `GET /privacy` | → HTML | The privacy policy. Public, no sign-in. Served by `:server` from `resources/web`, filled in from `OPERATOR_NAME` and `CONTACT_EMAIL`. Cacheable (`public, max-age=300, s-maxage=900`); never framed (`X-Frame-Options: DENY`); `noindex` until the operator is set. |
 | `GET /delete-account` | → HTML | The web "delete my account" page. It signs the person in itself (Firebase phone code, in the browser), then calls `DELETE /v1/me` with their ID token. Same headers as `/privacy`. |
@@ -139,12 +135,14 @@ callers cannot create or redeem codes.
 **Auth, demo mode.** Phone numbers are normalised client-side to `+923XXXXXXXXX` (accepts `0300 1234567`, `+92 300 1234567`, `923001234567`).
 The demo merchant phone `+92 300 0000001` yields a `merchant` session, and the owner phone of any merchant created through
 `POST /v1/admin/merchants` a `merchant` session for that merchant; anything else is a `consumer`. **The demo has no admin account**: `EngineConfig.demoAdminPhones`
-is empty, so no number signs in as an admin through this path (only tests set one). On a real server an admin is a number in `ADMIN_PHONES` or a `users/{phone}` document.
+is empty, so no number signs in as an admin through this path (only tests set one). On a real server an admin is an account in `ADMIN_PHONES` / `ADMIN_EMAILS` or a `users/{account}` document.
 
 **Auth, real backend.** Firebase Authentication sends and checks the SMS code on the device and issues an ID token. The app sends that token as the
 Bearer token on every request (fetched fresh each time, so refreshes apply). The server verifies it with the Firebase Admin SDK on every request; a missing,
-forged, expired or wrong-project token is treated as **anonymous**, and so is a valid token with no `phone_number`. The role comes from the server only: a phone in
-the `ADMIN_PHONES` environment variable, or the Firestore document `users/{E.164 phone}` (`{role, merchantId}`), or the owner phone an admin gave a merchant when creating it
+forged, expired or wrong-project token is treated as **anonymous**, and so is a valid token with neither a `phone_number` nor a **verified email from Google or Apple** (an
+email from any other Firebase sign-in method, or one Google has not verified, never counts). The *account key* is the E.164 phone number, or the lower-case email for Google and Apple;
+the role comes from the server only: an account in
+the `ADMIN_PHONES` or `ADMIN_EMAILS` environment variable, or the Firestore document `users/{E.164 phone or lower-case email}` (`{role, merchantId}`), or the owner phone an admin gave a merchant when creating it
 (the `merchantOwners` collection, checked on every lookup rather than cached), else `consumer`; a `merchantId` naming no merchant grants
 nothing. Lookups are cached for up to a minute, and the app caches the role in its session, so a role change shows after the person signs out and in again.
 

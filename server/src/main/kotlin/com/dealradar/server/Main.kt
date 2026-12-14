@@ -64,16 +64,14 @@ fun main(args: Array<String>) {
     runBlocking { persistent.start(scope, seed = if (config.seedDemoData) DemoSeeding::snapshot else null) }
 
     val users = ResolvedUsers(
-        FirestoreUserDirectory(db), config.adminPhones,
+        FirestoreUserDirectory(db), config.adminAccounts,
         merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
     config.site.problems().forEach { log.warn(it) }
-    if (config.whatsApp.missing.isNotEmpty()) log.warn("WhatsApp codes are OFF: {} not set.", config.whatsApp.missing.joinToString(", "))
     log.info("The privacy policy says the app {} Google AdMob (ADMOB_ENABLED). Keep that matching the app build you have published.", if (config.site.adNetwork) "includes" else "does not include")
     val firebaseAuth = FirebaseAuth.getInstance(app)
-    val whatsApp = buildWhatsAppSignIn(config, firebaseAuth, users)
-    val deps = ServerDeps(persistent, FirebaseTokenVerifier(firebaseAuth), users, FirebaseAccountEraser(firebaseAuth, db) { users.forget(it) }, config.site, whatsApp)
+    val deps = ServerDeps(persistent, FirebaseTokenVerifier(firebaseAuth), users, FirebaseAccountEraser(firebaseAuth, db) { users.forget(it) }, config.site)
 
     val server = embeddedServer(Netty, port = config.port) { dealRadarModule(deps) }
     Runtime.getRuntime().addShutdownHook(Thread {
@@ -116,36 +114,41 @@ private fun seedDemoAds(db: com.google.cloud.firestore.Firestore, projectId: Str
 }
 
 /**
- * `set-admin <number> [--force]` (or the number in the ADMIN_PHONE environment variable, handy where quoting arguments is awkward):
- * exit code 0 = it is now an admin (or already was), 1 = Firestore could not be reached, 2 = the number is a merchant in `users` and
- * `--force` was not given (nothing written), 3 = no number, or not a Pakistani mobile number (nothing written).
+ * `set-admin <number or email> [--force]` (or the value in the ADMIN_PHONE environment variable, handy where quoting arguments is awkward):
+ * exit code 0 = it is now an admin (or already was), 1 = Firestore could not be reached, 2 = the account is a merchant in `users` and
+ * `--force` was not given (nothing written), 3 = nothing given, or not a Pakistani mobile number or a usable email address (nothing written).
  */
 private fun setAdminCommand(db: com.google.cloud.firestore.Firestore, projectId: String, emulated: Boolean, args: List<String>): Int {
     val force = "--force" in args
     val raw = args.firstOrNull { !it.startsWith("--") } ?: System.getenv("ADMIN_PHONE").orEmpty()
-    val usage = "Usage: ./gradlew :server:run --args=\"set-admin 03001234567\"   (add --force to turn a merchant's number into an admin)"
-    if (raw.isBlank()) { println("Nothing written: no phone number given.\n$usage"); return 3 }
+    val usage = "Usage: ./gradlew :server:run --args=\"set-admin 03001234567\"  or  --args=\"set-admin you@example.com\"   (add --force to turn a merchant into an admin)"
+    if (raw.isBlank()) { println("Nothing written: no phone number or email given.\n$usage"); return 3 }
     return try {
         val where = "project $projectId" + if (emulated) " (Firebase emulator)" else ""
-        println("Making the number an admin in Firestore, $where ...")
+        println("Making the account an admin in Firestore, $where ...")
         when (val r = runBlocking { AdminCommand.setAdmin(FirestoreUserRoleStore(db), raw, force) }) {
             is AdminCommand.Outcome.Set -> {
-                println("Done: users/${r.phone} now has role = admin" + (r.before?.let { " (it was \"$it\")." } ?: "."))
-                println("A running server picks this up within about a minute, with no restart. Sign in to the app with this number (a real SMS code on a live project).")
+                println("Done: users/${r.account} now has role = admin" + (r.before?.let { " (it was \"$it\")." } ?: "."))
+                val how = if (AccountKeys.isEmail(r.account)) "Sign in to the app or the web page with Google or Apple using this email." else "Sign in to the app with this number (a real SMS code on a live project)."
+                println("A running server picks this up within about a minute, with no restart. $how")
                 println("If the app still treats you as an ordinary user, sign out and sign in again. To remove admin rights later, delete that document in the Firebase console (Firestore Database -> users).")
                 0
             }
             is AdminCommand.Outcome.AlreadyAdmin -> {
-                println("Nothing to do: users/${r.phone} already has role = admin.")
+                println("Nothing to do: users/${r.account} already has role = admin.")
                 0
             }
             is AdminCommand.Outcome.IsMerchant -> {
-                println("Nothing written: users/${r.phone} is a merchant" + (r.merchantId?.let { " ($it)" } ?: "") + ". An admin can't also sign in as that merchant, so this would take its merchant access away.")
+                println("Nothing written: users/${r.account} is a merchant" + (r.merchantId?.let { " ($it)" } ?: "") + ". An admin can't also sign in as that merchant, so this would take its merchant access away.")
                 println("If that is what you want, run it again with --force.")
                 2
             }
             AdminCommand.Outcome.InvalidNumber -> {
-                println("Nothing written: that is not a Pakistani mobile number. Write it like 03001234567 or +923001234567.\n$usage")
+                println("Nothing written: that is not a Pakistani mobile number. Write it like 03001234567 or +923001234567, or give an email address.\n$usage")
+                3
+            }
+            AdminCommand.Outcome.InvalidEmail -> {
+                println("Nothing written: that is not a usable email address.\n$usage")
                 3
             }
         }
@@ -177,24 +180,4 @@ private fun seedDemo(db: com.google.cloud.firestore.Firestore, projectId: String
     System.err.println("Could not reach Firestore: ${e.message}")
     System.err.println("Check FIREBASE_PROJECT_ID, that the Firestore database exists (Firebase console -> Firestore Database -> Create database), and that GOOGLE_APPLICATION_CREDENTIALS points at a service-account key for this project.")
     1
-}
-
-/**
- * Sign-in codes through WhatsApp, or null when they aren't set up: they need the WhatsApp settings (or the development log-only mode on
- * the emulators) and the Firebase web API key, which the server uses to turn the verified person into a Firebase session.
- */
-private fun buildWhatsAppSignIn(config: ServerConfig, auth: FirebaseAuth, users: UserDirectory): WhatsAppSignIn? {
-    val wa = config.whatsApp
-    if (!wa.enabled) return null
-    if (config.site.firebaseWebApiKey.isBlank()) {
-        log.warn("WhatsApp codes are OFF: FIREBASE_WEB_API_KEY is not set (the server needs it to complete the sign-in).")
-        return null
-    }
-    val http = JdkHttpPoster()
-    val sender: WhatsAppSender = wa.meta?.let { MetaCloudSender(http, it) } ?: LogOnlySender { log.warn(it) }
-    log.info("WhatsApp codes are ON ({}).", if (wa.meta != null) "Meta Cloud API, template ${wa.meta.templateName}" else "development mode: codes are written to this log")
-    return WhatsAppSignIn(
-        WhatsAppCodes(sender, wa.limits, log = { log.warn(it) }), AdminFirebaseAccounts(auth),
-        IdentityToolkitExchange(http, config.site.firebaseWebApiKey, config.site.authEmulatorHost), users,
-    )
 }

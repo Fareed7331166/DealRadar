@@ -81,25 +81,30 @@ class AuthRepository(
     private val prefs: PrefsRepository,
     /** Set only against the real backend: signing out must also end the Firebase session on the device. */
     private val phoneAuth: com.dealradar.data.remote.PhoneAuth? = null,
-    /** Set only against the real backend: a WhatsApp sign-in has its own tokens to forget. */
-    private val whatsApp: com.dealradar.data.remote.WhatsAppAuth? = null,
 ) {
     val session: StateFlow<Session?> get() = holder.session
 
-    /** What else (besides SMS) this server can send codes through. Never throws. */
-    suspend fun channels(): com.dealradar.data.remote.AuthChannels = runCatching { api.otpChannels() }.getOrDefault(com.dealradar.data.remote.AuthChannels())
+    suspend fun requestOtp(phone: String) = api.requestOtp(phone)
 
-    suspend fun requestOtp(phone: String, channel: com.dealradar.data.remote.OtpChannel = com.dealradar.data.remote.OtpChannel.Sms) = api.requestOtp(phone, channel)
-
-    /** The returned session may say whether the account is new ([Session.newAccount]); what is stored never does. */
-    suspend fun verify(phone: String, code: String, channel: com.dealradar.data.remote.OtpChannel = com.dealradar.data.remote.OtpChannel.Sms): Session {
-        val s = api.verifyOtp(phone, code, channel)
-        holder.set(s.copy(newAccount = null))
-        prefs.update { it.copy(phone = phone) }
+    suspend fun verify(phone: String, code: String): Session {
+        val s = api.verifyOtp(phone, code)
+        holder.set(s)
+        prefs.update { it.copy(phone = phone, email = null) }
         return s
     }
 
-    fun signOut() { phoneAuth?.signOut(); whatsApp?.signOut(); holder.set(null); prefs.update { it.copy(phone = null) } }
+    /** The other sign-in methods this build offers (Google, Apple); empty in the demo build, which has no Firebase. */
+    val socialProviders: List<com.dealradar.data.remote.SocialProvider> get() = phoneAuth?.socialProviders.orEmpty()
+
+    /** Signs in with Google or Apple. Null when the person closed the sheet: nothing changed and there is nothing to report. */
+    suspend fun signInWith(provider: com.dealradar.data.remote.SocialProvider): Session? {
+        val r = api.signInWithProvider(provider) ?: return null
+        holder.set(r.session)
+        prefs.update { it.copy(phone = null, email = r.account.email?.trim()?.takeIf { e -> e.isNotEmpty() }) }
+        return r.session
+    }
+
+    fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null, email = null) } }
 }
 
 // ------------------------------------------------------------------------------------------------------------------

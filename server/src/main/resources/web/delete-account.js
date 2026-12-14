@@ -1,5 +1,5 @@
-/* DealRadar: delete my account on the web. Confirms the mobile number with a one-time code (Firebase phone sign-in),
-   then asks the server to delete the account (DELETE /v1/me). Plain script, no build step. */
+/* DealRadar: delete my account on the web. Confirms who you are with Google (a Firebase sign-in popup) or with a one-time code texted to
+   your mobile number (Firebase phone sign-in), then asks the server to delete the account (DELETE /v1/me). Plain script, no build step. */
 (function () {
   "use strict";
   var cfgEl = document.getElementById("dr-config");
@@ -32,8 +32,14 @@
     "auth/invalid-verification-code": "That code is not right. Check it and try again.",
     "auth/code-expired": "That code has expired. Go back and ask for a new one.",
     "auth/captcha-check-failed": "We couldn't check that you're a person. Reload the page and try again.",
-    "auth/network-request-failed": "We couldn't reach the server. Check your connection and try again."
+    "auth/network-request-failed": "We couldn't reach the server. Check your connection and try again.",
+    "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups for this page and try again.",
+    "auth/operation-not-allowed": "Sign-in with Google isn't turned on yet. Please email us.",
+    "auth/unauthorized-domain": "This website address isn't allowed for Google sign-in yet. Please email us.",
+    "auth/account-exists-with-different-credential": "That email is already used by another kind of sign-in. Please email us."
   };
+  // Closing the Google window is a choice, not an error.
+  var QUIET = { "auth/popup-closed-by-user": 1, "auth/cancelled-popup-request": 1, "auth/user-cancelled": 1 };
   function explain(e) {
     var code = (e && e.code) || "";
     if (code) console.warn("DealRadar delete page:", code);
@@ -58,8 +64,25 @@
     wire();
   }
 
+  // The last step before deleting: shows which account is about to go.
+  function confirmFor(label) {
+    setBusy(false); say("");
+    $("confirm-phone").textContent = label;
+    $("understand").checked = false; $("delete").disabled = true; show("step-confirm");
+  }
+
   function wire() {
     var phone = null;
+
+    $("google").addEventListener("click", function () {
+      if (busy) return;
+      say("Opening Google…"); setBusy(true);
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      auth.signInWithPopup(provider).then(function (cred) {
+        confirmFor((cred.user && cred.user.email) || "this Google account");
+      }, function (e) { setBusy(false); say((e && QUIET[e.code]) ? "" : explain(e), "error"); });
+    });
 
     $("step-phone").addEventListener("submit", function (ev) {
       ev.preventDefault(); if (busy) return;
@@ -78,9 +101,7 @@
       if (code.length !== 6) { say("Enter the 6-digit code.", "error"); $("code").focus(); return; }
       say("Checking the code…"); setBusy(true);
       confirmation.confirm(code).then(function (cred) {
-        setBusy(false); say("");
-        $("confirm-phone").textContent = pretty(cred.user.phoneNumber || phone);
-        $("understand").checked = false; $("delete").disabled = true; show("step-confirm");
+        confirmFor(pretty(cred.user.phoneNumber || phone));
       }, function (e) { setBusy(false); say(explain(e), "error"); });
     });
 
