@@ -29,8 +29,6 @@ data class SiteConfig(
      * build a shopper has, so keep this matching the build you have published.
      */
     val adNetwork: Boolean = false,
-    /** True when this server sends sign-in codes through WhatsApp: the policy then names WhatsApp (Meta) as a service that receives the number. */
-    val whatsAppCodes: Boolean = false,
 ) {
     val identified: Boolean get() = operatorName.isNotBlank() && contactEmail.isNotBlank()
     val webDeletionReady: Boolean get() = firebaseWebApiKey.isNotBlank() && projectId.isNotBlank()
@@ -78,14 +76,10 @@ object LegalPages {
     private val token = Regex("""\{\{(\w+)}}""")
     private val adNetworkOn = Regex("""<!--if-admob-->(.*?)<!--end-if-->""", RegexOption.DOT_MATCHES_ALL)
     private val adNetworkOff = Regex("""<!--if-no-admob-->(.*?)<!--end-if-->""", RegexOption.DOT_MATCHES_ALL)
-    private val whatsAppOn = Regex("""<!--if-whatsapp-->(.*?)<!--end-if-->""", RegexOption.DOT_MATCHES_ALL)
 
     /** Keeps the `<!--if-admob-->` blocks of a template when [enabled] and the `<!--if-no-admob-->` blocks otherwise, and drops the rest. */
     internal fun applyAdNetwork(template: String, enabled: Boolean): String =
         template.replace(adNetworkOn) { if (enabled) it.groupValues[1] else "" }.replace(adNetworkOff) { if (enabled) "" else it.groupValues[1] }
-
-    /** Keeps the `<!--if-whatsapp-->` blocks of a template when [enabled] and drops them otherwise. */
-    internal fun applyWhatsApp(template: String, enabled: Boolean): String = template.replace(whatsAppOn) { if (enabled) it.groupValues[1] else "" }
 
     /** Replaces every `{{name}}` in one pass (so a value that itself contains braces is never expanded), and fails on a name with no value. */
     internal fun fill(template: String, values: Map<String, String>): String =
@@ -122,7 +116,7 @@ object LegalPages {
 
     fun privacy(site: SiteConfig): Page = page(
         site, "Privacy policy", "What the DealRadar app and website do with your information, and how to delete your account.",
-        applyWhatsApp(applyAdNetwork(privacyBody, site.adNetwork), site.whatsAppCodes), current = "privacy",
+        applyAdNetwork(privacyBody, site.adNetwork), current = "privacy",
     )
 
     fun deleteAccount(site: SiteConfig): Page {

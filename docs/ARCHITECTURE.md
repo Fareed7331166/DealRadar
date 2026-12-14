@@ -222,7 +222,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 
 - **Identity.** `FirebaseTokenVerifier` checks each Bearer token with the Firebase Admin SDK; `UserDirectory` (Firestore `users/{phone}` plus the `ADMIN_PHONES` variable, cached for a minute, then the owner phones admins attached to merchants, looked up fresh each time)
   turns the verified phone number into a role. An invalid token, or one without a phone number, is anonymous. On the device, the platform's Firebase SDK sends and checks the SMS code behind the
-  common `PhoneAuth` interface (`sendCode`, `confirmCode`, `idToken`, `signOut`); `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in. **A second way in, a code sent through WhatsApp, is common code only** (`WhatsAppApi.kt`, `WhatsAppAuth.kt`): the server sends and checks the code (`WhatsAppCodes`, `MetaCloudSender`), finds or creates the Firebase user, mints a custom token and exchanges it for a real ID token and refresh token through Firebase's REST endpoints (`WhatsAppSignIn`, `IdentityToolkitExchange`); the device keeps and renews those tokens (`WhatsAppAuth`) and the HTTP client's token provider is `{ whatsApp.idToken() ?: phoneAuth.idToken() }`, so everything after sign-in is unchanged. `Session.newAccount` carries "new or returning" from the sign-in to the screen and is never stored. See [PRODUCT_RULES §19](PRODUCT_RULES.md).
+  common `PhoneAuth` interface (`sendCode`, `confirmCode`, `idToken`, `signOut`); `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in.
 - **Persistence.** `PersistentEngine` is a single-writer, write-through wrapper. The engine's state lives in memory behind one mutex; `EngineSnapshot` splits it into one document per entity
   (`{json, updatedAt}` at `collection/id`). A change to money, accounts, offers or codes is written to the database in one atomic batch (at most 450 writes) **before** the reply; if the write fails,
   memory rolls back to the last committed documents and the caller gets 503. Ad events and reports are flushed in the background every 2 seconds and on shutdown. Each start loads every document.
@@ -237,8 +237,7 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 :server ──depends on──▶ :core (domain, ApiRouter, BackendEngine, AdServer, EngineSnapshot)
    App.kt (Ktor routes, body limit, /healthz, /v1/auth/session)   Auth.kt (token + roles)
    Persistence.kt (PersistentEngine, DocStore)                    FirestoreStores.kt (Firestore adapters)   Main.kt (wiring, seeding, shutdown hook)
-   LegalPages.kt (/privacy, /delete-account) + resources/web      ServerConfig.kt (environment, SiteConfig, WhatsAppConfig)
-   WhatsAppRoutes.kt, WhatsAppCodes.kt, WhatsAppSignIn.kt, MetaCloud.kt, HttpPoster.kt   (sign-in codes through WhatsApp)
+   LegalPages.kt (/privacy, /delete-account) + resources/web      ServerConfig.kt (environment, SiteConfig)
    DemoSeeding.kt (the one-off `seed-demo`: sample catalogue into an empty database; `seed-demo-ads`: made-up sample boosts onto it)
 ```
 

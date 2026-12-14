@@ -86,13 +86,6 @@ interface DealRadarApi {
     suspend fun requestOtp(phone: String)
     suspend fun verifyOtp(phone: String, code: String): Session
 
-    /** What this server can send sign-in codes through besides SMS. The demo server and older servers say nothing, which reads as "SMS only". */
-    suspend fun otpChannels(): AuthChannels = AuthChannels()
-
-    /** Same as [requestOtp], through the chosen [channel]. Only the real backend can use [OtpChannel.WhatsApp]; elsewhere every channel is the one SMS flow. */
-    suspend fun requestOtp(phone: String, channel: OtpChannel) = requestOtp(phone)
-    suspend fun verifyOtp(phone: String, code: String, channel: OtpChannel): Session = verifyOtp(phone, code)
-
     suspend fun merchantOffers(): List<Offer>
     suspend fun merchantStats(): MerchantStats
     suspend fun saveDraft(input: OfferDraftInput): Offer
@@ -141,14 +134,7 @@ interface DealRadarApi {
 @Serializable data class RedemptionRequest(val offerId: String, val branchId: String? = null)
 @Serializable data class OtpRequest(val phone: String)
 @Serializable data class OtpVerify(val phone: String, val code: String)
-/**
- * Who is signed in. [newAccount] is set only on the Session returned by a sign-in that can tell (a code sent through WhatsApp): true when that
- * number had no account before, false when it was already known. It is never stored, so a stored session always has it null.
- */
-@Serializable data class Session(val token: String, val role: String, val merchantId: String? = null, val newAccount: Boolean? = null)
-
-/** How a one-time sign-in code reaches the person. */
-enum class OtpChannel { Sms, WhatsApp }
+@Serializable data class Session(val token: String, val role: String, val merchantId: String? = null)
 @Serializable data class ReviewRequest(val decision: ReviewDecision, val note: String = "")
 @Serializable data class CodeRequest(val code: String)
 /** Admin records a payment DealRadar actually received. [reference] is the bank/Raast/wallet reference; repeating it credits nothing more. */

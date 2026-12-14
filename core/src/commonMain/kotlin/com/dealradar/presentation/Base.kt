@@ -47,8 +47,7 @@ fun Throwable.userMessage(): String {
     return when (this) {
         is ApiException.Network -> "You're offline. Showing what we saved last time."
         is ApiException.Http -> when (status) {
-            // A wrong-code lockout has its own wording ("ask for a new code"); other 429s are plain rate limits
-            429 -> if (error.code == "too_many_attempts") error.message else "Too many tries. Please wait a minute."
+            429 -> "Too many tries. Please wait a minute."
             401 -> "Please sign in again."
             403 -> "You don't have access to that."
             else -> error.message

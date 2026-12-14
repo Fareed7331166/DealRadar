@@ -1,7 +1,6 @@
 package com.dealradar.server
 
 import com.dealradar.data.remote.ApiCall
-import com.dealradar.data.remote.AuthChannels
 import com.dealradar.data.remote.ApiError
 import com.dealradar.data.remote.ApiReply
 import com.dealradar.data.remote.AppJson
@@ -38,8 +37,6 @@ class ServerDeps(
     val eraser: AccountEraser = AccountEraser { _, _ -> },
     /** Who runs the service; fills in the privacy policy and the web delete page. */
     val site: SiteConfig = SiteConfig(),
-    /** Sign-in codes through WhatsApp; null when this server isn't set up for them. */
-    val whatsApp: WhatsAppSignIn? = null,
 )
 
 private const val MAX_BODY_BYTES = 64 * 1024L
@@ -57,12 +54,6 @@ fun Application.dealRadarModule(deps: ServerDeps) {
         }
 
         route("/v1") {
-            // What this server can send sign-in codes through, so the app only offers WhatsApp where it will work.
-            get("/auth/channels") { call.reply(ApiReply(200, AppJson.encodeToString(AuthChannels(whatsapp = deps.whatsApp != null)))) }
-            post("/auth/whatsapp/send") { call.whatsAppSend(deps.whatsApp) }
-            post("/auth/whatsapp/verify") { call.whatsAppVerify(deps.whatsApp) }
-            post("/auth/whatsapp/refresh") { call.whatsAppRefresh(deps.whatsApp) }
-
             post("/auth/session") {
                 val token = bearer(call) ?: return@post call.reply(error(401, "unauthenticated", "Please sign in."))
                 val user = deps.verifier.verify(token) ?: return@post call.reply(error(401, "unauthenticated", "Please sign in again."))
