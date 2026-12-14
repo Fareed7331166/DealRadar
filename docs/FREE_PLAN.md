@@ -39,7 +39,7 @@ This comes from Firebase's pages ([pricing](https://firebase.google.com/pricing)
 
 | Thing | Free on Spark? | Notes |
 |---|---|---|
-| **Firestore (database)** | **Yes.** 50,000 reads, 20,000 writes and 20,000 deletes a day, and 1 GiB stored | `seed-demo` writes about 645 documents, and the server re-reads all of them on each start. Both fit |
+| **Firestore (database)** | **Yes.** 50,000 reads, 20,000 writes and 20,000 deletes a day, and 1 GiB stored | `seed-demo` writes about 650 documents, and the server re-reads all of them on each start. Both fit |
 | **Sign in with Google** | **Probably.** The auth limits page lists no charge for it on Spark | I did not find a page that says "free" in so many words. Check in the console |
 | **SMS code to a phone number** | **No.** The pricing page says "Not applicable" on Spark, and the current auth limits page puts SMS on Blaze only. An older snapshot listed 3,000 SMS a day on Spark, so the sources disagree | **The app no longer uses SMS at all.** Its only sign-in on Android is Google, so you do not need to enable Phone |
 | **Cloud Run (hosting the server)** | **No, it needs a billing account** | I did not find an official page stating this, so confirm it. That is why the server runs **on your own PC** here |

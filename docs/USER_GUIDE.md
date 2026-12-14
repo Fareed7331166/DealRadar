@@ -164,7 +164,7 @@ Open a merchant (**Merchants →** the merchant) and look at **Offers**. **Post 
 
 ### Putting the sample data into an empty Firebase (admin, no-server mode only)
 
-When the database is empty, **Merchants** shows **Your Firebase database is empty** with a button **Put the sample data into Firebase**. It writes the built-in sample catalogue (645 documents) and refuses if the database already holds a catalogue. If your database already has data, scroll down to **Add what's new in the sample data** and tap **Add what's new**: it adds only the sample merchants, products and offers that are missing, such as the MM Alam Road restaurants, and never changes or deletes anything that is already there. Details and the free-plan read limits: [NO_SERVER.md](NO_SERVER.md).
+When the database is empty, **Merchants** shows **Your Firebase database is empty** with a button **Put the sample data into Firebase**. It writes the built-in sample catalogue (650 documents) and refuses if the database already holds a catalogue. If your database already has data, scroll down to **Add what's new in the sample data** and tap **Add what's new**: it adds only the sample merchants, products and offers that are missing, such as the MM Alam Road restaurants, and never changes or deletes anything that is already there. Details and the free-plan read limits: [NO_SERVER.md](NO_SERVER.md).
 
 ### The activity log
 
