@@ -126,6 +126,13 @@ interface DealRadarApi {
     suspend fun adminProduct(id: String): AdminProductDetail
     suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct
     suspend fun adminDeleteProduct(id: String)
+    /** No-server mode only: an admin puts the built-in sample catalogue into an empty Firestore. A server answers 404. */
+    suspend fun adminLoadSampleData(): SampleDataResult
+    /** Every offer of one merchant, drafts and paused ones included. */
+    suspend fun adminMerchantOffers(merchantId: String): List<Offer>
+    /** Posts a new offer for a merchant (or edits one when `input.id` is set) and makes it live in one step. */
+    suspend fun adminPostOffer(merchantId: String, input: OfferDraftInput): Offer
+    suspend fun adminSetOfferPaused(merchantId: String, offerId: String, paused: Boolean): Offer
     /** Newest first; pass the last entry's `seq` as [before] for the next page. */
     suspend fun adminAudit(limit: Int = 100, before: Long? = null): AuditPage
 
@@ -141,6 +148,8 @@ interface DealRadarApi {
 @Serializable data class RedemptionRequest(val offerId: String, val branchId: String? = null)
 @Serializable data class OtpRequest(val phone: String)
 @Serializable data class OtpVerify(val phone: String, val code: String)
+/** What putting the sample data into Firestore wrote (no-server mode only). */
+@Serializable data class SampleDataResult(val documents: Int)
 @Serializable data class Session(val token: String, val role: String, val merchantId: String? = null)
 @Serializable data class ReviewRequest(val decision: ReviewDecision, val note: String = "")
 @Serializable data class CodeRequest(val code: String)

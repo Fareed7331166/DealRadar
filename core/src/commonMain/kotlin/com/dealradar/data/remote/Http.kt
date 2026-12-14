@@ -193,6 +193,11 @@ class KtorDealRadarApi(private val client: HttpClient, private val token: suspen
     override suspend fun adminProduct(id: String): AdminProductDetail = get("admin/products/$id")
     override suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct = send(HttpMethod.Put, "admin/products/$id", input)
     override suspend fun adminDeleteProduct(id: String) { exec(HttpMethod.Delete, "admin/products/$id") }
+    override suspend fun adminLoadSampleData(): SampleDataResult = AppJson.decodeFromString(exec(HttpMethod.Post, "admin/sample-data", body = "{}").bodyAsText())
+    override suspend fun adminMerchantOffers(merchantId: String): List<Offer> = get("admin/merchants/$merchantId/offers")
+    override suspend fun adminPostOffer(merchantId: String, input: OfferDraftInput): Offer = send(HttpMethod.Post, "admin/merchants/$merchantId/offers", input)
+    override suspend fun adminSetOfferPaused(merchantId: String, offerId: String, paused: Boolean): Offer =
+        AppJson.decodeFromString(exec(HttpMethod.Post, "admin/merchants/$merchantId/offers/$offerId/${if (paused) "pause" else "resume"}", body = "{}").bodyAsText())
     override suspend fun adminAudit(limit: Int, before: Long?): AuditPage = get("admin/audit", mapOf("limit" to limit.toString(), "before" to before?.toString()))
     override suspend fun deleteMyAccount(): AccountErasure = AppJson.decodeFromString(exec(HttpMethod.Delete, "me").bodyAsText())
 

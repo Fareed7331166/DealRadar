@@ -203,14 +203,14 @@ private fun Group(title: String, offers: List<Offer>, busyId: String?, nav: Navi
 }
 
 @Composable
-private fun stateLabel(s: OfferState) = when (s) {
+internal fun stateLabel(s: OfferState) = when (s) {
     OfferState.Draft -> tr("Draft"); OfferState.Submitted -> tr("In review"); OfferState.ChangesRequested -> tr("Changes requested")
     OfferState.Approved -> tr("Approved"); OfferState.Active -> tr("Live"); OfferState.Paused -> tr("Paused")
     OfferState.Expired -> tr("Ended"); OfferState.Rejected -> tr("Rejected"); OfferState.Suspended -> tr("Suspended")
 }
 
 @Composable
-private fun stateColor(s: OfferState) = when (s) {
+internal fun stateColor(s: OfferState) = when (s) {
     OfferState.Active, OfferState.Approved -> Dr.c.accent
     OfferState.Submitted -> Dr.c.info
     OfferState.ChangesRequested -> Dr.c.warn
@@ -274,8 +274,8 @@ private fun Gate(title: String, body: String, busy: Boolean, error: String?, onD
 // ------------------------------------------------------------------------------------------------------------------
 
 @Composable
-fun MerchantEditorScreen(offerId: String?) {
-    val vm = koinVm<MerchantEditorViewModel>(offerId)
+fun MerchantEditorScreen(offerId: String?, forMerchantId: String? = null) {
+    val vm = koinVm<MerchantEditorViewModel>(offerId, forMerchantId)
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val now by rememberNow()
@@ -286,9 +286,10 @@ fun MerchantEditorScreen(offerId: String?) {
     val i = s.input
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        DrTopBar(if (offerId == null) tr("New offer") else tr("Edit offer"), { nav.back() })
+        DrTopBar(if (forMerchantId != null) tr("Post an offer") else if (offerId == null) tr("New offer") else tr("Edit offer"), { nav.back() })
         if (s.loading) { Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) { Skeleton(Modifier.fillMaxWidth().height(60.dp)); Skeleton(Modifier.fillMaxWidth().height(200.dp)) }; return }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Sp.l), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (forMerchantId != null) Banner(tr("You are posting for this merchant. The offer goes live for everyone as soon as you publish it."), tone = Tone.Info)
             s.reviewNote?.takeIf { it.isNotBlank() }?.let { Banner(tr("Reviewer's note: {n}", "n" to it), tone = Tone.Warn) }
 
             // live preview, exactly what shoppers will see
@@ -404,12 +405,15 @@ fun MerchantEditorScreen(offerId: String?) {
                     }
                 }
             }
-            if (s.showErrors && s.errors.isNotEmpty()) Banner(tr("Fix the highlighted items to send this for review."), tone = Tone.Error)
+            if (s.showErrors && s.errors.isNotEmpty()) Banner(if (forMerchantId != null) tr("Fix the highlighted items to publish this.") else tr("Fix the highlighted items to send this for review."), tone = Tone.Error)
             Spacer(Modifier.height(8.dp))
         }
         Row(Modifier.fillMaxWidth().background(Dr.c.bg).padding(Sp.l), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton(tr("Save draft"), { vm.save() }, Modifier.weight(1f), enabled = !s.saving && !s.submitting)
-            PrimaryButton(tr("Submit for review"), vm::submit, Modifier.weight(1.4f), icon = Icons.Rounded.Send, loading = s.submitting, enabled = !s.saving)
+            if (forMerchantId != null) PrimaryButton(tr("Publish now"), vm::submit, Modifier.weight(1f), icon = Icons.Rounded.Send, loading = s.submitting, enabled = !s.saving)
+            else {
+                SecondaryButton(tr("Save draft"), { vm.save() }, Modifier.weight(1f), enabled = !s.saving && !s.submitting)
+                PrimaryButton(tr("Submit for review"), vm::submit, Modifier.weight(1.4f), icon = Icons.Rounded.Send, loading = s.submitting, enabled = !s.saving)
+            }
         }
     }
 }

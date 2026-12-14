@@ -133,10 +133,10 @@ tools and merchant/admin entries.
 - **Redeem code:** type the customer's code (formatting is automatic); success shows what they saved. Used, expired, unknown or
   other-merchant codes give a clear error.
 
-## Admin screens (need a backend)
+## Admin screens (need Firebase)
 
-**The demo build has no admin account**, so none of these screens can be opened in it. They appear in **Me → DealRadar team** only when you are signed in as an admin of a real
-server (an email in the server's `ADMIN_EMAILS` list, or a `users/{email}` document with `role` set to `admin`; see [BACKEND.md](BACKEND.md)). To try them, run the server against the
+**The demo build has no admin account**, so none of these screens can be opened in it. They appear in **Me → DealRadar team** only when you are signed in as an admin of your Firebase
+project: with **no server** (see [NO_SERVER.md](NO_SERVER.md)) your Google email has a `users/{email}` document with `role` set to `admin`, and with a server it is in the server's `ADMIN_EMAILS` list or has that document too ([BACKEND.md](BACKEND.md)). To try them, run the server against the
 Firebase emulators with your own email in `ADMIN_EMAILS` ([DEVELOPMENT.md](DEVELOPMENT.md)) and point the app at it. On a real Firestore, run the `set-admin` command to make your email an admin ([BACKEND.md](BACKEND.md), "Making yourself an admin").
 
 **Admin review queue:** pick a submitted offer, read its details, then **Approve and publish**, **Request changes** or **Reject**. The last two need a note of at least 10 characters,
@@ -156,6 +156,14 @@ per-merchant table. On a server that runs the demo traffic endpoint, **Simulate 
 Every problem is listed in plain words at once; nothing is saved until the form is valid, and a name that already exists is refused. After saving, the screen tells you who signs in and what happens next: the owner opens the app and chooses **Continue with Google** or **Continue with Apple** with that email (if they were already signed in they need to sign out and in again). The owner can then create offers, and you approve each one in the *Admin review queue*.
 
 **Me → DealRadar team → Products → Add a product** takes a name, brand and category, then **variants** (for example "256 GB, Black", up to 8). Each variant has spec lines (one `Name: value` per line, up to 8) and **seller prices** (up to 10): the seller, its kind (online store, local shop or marketplace), the price in rupees, optional delivery and fees, the condition (new, refurbished or used), the warranty and a link. The product then shows up in Compare, and its first price-history point is recorded.
+
+### Posting an offer for a merchant (admin)
+
+Open a merchant (**Merchants →** the merchant) and look at **Offers**. **Post an offer** opens the same form a merchant uses, with a note that you are posting for this merchant, and its branches to pick from (read from the database, so a merchant added a moment ago works). **Publish now** saves it and makes it **live for everyone at once**, with no second review. If anything is wrong, nothing is saved and the problems are listed. Each offer shows its state and has **Edit**, and **Pause** or **Resume**. A suspended merchant cannot be advertised. Every post, pause and resume goes in the activity log.
+
+### Putting the sample data into an empty Firebase (admin, no-server mode only)
+
+When the database is empty, **Merchants** shows **Your Firebase database is empty** with a button **Put the sample data into Firebase**. It writes the built-in sample catalogue (625 documents) and refuses if the database already holds a catalogue. Details and the free-plan read limits: [NO_SERVER.md](NO_SERVER.md).
 
 ### The activity log
 

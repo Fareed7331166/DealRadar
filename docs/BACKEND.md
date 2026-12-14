@@ -1,6 +1,8 @@
 # The real backend: Firebase Hosting, Cloud Run, Firestore and Google and Apple sign-in
 
-The app can run in two modes:
+> **No server needed for the basics.** If you only want the app to show your Firestore data and let an admin add merchants, products and offers from inside the app, you can skip this whole document and follow **[NO_SERVER.md](NO_SERVER.md)**. This document is for when you also want a trusted server: merchants publishing for themselves, ad billing and a wallet, shared redemption codes, and the hosted privacy page.
+
+The app can run in two modes with a server, plus a third without one (see NO_SERVER.md):
 
 | | Demo mode (default) | Real backend |
 |---|---|---|

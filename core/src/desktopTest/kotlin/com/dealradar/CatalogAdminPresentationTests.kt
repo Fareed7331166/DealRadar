@@ -12,6 +12,10 @@ import com.dealradar.presentation.PendingAction
 import com.dealradar.presentation.AdminMerchantsViewModel
 import com.dealradar.presentation.AdminProductFormViewModel
 import com.dealradar.presentation.AdminProductsViewModel
+import com.dealradar.presentation.AdminSampleDataViewModel
+import com.dealradar.presentation.MerchantEditorViewModel
+import com.dealradar.domain.model.OfferState
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -387,5 +391,46 @@ class CatalogAdminPresentationTests {
         assertEquals((56L downTo 1L).toList(), all.entries.map { it.seq }, "every entry once, in order, with no gaps")
         log.loadMore()   // nothing older: harmless
         assertEquals(56, log.state.value.entries.size)
+    }
+
+    @Test fun anAdminPostsAnOfferForAMerchantItGoesLiveAndCanBePausedAndResumed() = runTest(timeout = limit) {
+        val env = Env(); env.signInAsAdmin()
+        val page = env.vm<AdminMerchantViewModel>(backgroundScope, "m_brew")
+        val before = page.state.first { it.signedIn && !it.loading && it.merchant != null && it.offers.isNotEmpty() }
+        val branches = before.merchant!!.branches
+        assertTrue(branches.isNotEmpty())
+
+        val editor = env.vm<MerchantEditorViewModel>(backgroundScope, null, "m_brew")
+        editor.state.first { it.branches.isNotEmpty() }
+        assertTrue(editor.state.value.branches.all { it.merchantId == "m_brew" }, "only this merchant's branches can be picked")
+        editor.edit { it.copy(title = "Admin posted flat white deal", percent = 20, conditions = listOf("Dine-in only"), steps = listOf("Show your code")) }
+        editor.toggleBranch(branches.first().id)
+        editor.setSchedule(startInDays = 0, durationDays = 14)
+        assertTrue(editor.state.value.readyToSubmit, editor.state.value.errors.toString())
+        editor.submit()
+        val posted = editor.state.first { it.done }.savedOffer!!
+        assertEquals(OfferState.Active, posted.state, "an admin's post is live at once, with no second reviewer")
+
+        page.loadOffers()
+        val live = page.state.first { s -> s.offers.any { it.id == posted.id } }
+        assertEquals(OfferState.Active, live.offers.first { it.id == posted.id }.state)
+
+        page.setOfferPaused(posted.id, true)
+        assertEquals(OfferState.Paused, page.state.first { s -> s.offers.firstOrNull { it.id == posted.id }?.state == OfferState.Paused && s.offerBusyId == null }.offers.first { it.id == posted.id }.state)
+        page.setOfferPaused(posted.id, false)
+        page.state.first { s -> s.offers.firstOrNull { it.id == posted.id }?.state == OfferState.Active && s.offerBusyId == null }
+    }
+
+    @Test fun postingForAMerchantNeedsAnAdminAndTheSampleDataButtonExistsOnlyWithoutAServer() = runTest(timeout = limit) {
+        val env = Env()
+        val editor = env.vm<MerchantEditorViewModel>(backgroundScope, null, "m_brew")
+        editor.edit { it.copy(title = "Not allowed", percent = 20, conditions = listOf("x"), steps = listOf("y")) }
+        editor.toggleBranch("b_brew_dha"); editor.setSchedule(0, 14)
+        val told = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { env.get<com.dealradar.data.repo.MessageBus>().messages.first() }
+        editor.submit()
+        assertEquals(com.dealradar.data.repo.UiMessage.Kind.Error, told.await().kind, "the refusal is shown")
+        assertFalse(editor.state.value.done, "nobody is signed in as an admin, so nothing is posted")
+        assertTrue(env.get<com.dealradar.data.remote.MockBackend>().allLiveOffers().none { it.title == "Not allowed" })
+        assertFalse(env.vm<AdminSampleDataViewModel>(backgroundScope).state.value.available, "the built-in demo and a server both have their own data")
     }
 }

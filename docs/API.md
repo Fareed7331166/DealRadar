@@ -96,6 +96,11 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 | `PUT /v1/admin/products/{id}` | `ProductInput` (the same shape as creating; add `markAllChecked: true` to re-stamp every price as checked now) → `AdminProduct`. Existing variants and prices are matched by their `id` (a `VariantInput` or `SellerPriceInput` with no `id` is new; one left out is removed with its price history). An unchanged price keeps its old `checkedAt` and source; a changed one is stamped now. A new price-history point is added for a variant only when its lowest in-stock New total changed. 404 `not_found`, 422 `validation_failed`, 422 `unknown_variant` / `unknown_price` (an id that doesn't belong to this product: reload and retry), 409 `duplicate_product` |
 | `DELETE /v1/admin/products/{id}` | → `204`. Removes the product, its prices and its price history. Offers that pointed at it stay, without the link. 404 `not_found` |
 
+`GET /v1/admin/merchants/{id}/offers` → `[Offer]`, every offer of that merchant including drafts and paused ones, newest first (404 unknown merchant).
+`POST /v1/admin/merchants/{id}/offers` with an `OfferDraftInput` → `Offer`. An admin's post: it is saved, submitted and approved in one step with the same checks a merchant's offer gets
+(422 `validation_failed`, including "Pick only branches that belong to this business", 403 `merchant_suspended`, 404 unknown merchant), and **live at once**. All or nothing, and it adds an `offer.post` activity-log entry.
+`POST /v1/admin/merchants/{id}/offers/{offerId}/pause` and `/resume` → `Offer`; they add `offer.pause` and `offer.resume` entries.
+
 ### Real backend only
 
 | Method & path | Body → response | Errors |
@@ -105,6 +110,10 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 | `GET /privacy` | → HTML | The privacy policy. Public, no sign-in. Served by `:server` from `resources/web`, filled in from `OPERATOR_NAME` and `CONTACT_EMAIL`. Cacheable (`public, max-age=300, s-maxage=900`); never framed (`X-Frame-Options: DENY`); `noindex` until the operator is set. |
 | `GET /delete-account` | → HTML | The web "delete my account" page. It signs the person in itself (a Firebase phone code or Continue with Google, in the browser), then calls `DELETE /v1/me` with their ID token. Same headers as `/privacy`. |
 | `GET /assets/delete-account.js` | → JavaScript | The page's script. |
+
+### No-server mode only (the app serves `/v1` itself, from Firestore)
+
+`POST /v1/admin/sample-data` → `{documents}`. An admin puts the built-in sample catalogue into an **empty** Firestore: 401/403 for anyone else, 409 `not_empty` if the database already holds merchants, products or offers. It is answered by the app, not by `ApiRouter`, so it is not in the shared URL table. `POST /v1/auth/session` works as on the server (the role comes from `users/{email}`); every other `/v1/auth/*` and `/v1/dev/*` route is 404. If Firestore cannot be read, every other call is 503 `storage_unavailable` with a message saying why (no connection, rules not published, no database) so the app keeps its cached copy. See [NO_SERVER.md](NO_SERVER.md).
 
 ### Demo only
 

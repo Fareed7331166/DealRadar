@@ -60,7 +60,7 @@ fun main(args: Array<String>) {
         idGen = ::randomId, rnd = secure.asKotlinRandom(),
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val persistent = PersistentEngine(engine, FirestoreDocStore(db), config.flushIntervalMs)
+    val persistent = PersistentEngine(engine, FirestoreDocStore(db), config.flushIntervalMs, log = { msg, cause -> if (cause == null) log.info(msg) else log.error(msg, cause) })
     runBlocking { persistent.start(scope, seed = if (config.seedDemoData) DemoSeeding::snapshot else null) }
 
     val users = ResolvedUsers(

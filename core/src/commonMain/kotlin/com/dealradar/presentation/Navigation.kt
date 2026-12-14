@@ -21,7 +21,8 @@ sealed interface Route {
     data object DevTools : Route
     data object About : Route
     data object Merchant : Route
-    data class MerchantEditor(val offerId: String?) : Route
+    /** [forMerchantId] set: an admin posting (or editing) an offer for that merchant; it goes live at once. */
+    data class MerchantEditor(val offerId: String?, val forMerchantId: String? = null) : Route
     data object MerchantRedeem : Route
     data object AdminQueue : Route
     data class Boost(val offerId: String) : Route

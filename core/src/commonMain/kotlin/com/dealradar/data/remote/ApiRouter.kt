@@ -118,6 +118,12 @@ object ApiRouter {
             get && p.size == 3 && p[0] == "admin" && p[1] == "products" -> ok(b.adminProduct(who, p[2]))
             put && p.size == 3 && p[0] == "admin" && p[1] == "products" -> ok(b.adminUpdateProduct(who, p[2], AppJson.decodeFromString<ProductInput>(c.body)))
             delete && p.size == 3 && p[0] == "admin" && p[1] == "products" -> { b.adminDeleteProduct(who, p[2]); none }
+            // an admin posting and pausing offers for a merchant (the merchant itself can't, in "no server" mode: see docs/NO_SERVER.md)
+            get && p.size == 4 && p[0] == "admin" && p[1] == "merchants" && p[3] == "offers" -> ok(b.adminMerchantOffers(who, p[2]))
+            post && p.size == 4 && p[0] == "admin" && p[1] == "merchants" && p[3] == "offers" ->
+                ok(b.adminPostOffer(who, p[2], AppJson.decodeFromString<OfferDraftInput>(c.body)))
+            post && p.size == 6 && p[0] == "admin" && p[1] == "merchants" && p[3] == "offers" && (p[5] == "pause" || p[5] == "resume") ->
+                ok(b.adminSetOfferPaused(who, p[2], p[4], p[5] == "pause"))
             get && p == listOf("admin", "audit") -> ok(b.adminAudit(who, q["limit"]?.toIntOrNull() ?: 100, q["before"]?.toLongOrNull()))
             delete && p == listOf("me") -> ok(b.deleteAccount(who))
             post && p == listOf("admin", "wallet", "credits") -> ok(b.adminCredit(who, AppJson.decodeFromString<AdminCreditRequest>(c.body)))

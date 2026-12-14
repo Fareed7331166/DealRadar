@@ -29,7 +29,8 @@ fun presentationModule(startOnboarding: Boolean): Module = module {
     factory { (s: CoroutineScope, id: String) -> PassViewModel(s, id, get(), get(), get(), get()) }
     factory { (s: CoroutineScope) -> AlertsViewModel(s, get(), get()) }
     factory { (s: CoroutineScope) -> MerchantViewModel(s, get(), get(), get()) }
-    factory { (s: CoroutineScope, id: String?) -> MerchantEditorViewModel(s, id, get(), get(), get(), get(), get()) }
+    // (scope, offerId?, forMerchantId?): the last one is only given when an admin posts for a merchant (no-server mode)
+    factory { p -> MerchantEditorViewModel(p.get<CoroutineScope>(0), p.values.getOrNull(1) as String?, get(), get(), get(), get(), get(), p.values.getOrNull(2) as String?) }
     factory { (s: CoroutineScope) -> MerchantRedeemViewModel(s, get(), get(), get()) }
     factory { (s: CoroutineScope) -> AdminViewModel(s, get(), get(), get()) }
     factory { (s: CoroutineScope, p: com.dealradar.domain.model.AdPlacement) -> AdsViewModel(s, p, get(), get()) }
@@ -37,6 +38,7 @@ fun presentationModule(startOnboarding: Boolean): Module = module {
     factory { (s: CoroutineScope, suggested: Long?) -> AdWalletViewModel(s, suggested, get(), get(), get()) }
     factory { (s: CoroutineScope) -> AdminRevenueViewModel(s, get(), get(), get()) }
     factory { (s: CoroutineScope) -> AdminMerchantsViewModel(s, get(), get()) }
+    factory { (s: CoroutineScope) -> AdminSampleDataViewModel(s, get(), get()) }
     factory { (s: CoroutineScope) -> AdminMerchantFormViewModel(s, get(), get(), get()) }
     factory { (s: CoroutineScope) -> AdminProductsViewModel(s, get(), get()) }
     factory { (s: CoroutineScope) -> AdminAuditViewModel(s, get(), get()) }

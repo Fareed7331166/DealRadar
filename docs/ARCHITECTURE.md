@@ -216,6 +216,24 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
   detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
 - UI never executed; Android/iOS never built, including their Google and Apple sign-in code (see README).
 
+## 11a. No-server mode (`data/direct` in `:core`)
+
+The same `BackendEngine` that the demo and the server run is created **inside the app**, filled from Firestore over its REST API (Ktor, so no Firebase SDK and the same code on Android, iOS and desktop), and an admin's changes are written back.
+
+```
+screens -> KtorDealRadarApi -> in-process HTTP engine -> DirectBackend -> PersistentEngine -> BackendEngine
+                                                              \-> RestDocStore -> FirestoreRest -> Firestore (HTTPS)
+```
+
+- **`DirectBackend`** answers `/v1` requests. The caller's role comes from the Firebase ID token (`FirebaseClaims` reads it on the phone: project, issuer, verified email, Google or Apple provider) plus `users/{email}`, read with the person's own token and cached 5 minutes. Sign-in always refreshes it.
+- **Freshness.** Every admin write also writes `meta/catalog`. A phone reads that one document at most every 30 seconds and reloads the catalogue only if its update time moved. After an admin's own write it records the new marker, so it does not reload what it already has.
+- **`DirectCache` / `LocalDirectCache`.** The last public catalogue and its marker are kept in the phone's `kv` table, split into pieces of about 200,000 characters (Android cannot read a row above about 2 MB) and saved in one transaction. A restart then costs one read while nothing changed, and an offline start shows the last copy. Admin-only data is never stored there.
+- **What is durable.** `RestDocStore` reads and writes only `merchants, branches, products, offers, sellerPrices, priceHistory` (anyone may read; an admin writes) and `merchantOwners, audit` (admin only). Codes, reports, ad metering, wallet and campaigns stay in the phone's memory. `persistWhen` persists only an admin's calls.
+- **Protection is Firestore's, not the app's.** `firebase/firestore.direct.rules` lets anyone read the catalogue and only an admin (verified Google or Apple email whose `users/{email}` has `role: admin`) write it; a modified app cannot change that. The rules on the phone only decide which screens to show.
+- **Not readable.** If Firestore cannot be read the app answers 503 instead of an empty catalogue, so its offline cache survives. A 404 whose message says the database "does not exist" is reported as such; a missing document is not an error.
+- **Host wiring.** Android picks the mode in `DealRadarApplication` (server if `BACKEND_URL`, demo if `-Pdealradar.demo=true` or no Firebase project, otherwise direct). It sends the web API key and, for a key restricted to the app, `X-Android-Package` and `X-Android-Cert` (the signing certificate's SHA-1). iOS does the same with `X-Ios-Bundle-Identifier` from `ContentView.swift`.
+- **Limits.** Everything that needs a trusted server (ad billing, wallet, single-use codes, merchants publishing for themselves) is not shared between phones here. See [NO_SERVER.md](NO_SERVER.md).
+
 ## 11. The real backend (`:server`)
 
 `:server` is a JVM-only module (Ktor + Netty) that hosts the same `ApiRouter` and `BackendEngine` as the demo, so the contract and the rules are shared, not copied. It adds three things:
