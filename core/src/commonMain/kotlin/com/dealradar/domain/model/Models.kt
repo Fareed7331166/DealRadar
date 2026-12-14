@@ -55,9 +55,20 @@ sealed interface Discount {
 @Serializable
 enum class CardKind(val label: String) { Any("Credit or debit"), Credit("Credit card"), Debit("Debit card") }
 
+/** The payment network printed on the card. [Any] when the offer does not say (or takes all of them). */
+@Serializable
+enum class CardNetwork(val label: String) { Any("Any network"), Visa("Visa"), Mastercard("Mastercard"), UnionPay("UnionPay"), PayPak("PayPak") }
+
+/** The level of the card. Banks give their biggest discounts to the top levels, so a "40% off" often needs [Platinum], [Signature] or [Infinite]. */
+@Serializable
+enum class CardTier(val label: String) {
+    Any("Any level"), Classic("Classic"), Gold("Gold"), Platinum("Platinum"), Titanium("Titanium"), Signature("Signature"), Infinite("Infinite"),
+}
+
 /**
  * "Pay with this bank's card and get [percent] off", up to [maxOff] and only when the bill reaches [minSpend].
  * [bank] is a name from [Banks.all]. Whether it comes on top of the offer or is the whole offer is set by [Offer.cardOnly].
+ * [network] and [tier] narrow it to a card such as "Visa Infinite debit"; both default to "any", which is how offers saved before they existed read.
  */
 @Serializable
 data class CardOffer(
@@ -66,13 +77,16 @@ data class CardOffer(
     val percent: Int,
     val maxOff: Money? = null,
     val minSpend: Money? = null,
+    val network: CardNetwork = CardNetwork.Any,
+    val tier: CardTier = CardTier.Any,
 )
 
-/** The banks a merchant can pick and a shopper can say they hold a card from. */
+/** The banks (and card or wallet brands such as Easypaisa and PayPak) a merchant can pick and a shopper can say they hold a card from. */
 object Banks {
     val all: List<String> = listOf(
         "HBL", "UBL", "MCB", "Meezan Bank", "Bank Alfalah", "Standard Chartered", "Faysal Bank", "Askari Bank",
         "Allied Bank", "Bank of Punjab", "Bank Al Habib", "Habib Metro", "Soneri Bank", "JS Bank", "NBP",
+        "HBL Islamic", "MCB Islamic", "Al Baraka", "BankIslami", "Easypaisa", "PayPak",
     )
 }
 

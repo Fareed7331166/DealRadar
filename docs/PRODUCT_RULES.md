@@ -233,7 +233,7 @@ Two public pages, `/privacy` and `/delete-account`, served by `:server` (`LegalP
 
 An offer can carry up to four **card discounts**: "pay with this bank's card and get this much off".
 
-- **What a card discount is:** a bank from the app's list (`Banks.all`, 15 Pakistani banks), credit, debit or either, a percentage from 5 to 50, an optional **most off** and an optional **minimum bill**.
+- **What a card discount is:** a bank from the app's list (`Banks.all`: 21 issuers, 15 banks plus HBL Islamic, MCB Islamic, Al Baraka, BankIslami, Easypaisa and PayPak), credit, debit or either, an optional card **network** (Visa, Mastercard, UnionPay, PayPak) and **level** (Classic, Gold, Platinum, Titanium, Signature, Infinite), a percentage from 5 to 50, an optional **most off** and an optional **minimum bill**. Network and level are information for the shopper; the card price does not depend on them.
   The same bank and card type can be listed once. The merchant enters them in the offer editor; the same checks run on the device and again when the offer is submitted (422 with the reason).
 - **Two meanings, set by one switch (`cardOnly`).** Off: the discount is *extra*, on top of the offer, for anyone paying with that card. On: the offer's own discount applies *only* when paying with one of the listed cards.
   Switching it on with no card listed is not kept.
@@ -251,8 +251,17 @@ An offer can carry up to four **card discounts**: "pay with this bank's card and
 - **Explore's idle page** shows up to **10** under **Trending card deals**, ordered by most saved, then the biggest percentage, then id.
 - **Neither row lifts a sponsored offer.** A boosted offer sits in these rows only where it would sit anyway, and is marked as an ad like everywhere else. Only live, public offers appear, and the rows follow the same city and time rules as the feed.
 - **Each card shows** the picture, the discount badge, the title, the merchant, the best bank and percentage, a *Your card* mark when it is one the person holds, and the price they would pay (only when the offer has a price and is not card-only; see above).
-- **Home's *See all*** opens Explore with the **Bank card discounts** filter already on. The Trending row has no *See all* because the filter is in Explore itself.
+- **Home's *See all*** opens the Card offers page (§16.2). The Trending row has no *See all* because the page is one tap away from Home, from Me and from an offer.
 - **No new data leaves the phone.** The banks a person holds only reorder the row on the device. The Trending row is the same for everyone.
+
+### 16.2 The Card offers page (`CardBrowser.kt`, `CardOffersViewModel`)
+
+- **What is listed:** every card discount on a live, public offer, one row per card (an offer with two cards is two rows). Expired, draft, unreviewed and card-less offers add nothing. The page can be limited to one place.
+- **Filters:** *bank* (tick several: a row passes if its bank is any of them), *card type* (credit or debit) and *card level* (tick several). A row that takes any type, any level or any network also passes a narrower choice, because it applies to those cards too. Clearing the filters keeps the sort and the place. The network filter exists in the logic but has no control yet.
+- **Sorts:** *biggest discount* (default; a tie goes to the one ending sooner), *ending soon* (nearest end first, then the bigger discount), *your cards first* (banks ticked in Me first, then the rest by discount). The order never depends on the order the offers arrive in.
+- **Headline:** *Up to N% off* with the number of deals, places and banks in what is shown. Bank chips lead with the bank that has most deals; level chips run lowest first and only list levels that exist.
+- **Your cards stay private.** Which banks a person holds only reorders the list on the device. The page reads the same catalogue as Home and makes no extra request, and no card number is ever asked for.
+- **Source of the idea.** The page follows what a Lahore bank-card deals site shows (venue, bank, card level, percentage, validity), which was reviewed only through web-search summaries because the site could not be opened. None of its offers were copied. The sample catalogue's offers are unchanged except that some now name a network and level.
 
 ## 17. Food pictures (`art/FoodArt.kt`)
 

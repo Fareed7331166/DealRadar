@@ -190,7 +190,7 @@ fun HomeScreen() {
                     SectionHeader(
                         tr("💳 Card discounts"),
                         subtitle = if (hasMine) tr("Deals for the cards you hold come first") else tr("Pay with a bank card and pay less"),
-                        action = tr("See all"), onAction = { nav.push(Route.Search("", null, true)) },
+                        action = tr("See all"), onAction = { nav.push(Route.CardOffers()) },
                     )
                     LazyRow(contentPadding = PaddingValues(horizontal = Sp.l), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(s.cardDeals, key = { "cd" + it.id }) { c -> CardDealCard(c, now, { nav.openOffer(c.id) }) }

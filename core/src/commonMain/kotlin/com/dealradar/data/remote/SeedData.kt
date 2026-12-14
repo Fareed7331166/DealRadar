@@ -3,6 +3,8 @@ package com.dealradar.data.remote
 import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardOffer
+import com.dealradar.domain.model.CardTier
+import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.Discount
 import com.dealradar.domain.model.GeoPoint
@@ -161,18 +163,18 @@ object SeedData {
      * Triple = the card discounts, whether the offer is only for those cards, and a new title when the old one wouldn't say so.
      */
     private fun withCardOffers(list: List<Offer>): List<Offer> {
-        fun c(bank: String, percent: Int, kind: CardKind = CardKind.Any, maxOff: Long? = null, minSpend: Long? = null) =
-            CardOffer(bank, kind, percent, maxOff?.let(Money::rupees), minSpend?.let(Money::rupees))
+        fun c(bank: String, percent: Int, kind: CardKind = CardKind.Any, maxOff: Long? = null, minSpend: Long? = null, network: CardNetwork = CardNetwork.Any, tier: CardTier = CardTier.Any) =
+            CardOffer(bank, kind, percent, maxOff?.let(Money::rupees), minSpend?.let(Money::rupees), network, tier)
         data class Cards(val cards: List<CardOffer>, val only: Boolean = false, val title: String? = null)
         val table = mapOf(
             // on top of the offer, for anyone paying with the card
-            "o_karahi_family" to Cards(listOf(c("HBL", 10, maxOff = 1_000, minSpend = 3_000), c("Meezan Bank", 10, CardKind.Debit, maxOff = 1_000))),
-            "o_tech_nova" to Cards(listOf(c("HBL", 5, CardKind.Credit, maxOff = 5_000), c("Standard Chartered", 6, CardKind.Credit, maxOff = 5_000, minSpend = 50_000))),
-            "o_tech_aero" to Cards(listOf(c("Bank Alfalah", 7, CardKind.Credit, maxOff = 10_000), c("UBL", 5, CardKind.Credit, maxOff = 8_000))),
+            "o_karahi_family" to Cards(listOf(c("HBL", 10, maxOff = 1_000, minSpend = 3_000), c("Meezan Bank", 10, CardKind.Debit, maxOff = 1_000, network = CardNetwork.Visa, tier = CardTier.Infinite))),
+            "o_tech_nova" to Cards(listOf(c("HBL", 5, CardKind.Credit, maxOff = 5_000, tier = CardTier.Platinum), c("Standard Chartered", 6, CardKind.Credit, maxOff = 5_000, minSpend = 50_000, network = CardNetwork.Mastercard, tier = CardTier.Signature))),
+            "o_tech_aero" to Cards(listOf(c("Bank Alfalah", 7, CardKind.Credit, maxOff = 10_000), c("UBL", 5, CardKind.Credit, maxOff = 8_000, network = CardNetwork.Mastercard, tier = CardTier.Signature))),
             "o_threads_lawn" to Cards(listOf(c("Meezan Bank", 10, maxOff = 1_500, minSpend = 5_000))),
             "o_glow_keratin" to Cards(listOf(c("Allied Bank", 10, CardKind.Credit, maxOff = 2_000))),
             "o_fit_month" to Cards(listOf(c("Bank of Punjab", 10, maxOff = 500))),
-            "o_arcade_bowl" to Cards(listOf(c("UBL", 10, maxOff = 800), c("MCB", 10, CardKind.Debit, maxOff = 800))),
+            "o_arcade_bowl" to Cards(listOf(c("UBL", 10, maxOff = 800), c("MCB", 10, CardKind.Debit, maxOff = 800, network = CardNetwork.Visa, tier = CardTier.Platinum))),
             "o_loft_dinner" to Cards(listOf(c("UBL", 10, CardKind.Credit, maxOff = 3_000, minSpend = 10_000))),
             "o_deal_tabby" to Cards(listOf(c("HBL", 8, CardKind.Credit, maxOff = 3_000))),
             "o_deal_quest" to Cards(listOf(c("Standard Chartered", 5, CardKind.Credit, maxOff = 8_000, minSpend = 100_000))),
@@ -441,7 +443,7 @@ object SeedData {
                 "Ask for the card discount before you pay. If the bank requires a card-machine (POS) payment, don't pay in cash.",
                 "Tap “Open offer” to read the bank's current terms before you go.",
             ), affiliate = url, ref = "web:$url", checkedOn = read, endsAt = Instant.parse(endsAt),
-        ).copy(cardOffers = listOf(CardOffer("Bank Al Habib", kind, percent, Money.rupees(cap), null)), cardOnly = true)
+        ).copy(cardOffers = listOf(CardOffer("Bank Al Habib", kind, percent, Money.rupees(cap), null, tier = if ("Signature" in card) CardTier.Signature else CardTier.Platinum)), cardOnly = true)
 
         // The bank's Signature pages say "Signature card" and do not say whether that is credit, debit or both, so these say so instead of guessing.
         val signature = "Bank AL Habib Signature card"
