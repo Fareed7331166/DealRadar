@@ -143,6 +143,7 @@ Added on top:
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every screen and feature, the developer tools and a 5-minute demo script |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
 | [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, how the real backend differs |
+| [docs/FREE_PLAN_HI.md](docs/FREE_PLAN_HI.md) | **हिन्दी गाइड: फ्री Firebase (Spark) प्लान पर चलाना**: ऐप का डेटा Firebase से आ रहा है या नहीं यह कैसे पक्का करें, क्या फ्री है, सर्वर अपने PC पर, Google sign-in, Android debug build |
 | [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + phone, Google and Apple sign-in; setup, deploy, roles, data, payments, limits, what is untested |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
 | [docs/MONETIZATION.md](docs/MONETIZATION.md) | The ads product, how money flows, **how to collect revenue** (payments, tax, app-store rules), what is mock, what to build next |
