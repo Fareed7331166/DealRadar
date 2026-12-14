@@ -32,6 +32,8 @@ sealed interface Route {
     data object AdminMerchants : Route
     data object AdminNewMerchant : Route
     data object AdminProducts : Route
+    /** Every live card discount in the city, or only those at one place when [merchantId] is set. */
+    data class CardOffers(val merchantId: String? = null) : Route
     data object AdminAudit : Route
     data object AdminNewProduct : Route
     /** One merchant: edit, suspend, branches, delete. */

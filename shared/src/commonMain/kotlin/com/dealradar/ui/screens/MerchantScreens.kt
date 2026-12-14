@@ -66,7 +66,9 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.logic.CardOffers
 import com.dealradar.domain.model.Banks
 import com.dealradar.domain.model.CardKind
+import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.CardOffer
+import com.dealradar.domain.model.CardTier
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.DiscountKind
@@ -444,6 +446,14 @@ private fun CardOfferEditor(c: CardOffer, onChange: (CardOffer) -> Unit, onRemov
                 Banks.all.forEach { b -> DrChip(b, c.bank == b, { onChange(c.copy(bank = b)) }) }
             }
             Segmented(CardKind.entries, c.kind, { cardKindLabel(it) }, { onChange(c.copy(kind = it)) })
+            Text(tr("Card network"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CardNetwork.entries.forEach { n -> DrChip(if (n == CardNetwork.Any) tr("Any network") else n.label, c.network == n, { onChange(c.copy(network = n)) }) }
+            }
+            Text(tr("Card level"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CardTier.entries.forEach { t -> DrChip(if (t == CardTier.Any) tr("Any level") else t.label, c.tier == t, { onChange(c.copy(tier = t)) }) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { NumField(tr("Percent off"), c.percent.toLong(), { v -> onChange(c.copy(percent = v?.toInt() ?: 0)) }, suffix = "%") }
                 Box(Modifier.weight(1f)) { NumField(tr("Most off (optional)"), c.maxOff?.minor?.div(100), { v -> onChange(c.copy(maxOff = v?.let { Money.rupees(it) })) }, prefix = "Rs ") }

@@ -24,7 +24,7 @@ a swipe in from the left edge on any platform (needed on iOS).
 A time-of-day greeting, your city and whether distances are exact ("near you") or approximate (city centre), a bell with your unread
 count, and a search pill that takes you to Explore. Below that, sections that appear only when they have something to show:
 **⚡ Flash deals** (≤ 3 h left), **Hot for you** (ranked by Radar Score, nudged by your interests), a watchlist **Price drops** strip,
-themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**. A **💳 Card discounts** row (below *Hot for you*) lists the deals that take a bank card's discount, with the cards you ticked in *Me → My bank cards* first and the price you would pay; *See all* opens Explore with the bank-card filter on. Up to two cards marked **Ad** may sit between sections (see *Ads* below). There are also shortcuts to the **Radar** and the
+themed collections (e.g. *Under Rs 1,000*, *Buy one, get one*) and **Near you**. A **💳 Card discounts** row (below *Hot for you*) lists the deals that take a bank card's discount, with the cards you ticked in *Me → My bank cards* first and the price you would pay; *See all* opens the **Card offers** page (see below). Up to two cards marked **Ad** may sit between sections (see *Ads* below). There are also shortcuts to the **Radar** and the
 **Deal Deck**. When you're offline a banner says deals are cached.
 
 Food offers show a **picture of the dish** (a pizza on a pizza deal, a burger on a burger deal). They are drawings, not photographs.
@@ -35,6 +35,7 @@ Food offers show a **picture of the dish** (a pizza on a pizza deal, a burger on
   `mobile`: typos and Roman-Urdu spellings are understood.
 - If no deal matches every word, results matching some of them are shown, with a note saying so.
 - **Filters:** category, price range (applies to deals that show a price), verified-only, distance, ending window, and **bank card discounts** (switch it on for deals you get by paying with a bank card, then pick the banks, or tap **My cards**). **Sort** is a menu next to the filters (it includes nearest).
+- **Card offers page:** every live bank-card discount in one list. Each row is one card on one offer: the percentage, the bank, the card (for example *Visa Infinite · Debit*), the place, the most it takes off, the smallest bill, whether it applies *only with this card* or *extra on top of the offer*, and the time left. The top card says *Up to N% off* and counts deals, places and banks. Tap a bank (or several) to narrow the list, pick *Credit* or *Debit*, pick a card level such as *Platinum*, and sort by *Biggest discount*, *Ending soon* or *Your cards first*. *Clear filters* shows everything again. Open it from Home's *See all*, from **Me → My bank cards → Browse card offers**, or from an offer's card section (that one shows only that place's own offers). Nothing about the cards you hold leaves your phone.
 - Type a bank's name (for example `hbl` or `meezan`) or `card` to find the deals that take that bank's card.
 - Products show as "same product, every seller" cards with the number of variants; tap through to **Compare**.
 - Works offline against what's saved on the device ("Searching deals saved on this device").
@@ -62,7 +63,7 @@ was last checked and whether it was reviewed by DealRadar. Then terms, how to re
 - **Get code**: needs sign-in and a connection; gives a one-time code (shown on the **Pass** screen). **View my code** once you have one.
 - **Save** (heart), **Share**, **Remind me before it ends** / **Stop reminder**.
 - **Offers copied from a bank's page** (the sample has nine, for Bank AL Habib cards at Jade Café, Chinatown, Bar BQ Tonight, Marco Polo, and on or beside MM Alam Road P.F. Chang's, Café Aylanto and Spice Bazaar; their figures are second-hand, so check them with the bank) say *Unverified*, list the outlets and end date the bank gave, and have an **Open offer** button that takes you to the bank's page. Read it before you go: the bank sets the terms and can change them. There is no code, because those restaurants are not on DealRadar.
-- **Bank card discounts**, when the offer has them: a card lists each bank, credit or debit, the percentage, the most it takes off and the smallest bill that qualifies. For an *extra* discount it also shows what you would pay with that card (for example *You pay Rs 86,449*). A *card-only* offer says the discount applies only when you pay with one of the listed cards. The banks you hold a card from are marked **Your card**.
+- **Bank card discounts**, when the offer has them: a card lists each bank, credit or debit, the percentage, the most it takes off and the smallest bill that qualifies. For an *extra* discount it also shows what you would pay with that card (for example *You pay Rs 86,449*). A *card-only* offer says the discount applies only when you pay with one of the listed cards. The banks you hold a card from are marked **Your card**. Under the card, *All card offers at this place* opens the **Card offers** page for that place. A discount that names a card level shows it, for example *Visa Infinite · Debit*.
 - **Compare prices across sellers** when the offer is linked to a product, and **More like this**.
 - **Report a problem** with a reason and optional details. Three open reports pull an offer from public lists until it's checked; reporting
   is rate-limited (3 per minute).
@@ -109,7 +110,7 @@ Tapping an alert opens the thing it's about. Pushes are capped at four a day and
 ## Me
 
 Location (with an in-app explanation before the system prompt), city (only launched cities can be chosen; others offer a waitlist), nearby
-radius, interests, **My bank cards** (tick the banks you hold a card from; their offers are marked *Your card*; only the bank names are kept, on this device, never a card number; if you filter Explore by bank, the banks you pick are sent with that search like the other filters), notification switches (price drops, new deals nearby, ending soon, quiet hours 22:00–08:00, daily digest), theme
+radius, interests, **My bank cards** (tick the banks you hold a card from, then **Browse card offers**; their offers are marked *Your card*; only the bank names are kept, on this device, never a card number; if you filter Explore by bank, the banks you pick are sent with that search like the other filters), notification switches (price drops, new deals nearby, ending soon, quiet hours 22:00–08:00, daily digest), theme
 (System / Light / Dark), language (English / اردو, with right-to-left layout), *How DealRadar works*, **Delete my data**, and the demo
 tools and merchant/admin entries.
 

@@ -1,6 +1,8 @@
 package com.dealradar.domain.logic
 
+import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.CardOffer
+import com.dealradar.domain.model.CardTier
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.Offer
 
@@ -12,6 +14,9 @@ object CardOffers {
 
     /** How many card deals Home and the Trending section show at most. */
     const val SHOWCASE = 10
+
+    /** The network and level of a card, such as "Visa Infinite" or "Platinum"; empty when the offer takes any card of the bank. */
+    fun levelName(c: CardOffer): String = listOfNotNull(c.network.takeIf { it != CardNetwork.Any }?.label, c.tier.takeIf { it != CardTier.Any }?.label).joinToString(" ")
 
     /** True when the offer has anything to do with a bank card. */
     fun hasCard(o: Offer) = o.cardOffers.isNotEmpty()

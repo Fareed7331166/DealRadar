@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
@@ -194,6 +195,7 @@ fun MeScreen() {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Banks.all.forEach { b -> DrChip(b, b in p.myBanks, { vm.toggleBank(b) }) }
                 }
+                SecondaryButton(tr("Browse card offers"), { nav.push(Route.CardOffers()) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.CreditCard)
             }
         } }
         cardShown()

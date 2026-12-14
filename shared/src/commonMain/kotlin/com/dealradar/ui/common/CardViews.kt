@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.dealradar.presentation.DealCard
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +37,8 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.Offer
+import com.dealradar.presentation.Navigator
+import com.dealradar.presentation.Route
 import com.dealradar.ui.i18n.tr
 import com.dealradar.ui.theme.Dr
 import com.dealradar.ui.theme.Sp
@@ -118,6 +122,11 @@ fun CardOffersCard(offer: Offer, modifier: Modifier = Modifier) {
                 }
             }
             offer.cardOffers.forEach { c -> CardOfferRow(offer, c, mine = c.bank in mine) }
+            val nav = koinGet<Navigator>()
+            Row(Modifier.fillMaxWidth().clickable { nav.push(Route.CardOffers(offer.merchantId)) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("All card offers at this place"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Dr.c.accent)
+                Icon(Icons.Rounded.ChevronRight, null, tint = Dr.c.accent)
+            }
         }
     }
 }
@@ -131,7 +140,7 @@ private fun CardOfferRow(offer: Offer, c: CardOffer, mine: Boolean) {
                 if (mine) Pill(tr("Your card"), bg = Dr.c.accent.copy(alpha = 0.16f), fg = Dr.c.accent, bold = true)
             }
             val details = listOfNotNull(
-                cardKindLabel(c.kind),
+                CardOffers.levelName(c).takeIf { it.isNotEmpty() }, cardKindLabel(c.kind),
                 c.maxOff?.let { tr("up to {p} off", "p" to Fmt.money(it)) },
                 c.minSpend?.let { tr("bill of {p} or more", "p" to Fmt.money(it)) },
             ).joinToString(" · ")
