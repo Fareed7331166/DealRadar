@@ -137,6 +137,14 @@ class CardBrowserTests {
         assertTrue(CardBrowser.tiersIn(CardBrowser.deals(listOf(offer("o_p", "m1", 5, card("UBL", 10))), NOW)).isEmpty())
     }
 
+    @Test fun networkChipsListOnlyNetworksThatExistInDeclaredOrder() {
+        assertEquals(listOf(CardNetwork.Visa, CardNetwork.Mastercard), CardBrowser.networksIn(deals), "Visa before Mastercard however the offers arrive")
+        assertEquals(CardBrowser.networksIn(deals), CardBrowser.networksIn(deals.reversed()))
+        val unionPay = CardBrowser.deals(listOf(offer("o_u", "m1", 5, card("UBL", 10, network = CardNetwork.UnionPay), card("HBL", 10))), NOW)
+        assertEquals(listOf(CardNetwork.UnionPay), CardBrowser.networksIn(unionPay), "a card that names no network adds no chip")
+        assertTrue(CardBrowser.networksIn(CardBrowser.deals(listOf(offer("o_p", "m1", 5, card("UBL", 10))), NOW)).isEmpty(), "no chips at all when no deal names a network")
+    }
+
     // ---- level and network on a card discount
 
     @Test fun aCardLevelReadsAsNetworkThenLevelAndIsEmptyWhenNeitherIsSet() {

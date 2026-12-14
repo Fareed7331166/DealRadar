@@ -37,6 +37,7 @@ import com.dealradar.domain.logic.CardOffers
 import com.dealradar.domain.logic.CardSort
 import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.CardKind
+import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.CardTier
 import com.dealradar.presentation.CardOffersState
 import com.dealradar.presentation.CardOffersViewModel
@@ -119,6 +120,13 @@ private fun Filters(s: CardOffersState, vm: CardOffersViewModel) {
         }
         Text(tr("Card type"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
         Segmented(CardKind.entries, s.filter.kind, { cardKindLabel(it) }, vm::setKind)
+        if (s.networks.isNotEmpty()) {
+            Text(tr("Card network"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DrChip(tr("Any network"), s.filter.network == CardNetwork.Any, { vm.setNetwork(CardNetwork.Any) })
+                s.networks.forEach { n -> DrChip(n.label, s.filter.network == n, { vm.setNetwork(n) }) }
+            }
+        }
         if (s.tiers.isNotEmpty()) {
             Text(tr("Card level"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

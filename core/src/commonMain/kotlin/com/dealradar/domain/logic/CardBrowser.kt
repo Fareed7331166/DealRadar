@@ -64,6 +64,9 @@ object CardBrowser {
     fun banksIn(deals: List<CardDeal>): List<String> =
         deals.groupingBy { it.card.bank }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
 
+    /** The networks that appear in [deals] (not "any"), in the order they are declared, so the chips do not jump around. */
+    fun networksIn(deals: List<CardDeal>): List<CardNetwork> = deals.map { it.card.network }.filter { it != CardNetwork.Any }.distinct().sortedBy { it.ordinal }
+
     /** The levels that appear in [deals] (not "any"), lowest first. */
     fun tiersIn(deals: List<CardDeal>): List<CardTier> = deals.map { it.card.tier }.filter { it != CardTier.Any }.distinct().sortedBy { it.ordinal }
 }
