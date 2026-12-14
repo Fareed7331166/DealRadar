@@ -36,6 +36,7 @@ import com.dealradar.platform.AppClock
 import com.dealradar.platform.DevClock
 import com.dealradar.platform.TrustedClock
 import com.dealradar.platform.platformHttpEngine
+import com.dealradar.platform.platformSocialProviders
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -70,7 +71,7 @@ fun coreModule(): Module = module {
         }
     }
 
-    single { AuthRepository(get(), get(), get(), getOrNull<PhoneAuth>()) }
+    single { AuthRepository(get(), get(), get(), getOrNull<PhoneAuth>(), platformSocialProviders()) }
     single { CatalogRepository(get(), get(), get(), get()) }
     single { LocationRepository(get(), get()) }
     single { SavedRepository(get(), get()) }

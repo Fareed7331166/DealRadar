@@ -81,6 +81,8 @@ class AuthRepository(
     private val prefs: PrefsRepository,
     /** Set only against the real backend: signing out must also end the Firebase session on the device. */
     private val phoneAuth: com.dealradar.data.remote.PhoneAuth? = null,
+    /** What the demo build shows on this platform (Google on Android, Apple on iOS). Unused against the real backend. */
+    private val demoProviders: List<com.dealradar.data.remote.SocialProvider> = emptyList(),
 ) {
     val session: StateFlow<Session?> get() = holder.session
 
@@ -93,15 +95,32 @@ class AuthRepository(
         return s
     }
 
-    /** The other sign-in methods this build offers (Google, Apple); empty in the demo build, which has no Firebase. */
-    val socialProviders: List<com.dealradar.data.remote.SocialProvider> get() = phoneAuth?.socialProviders.orEmpty()
+    /**
+     * What this device can sign in with: the real backend's providers (Google on Android, Apple on iOS), or, in the demo build
+     * which has no Firebase, stand-ins for the same buttons that open a sample account. Empty means signing in is not possible.
+     */
+    val socialProviders: List<com.dealradar.data.remote.SocialProvider> get() = if (phoneAuth != null) phoneAuth.socialProviders else demoProviders
+
+    /** True when the buttons open a sample account instead of a Google or Apple one, so the screen can say so honestly. */
+    val isDemoSignIn: Boolean get() = phoneAuth == null && demoProviders.isNotEmpty()
 
     /** Signs in with Google or Apple. Null when the person closed the sheet: nothing changed and there is nothing to report. */
     suspend fun signInWith(provider: com.dealradar.data.remote.SocialProvider): Session? {
+        if (isDemoSignIn) return demoSignIn(provider)
         val r = api.signInWithProvider(provider) ?: return null
         holder.set(r.session)
         prefs.update { it.copy(phone = null, email = r.account.email?.trim()?.takeIf { e -> e.isNotEmpty() }) }
         return r.session
+    }
+
+    /** Demo build only: no Google or Apple account is involved. The in-app server signs a fixed sample shopper in. */
+    private suspend fun demoSignIn(provider: com.dealradar.data.remote.SocialProvider): Session? {
+        if (provider !in demoProviders) return null
+        api.requestOtp(com.dealradar.data.remote.MockBackend.DEMO_SHOPPER_PHONE)
+        val s = api.verifyOtp(com.dealradar.data.remote.MockBackend.DEMO_SHOPPER_PHONE, com.dealradar.data.remote.MockBackend.DEMO_OTP)
+        holder.set(s)
+        prefs.update { it.copy(phone = null, email = com.dealradar.data.remote.MockBackend.DEMO_SHOPPER_EMAIL) }
+        return s
     }
 
     fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null, email = null) } }

@@ -25,9 +25,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 
-const val NEW_OWNER = "+923007770001"
+const val NEW_OWNER = "chai.owner@example.com"
+const val BOSS_EMAIL = "boss@example.com"
 
-fun newMerchant(name: String = "Chai Wala", owner: String = "0300 7770001", contact: String? = "042 3578 1234") = MerchantInput(
+fun newMerchant(name: String = "Chai Wala", owner: String = "Chai.Owner@Example.com", contact: String? = "042 3578 1234") = MerchantInput(
     name, Category.Cafe, "Tea and parathas", contact, owner, false, BranchInput("Gulberg", "Gulberg", "Main Boulevard, Gulberg III", 31.5204, 74.3587),
 )
 
@@ -42,11 +43,11 @@ fun newProduct(name: String = "Galaxy S24") = ProductInput(
 class CatalogAdminServerTests {
 
     @Test fun onlyAnAdminCanAddAndTheNewOwnerIsAMerchantTheMomentItExists() = testApplication {
-        val h = Harness().also { it.start() }
+        val h = Harness(adminEmails = setOf(BOSS_EMAIL)).also { it.start() }
         application { dealRadarModule(h.deps) }
         val admin = client.api(ADMIN)
 
-        // before: the number is just a shopper (and that answer is now cached for a minute)
+        // before: the email is just a shopper (and that answer is now cached for a minute)
         assertEquals("consumer", client.api(NEW_OWNER).createSession().role)
 
         for ((who, status) in listOf(null to 401, SHOPPER to 403, MERCHANT to 403)) {
@@ -73,27 +74,27 @@ class CatalogAdminServerTests {
         admin.adminReview(draft.id, ReviewDecision.Approve, "")
         assertTrue(client.api(null).allLiveOffers().any { it.id == draft.id })
         assertEquals(1, admin.adminMerchants().single { it.merchant.id == made.merchant.id }.liveOffers)
-        // the admin's own number can't become someone's merchant sign-in
-        assertEquals(409, assertFailsWith<ApiException.Http> { admin.adminCreateMerchant(newMerchant("Other", owner = ADMIN)) }.status)
+        // an admin's own email can't become someone's merchant sign-in
+        assertEquals(409, assertFailsWith<ApiException.Http> { admin.adminCreateMerchant(newMerchant("Other", owner = BOSS_EMAIL)) }.status)
         h.stop()
     }
 
-    @Test fun theOperatorsAdminNumbersAreReservedSoNoMerchantCanBeGivenOne() {
-        val c = ServerConfig(projectId = "p", adminPhones = setOf("+923009998877", "+923009998866")).engineConfig()
-        assertEquals(setOf("923009998877", "923009998866"), c.reservedOwnerPhones)
+    @Test fun theOperatorsAdminEmailsAreReservedSoNoMerchantCanBeGivenOne() {
+        val c = ServerConfig(projectId = "p", adminEmails = setOf("ops@example.com", "boss@example.com")).engineConfig()
+        assertEquals(setOf("ops@example.com", "boss@example.com"), c.reservedOwnerEmails)
         assertFalse(c.selfServeTopUp, "still the production rules")
-        assertEquals(emptySet(), ServerConfig(projectId = "p").engineConfig().reservedOwnerPhones)
+        assertEquals(emptySet(), ServerConfig(projectId = "p").engineConfig().reservedOwnerEmails)
     }
 
-    @Test fun signInNumbersAreOnlyEverShownToAdmins() = testApplication {
+    @Test fun signInEmailsAreOnlyEverShownToAdmins() = testApplication {
         val h = Harness().also { it.start() }
         application { dealRadarModule(h.deps) }
         client.api(ADMIN).adminCreateMerchant(newMerchant())
         for (path in listOf("/v1/directory?city=lahore", "/v1/feed?city=lahore", "/v1/compare/p_none")) {
-            assertFalse(client.get(path).bodyAsText().contains("7770001"), path)
+            assertFalse(client.get(path).bodyAsText().contains("chai.owner"), path)
         }
         assertTrue(client.get("/v1/directory?city=lahore").bodyAsText().contains("042 3578 1234"), "the public contact number is public")
-        assertTrue(client.api(ADMIN).adminMerchants().any { it.ownerPhones == listOf(NEW_OWNER) })
+        assertTrue(client.api(ADMIN).adminMerchants().any { it.ownerEmails == listOf(NEW_OWNER) })
         h.stop()
     }
 
@@ -149,14 +150,17 @@ class CatalogAdminServerTests {
         assertEquals("merchant", client.api(NEW_OWNER).createSession().role)
 
         // the old number was just looked up (and cached by the server for a minute): the change must still take effect immediately
-        val moved = admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, "0300 7770002", true))
-        assertEquals(listOf("+923007770002"), moved.ownerPhones)
+        val moved = admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, "New.Owner@Example.com", true))
+        assertEquals(listOf("new.owner@example.com"), moved.ownerEmails)
         assertEquals("consumer", client.api(NEW_OWNER).createSession().role)
-        assertEquals(made.merchant.id, client.api("+923007770002").createSession().merchantId)
-        assertEquals(409, assertFailsWith<ApiException.Http> { admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, MERCHANT, true)) }.status, "someone else's number")
+        assertEquals(made.merchant.id, client.api("new.owner@example.com").createSession().merchantId)
+        // an email that already signs in for another merchant can't be taken, and a phone number is no longer a valid owner at all
+        admin.adminCreateMerchant(newMerchant("Other Cafe", owner = "Other.Owner@Example.com"))
+        assertEquals(409, assertFailsWith<ApiException.Http> { admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, "other.owner@example.com", true)) }.status, "someone else's sign-in")
+        assertEquals(422, assertFailsWith<ApiException.Http> { admin.adminUpdateMerchant(made.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "", null, MERCHANT, true)) }.status, "a phone number is not an email")
 
         // a suspended merchant still signs in, but can't put an offer in front of shoppers
-        val owner = client.api("+923007770002"); val now = Clock.System.now()
+        val owner = client.api("new.owner@example.com"); val now = Clock.System.now()
         val draft = owner.saveDraft(OfferDraftInput(
             title = "Free paratha with any chai", category = Category.Cafe, kind = DiscountKind.Free, freeItem = "Paratha", conditions = listOf("Dine-in only"),
             steps = listOf("Show your code"), startsAt = now, expiresAt = now + 10.days, branchIds = listOf(made.branches.single().id),
@@ -175,7 +179,7 @@ class CatalogAdminServerTests {
         val first = Harness(store).also { it.start() }
         application { dealRadarModule(first.deps) }
         val admin = client.api(ADMIN)
-        val keep = admin.adminCreateMerchant(newMerchant("Keeper")); val gone = admin.adminCreateMerchant(newMerchant("Goner", owner = "0300 7770003"))
+        val keep = admin.adminCreateMerchant(newMerchant("Keeper")); val gone = admin.adminCreateMerchant(newMerchant("Goner", owner = "Gone.Owner@Example.com"))
         val dha = admin.adminAddBranch(keep.merchant.id, BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081))
         admin.adminSuspendMerchant(keep.merchant.id, true)
         admin.adminDeleteMerchant(gone.merchant.id)
@@ -186,7 +190,7 @@ class CatalogAdminServerTests {
         ))))
         admin.adminDeleteProduct(q.product.id)
         // saved before each reply: deleted things are gone from the store, edited things changed in it
-        assertTrue(store.docs.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && store.docs.keys.none { it.startsWith("merchantOwners/") && "7770003" in it })
+        assertTrue(store.docs.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && store.docs.keys.none { it.startsWith("merchantOwners/") && "gone.owner" in it })
         assertTrue(store.docs.keys.any { it.startsWith("branches/") && it.contains(dha.branches.first { b -> b.name == "DHA" }.id) })
         assertTrue(store.docs.getValue("merchants/${keep.merchant.id}").contains("\"suspended\":true"))
         first.stop()
@@ -199,7 +203,7 @@ class CatalogAdminServerTests {
         val cmp = second.persistent.read { e -> e.compare(p.product.id, null) }
         assertEquals(1, cmp.prices.size); assertEquals(2, cmp.history.size, "the first price and the cheaper one")
         assertEquals(Principal.Role.Merchant, second.users.lookup(NEW_OWNER).role, "the kept merchant's owner still signs in")
-        assertEquals(Principal.Role.Consumer, second.users.lookup("+923007770003").role, "the deleted merchant's number is a shopper again")
+        assertEquals(Principal.Role.Consumer, second.users.lookup("gone.owner@example.com").role, "the deleted merchant's email is a shopper again")
         second.stop()
     }
 
@@ -216,7 +220,7 @@ class CatalogAdminServerTests {
             val e = assertFailsWith<ApiException.Http> { f() }
             assertEquals(503, e.status); assertEquals("storage_unavailable", e.error.code)
         }
-        failing { admin.adminUpdateMerchant(m.merchant.id, MerchantUpdate("Renamed", Category.Cafe, "", null, "0300 7770009", false)) }
+        failing { admin.adminUpdateMerchant(m.merchant.id, MerchantUpdate("Renamed", Category.Cafe, "", null, "Other.Owner@Example.com", false)) }
         failing { admin.adminSuspendMerchant(m.merchant.id, true) }
         failing { admin.adminAddBranch(m.merchant.id, BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081)) }
         failing { admin.adminDeleteMerchant(m.merchant.id) }

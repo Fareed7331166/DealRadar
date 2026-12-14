@@ -98,14 +98,14 @@ class AccountDeletionServerTests {
 
         val erased = client.api(NEW_OWNER).deleteMyAccount()
         assertEquals(made.merchant.name, erased.merchantSuspended)
-        assertEquals("consumer", client.api(NEW_OWNER).createSession().role, "the number is no longer a merchant sign-in, with no waiting for a cache")
-        assertFalse(store.mentions("3007770001"), "the owner's number is gone from the database")
+        assertEquals("consumer", client.api(NEW_OWNER).createSession().role, "the email is no longer a merchant sign-in, with no waiting for a cache")
+        assertFalse(store.mentions("chai.owner"), "the owner's email is gone from the database")
         assertTrue(store.docs.keys.none { it.startsWith("merchantOwners/") })
         first.stop()
 
         val second = Harness(store, seed = false).also { it.start() }
         val view = second.persistent.read { e -> e.adminMerchants(com.dealradar.data.remote.Principal(com.dealradar.data.remote.Principal.Role.Admin, ADMIN)).single { it.merchant.id == made.merchant.id } }
-        assertTrue(view.merchant.suspended, "after a restart it is still suspended"); assertEquals(emptyList(), view.ownerPhones)
+        assertTrue(view.merchant.suspended, "after a restart it is still suspended"); assertEquals(emptyList(), view.ownerEmails)
         second.stop()
     }
 }

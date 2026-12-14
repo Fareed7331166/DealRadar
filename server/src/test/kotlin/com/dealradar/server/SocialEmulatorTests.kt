@@ -24,17 +24,7 @@ import kotlin.test.assertTrue
 class SocialEmulatorTests {
     @BeforeTest fun clean() { if (Emulators.available) Emulators.reset() }
 
-    /** What the emulator does for "Continue with Google/Apple": it takes a made-up provider token (plain JSON) and returns a Firebase ID token. */
-    private fun signInWithIdp(providerId: String, sub: String, email: String, emailVerified: Boolean): String {
-        val providerToken = """{"sub":"$sub","email":"$email","email_verified":$emailVerified}"""
-        val postBody = "id_token=" + URLEncoder.encode(providerToken, Charsets.UTF_8) + "&providerId=" + providerId
-        val r = Emulators.send(
-            "POST", "http://${Emulators.authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=fake",
-            """{"postBody":"$postBody","requestUri":"http://localhost","returnIdpCredential":true,"returnSecureToken":true}""",
-        )
-        assertEquals(200, r.statusCode(), r.body())
-        return Json.parseToJsonElement(r.body()).jsonObject["idToken"]!!.jsonPrimitive.content
-    }
+    private fun signInWithIdp(providerId: String, sub: String, email: String, emailVerified: Boolean) = Emulators.signInWithIdp(providerId, sub, email, emailVerified)
 
     @Test fun aRealFirebaseTokenFromGoogleOrAppleNamesTheAccountByItsVerifiedEmail() = runBlocking {
         Emulators.require()

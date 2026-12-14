@@ -227,12 +227,12 @@ class EmulatorTests {
         testApplication {
             val first = Harness(FirestoreDocStore(db)).also { it.start() }
             application { dealRadarModule(first.deps) }
-            made = client.api(ADMIN).adminCreateMerchant(newMerchant("Emulator Cafe", owner = "0300 5550177"))
+            made = client.api(ADMIN).adminCreateMerchant(newMerchant("Emulator Cafe", owner = "Emu.Owner@Example.com"))
             product = client.api(ADMIN).adminCreateProduct(newProduct("Emulator Phone"))
             first.stop()
         }
 
-        // 2nd server (a restart, nothing seeded): reads them back from Firestore, and the owner signs in with a one-time code Firebase issued
+        // 2nd server (a restart, nothing seeded): reads them back from Firestore, and the owner signs in with a Google token the Firebase emulator issued
         testApplication {
             // the documents are really in Firestore, including the owner mapping that grants the merchant role
             val stored = FirestoreDocStore(db).loadAll()
@@ -248,10 +248,9 @@ class EmulatorTests {
                 ownerOf = { phone -> second.persistent.read { e -> e.merchantOwnedBy(phone) } },
             )
             application { dealRadarModule(ServerDeps(second.persistent, second.verifier, users)) }
-            val owner = EmulatorPhoneAuth()
-            val api = LiveDealRadarApi(KtorDealRadarApi(client, token = { owner.idToken() }), owner)
-            api.requestOtp("+923005550177")
-            val session = api.verifyOtp("+923005550177", owner.smsCodeFor("+923005550177"))
+            // the owner signs in with Google (the emulator stands in for Google's sheet) using the email the admin typed, in any case
+            val api = KtorDealRadarApi(client, token = { Emulators.signInWithIdp("google.com", "g-emu-owner", "emu.owner@example.com", true) })
+            val session = api.createSession()
             assertEquals("merchant", session.role); assertEquals(made.merchant.id, session.merchantId)
             assertEquals(403, assertFailsWith<ApiException.Http> { api.adminMerchants() }.status, "owning a merchant doesn't make anyone an admin")
             second.stop()
@@ -264,8 +263,8 @@ class EmulatorTests {
         val first = Harness(FirestoreDocStore(db)).also { it.start() }
         application { dealRadarModule(first.deps) }
         val admin = client.api(ADMIN)
-        val keep = admin.adminCreateMerchant(newMerchant("Emulator Keep", owner = "0300 5550188"))
-        val gone = admin.adminCreateMerchant(newMerchant("Emulator Gone", owner = "0300 5550189"))
+        val keep = admin.adminCreateMerchant(newMerchant("Emulator Keep", owner = "emu.keep@example.com"))
+        val gone = admin.adminCreateMerchant(newMerchant("Emulator Gone", owner = "emu.gone@example.com"))
         val extra = admin.adminAddBranch(keep.merchant.id, com.dealradar.domain.model.BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081))
         val p = admin.adminCreateProduct(newProduct("Emulator Phone")); val q = admin.adminCreateProduct(newProduct("Emulator Tablet"))
         admin.adminUpdateMerchant(keep.merchant.id, com.dealradar.domain.model.MerchantUpdate("Emulator Kept", com.dealradar.domain.model.Category.Cafe, "", null, "", true))
@@ -277,7 +276,7 @@ class EmulatorTests {
 
         // what Firestore holds is exactly what the engine says, with the deleted documents really gone
         val stored = FirestoreDocStore(db).loadAll()
-        assertTrue(stored.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && stored.keys.none { it.startsWith("merchantOwners/") && "5550189" in it })
+        assertTrue(stored.keys.none { it.contains(gone.merchant.id) || it.contains(q.product.id) } && stored.keys.none { it.startsWith("merchantOwners/") && "emu.gone" in it })
         assertTrue(stored.getValue("merchants/${keep.merchant.id}").contains("Emulator Kept") && stored.getValue("merchants/${keep.merchant.id}").contains("\"suspended\":true"))
 
         val second = Harness(FirestoreDocStore(db), seed = false).also { it.start() }

@@ -36,11 +36,11 @@ Running the real backend on your machine (emulators in one terminal, the server 
 ```bash
 firebase emulators:start --only auth,firestore --project demo-dealradar
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-dealradar \
-  ADMIN_PHONES=+923009990000 SEED_DEMO_DATA=true PORT=8081 ./gradlew :server:run
+  ADMIN_EMAILS=you@example.com SEED_DEMO_DATA=true PORT=8081 ./gradlew :server:run
 ./gradlew :androidApp:installDebug -Pdealradar.backendUrl=https://YOUR_PROJECT_ID.web.app   # needs androidApp/google-services.json
 ```
 
-The demo build has **no admin account**, so this is also how you try the admin screens: put your own number (`+92...`, no spaces) in `ADMIN_PHONES` instead of `+923009990000` and sign in with it against that server. To sign in with Google or Apple instead, put your email in `ADMIN_EMAILS` (the Auth emulator accepts a fake Google sign-in; a real project needs the set-up in [BACKEND.md](BACKEND.md) "Google and Apple sign-in"). Against a real Firestore, `./gradlew :server:run --args="set-admin 03001234567"` (or `set-admin you@example.com`) makes an account an admin (see [BACKEND.md](BACKEND.md) "Making yourself an admin").
+The demo build has **no admin account**, so this is also how you try the admin screens: put your own Google or Apple email in `ADMIN_EMAILS` instead of `you@example.com` and sign in with it against that server (the Auth emulator accepts a fake Google sign-in; a real project needs the set-up in [BACKEND.md](BACKEND.md) "Google and Apple sign-in"). A phone number in `ADMIN_PHONES` still works for an account made by phone in an earlier version. Against a real Firestore, `./gradlew :server:run --args="set-admin 03001234567"` (or `set-admin you@example.com`) makes an account an admin (see [BACKEND.md](BACKEND.md) "Making yourself an admin").
 
 `./gradlew :server:run --args=seed-demo` puts the 60-product sample catalogue into an **empty** Firestore (the emulator, or your project with `GOOGLE_APPLICATION_CREDENTIALS` set) and exits; see [BACKEND.md](BACKEND.md) ("Putting data in"). `./gradlew :server:run --args=seed-demo-ads` then adds eight made-up sponsored campaigns (and made-up wallet money) to a database that already holds the catalogue, so merchants' ads show on your own server; it refuses if ads or wallet entries already exist (staging only).
 

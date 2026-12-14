@@ -59,7 +59,7 @@ class Harness(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** The rules come from the same place Main.kt gets them, so the admin number is reserved exactly as on a real server. */
-    val engine = BackendEngine({ Clock.System.now() }, SeedData.empty(), ServerConfig(projectId = "test", adminPhones = setOf(ADMIN)).engineConfig(), ::randomId, secure.asKotlinRandom())
+    val engine = BackendEngine({ Clock.System.now() }, SeedData.empty(), ServerConfig(projectId = "test", adminPhones = setOf(ADMIN), adminEmails = adminEmails).engineConfig(), ::randomId, secure.asKotlinRandom())
     val persistent = PersistentEngine(engine, store, flushMs)
     val users = ResolvedUsers(
         StaticUserDirectory(mapOf(MERCHANT to UserRecord(Principal.Role.Merchant, "m_karahi")) + extraMerchants.mapValues { (_, id) -> UserRecord(Principal.Role.Merchant, id) }), setOf(ADMIN) + adminEmails,
@@ -74,7 +74,8 @@ class Harness(
     suspend fun stop() { persistent.stop(); scope.cancel() }
 }
 
-fun HttpClient.api(phone: String?) = KtorDealRadarApi(this, token = { phone?.let { "tok:$it" } })
+/** A caller signed in as [account]: a phone number (a phone sign-in) or an email address (a Google sign-in whose email Google verified). */
+fun HttpClient.api(account: String?) = KtorDealRadarApi(this, token = { account?.let { if ('@' in it) "google:$it" else "tok:$it" } })
 
 /** A caller whose token is exactly [token] (see [FakeVerifier] for the kinds). */
 fun HttpClient.apiWithToken(token: String?) = KtorDealRadarApi(this, token = { token })

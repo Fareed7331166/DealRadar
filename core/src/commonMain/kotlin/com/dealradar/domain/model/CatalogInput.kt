@@ -22,8 +22,8 @@ data class MerchantInput(
     val tagline: String = "",
     /** A number shoppers may call. Shown publicly. Optional. */
     val contactPhone: String? = null,
-    /** The mobile number that signs in as this merchant (SMS code). Never shown publicly. */
-    val ownerPhone: String,
+    /** The email of the Google or Apple account that signs in as this merchant. Never shown publicly. */
+    val ownerEmail: String,
     /** The "Verified" badge. Only set it for a business the team has actually checked. */
     val verified: Boolean = false,
     /** Every merchant starts with one branch: offers must say where they are valid. */
@@ -73,16 +73,16 @@ data class MerchantUpdate(
     val tagline: String = "",
     val contactPhone: String? = null,
     /** The number that signs in as this merchant. Empty keeps the sign-in as it is; a different number replaces the old one(s). */
-    val ownerPhone: String = "",
+    val ownerEmail: String = "",
     val verified: Boolean = false,
 )
 
-/** A merchant as the admin list shows it. [ownerPhones] are private: they only ever go to an admin. */
+/** A merchant as the admin list shows it. [ownerEmails] are private: they only ever go to an admin. */
 @Serializable
 data class AdminMerchant(
     val merchant: Merchant,
     val branches: List<Branch>,
-    val ownerPhones: List<String>,
+    val ownerEmails: List<String>,
     val offers: Int,
     val liveOffers: Int,
 )

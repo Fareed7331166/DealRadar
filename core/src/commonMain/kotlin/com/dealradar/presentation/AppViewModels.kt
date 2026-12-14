@@ -154,61 +154,22 @@ class OnboardingViewModel(
 }
 
 // ------------------------------------------------------------------------------------------------------------------
-// Sign in (phone + OTP)
+// Sign in (Google on Android and the web, Apple on iOS: there is no phone number and no code to type)
 // ------------------------------------------------------------------------------------------------------------------
 
-enum class AuthStep { Phone, Code }
-
 data class AuthState(
-    val step: AuthStep = AuthStep.Phone,
-    val phone: String = "",
-    val code: String = "",
     val busy: Boolean = false,
     val error: String? = null,
-    val resendIn: Int = 0,
     val done: Session? = null,
-    /** Google / Apple, when this build offers them (a real backend on a platform that supports them). */
+    /** What this device can sign in with: Google on Android, Apple on iOS. Empty means signing in is not possible here. */
     val socialProviders: List<SocialProvider> = emptyList(),
-) {
-    val phoneValid get() = AuthViewModel.normalizePhone(phone) != null
-    val codeValid get() = code.length == 6
-}
+)
 
 class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : ViewModel(scope) {
     private val _state = MutableStateFlow(AuthState(socialProviders = auth.socialProviders))
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
-    fun onPhone(v: String) = _state.update { it.copy(phone = v.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16), error = null) }
-    fun onCode(v: String) = _state.update { it.copy(code = v.filter(Char::isDigit).take(6), error = null) }
-
-    fun sendCode() {
-        val phone = AuthViewModel.normalizePhone(_state.value.phone) ?: return _state.update { it.copy(error = "Enter a valid Pakistani mobile number, e.g. 0300 1234567.") }
-        scope.launch {
-            _state.update { it.copy(busy = true, error = null) }
-            try {
-                auth.requestOtp(phone)
-                _state.update { it.copy(busy = false, step = AuthStep.Code, code = "", resendIn = 30) }
-                while (_state.value.resendIn > 0) { delay(1000); _state.update { it.copy(resendIn = it.resendIn - 1) } }
-            } catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
-        }
-    }
-
-    fun verify() {
-        val s = _state.value
-        val phone = AuthViewModel.normalizePhone(s.phone) ?: return
-        if (!s.codeValid) return
-        scope.launch {
-            _state.update { it.copy(busy = true, error = null) }
-            try {
-                val session = auth.verify(phone, s.code)
-                _state.update { it.copy(busy = false, done = session) }
-            } catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
-        }
-    }
-
-    fun editPhone() = _state.update { it.copy(step = AuthStep.Phone, code = "", error = null) }
-
-    /** Google or Apple: the provider's own sheet, no code to type. Closing the sheet is not an error. */
+    /** The provider's own sheet, nothing to type. Closing the sheet is not an error. */
     fun signInWith(provider: SocialProvider) {
         if (_state.value.busy) return
         scope.launch {
@@ -218,11 +179,6 @@ class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : V
                 _state.update { it.copy(busy = false, done = session ?: it.done) }
             } catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
         }
-    }
-
-    companion object {
-        /** "0300 1234567", "+92 300 1234567", "923001234567" -> "+923001234567"; null if not a PK mobile number. */
-        fun normalizePhone(raw: String): String? = com.dealradar.domain.logic.PhoneNumbers.normalizePk(raw)
     }
 }
 

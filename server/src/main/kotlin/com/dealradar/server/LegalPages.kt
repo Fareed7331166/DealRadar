@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Who runs the service and how to reach it (shown on the privacy policy), plus what the web "delete my account" page needs to
- * confirm a phone number. All of it comes from the environment (see docs/BACKEND.md); none of it is secret: the Firebase web API key
+ * confirm a Google account. All of it comes from the environment (see docs/BACKEND.md); none of it is secret: the Firebase web API key
  * identifies the project to the browser and is public by design.
  */
 data class SiteConfig(

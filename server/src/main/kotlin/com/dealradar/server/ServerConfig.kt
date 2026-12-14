@@ -21,9 +21,8 @@ data class ServerConfig(
     /** Every account that is always an admin: phone numbers and email addresses together. */
     val adminAccounts: Set<String> get() = adminPhones + adminEmails
 
-    /** The rules the engine runs with: production settings, and the admin numbers can't be handed to a new merchant as its sign-in. */
-    fun engineConfig(): EngineConfig =
-        EngineConfig.Production.copy(reservedOwnerPhones = adminPhones.map { p -> p.filter { it.isDigit() } }.toSet())
+    /** The rules the engine runs with: production settings, and the admin emails can't be handed to a new merchant as its sign-in. */
+    fun engineConfig(): EngineConfig = EngineConfig.Production.copy(reservedOwnerEmails = adminEmails)
 
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig {

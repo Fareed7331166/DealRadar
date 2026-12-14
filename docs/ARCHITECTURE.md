@@ -120,8 +120,8 @@ AdminMerchantsViewModel / AdminProductsViewModel / AdminMerchantFormViewModel / 
 AdminMerchantsScreen, AdminNewMerchantScreen, AdminMerchantDetailScreen, AdminProductsScreen, AdminNewProductScreen, AdminEditProductScreen, AdminAuditScreen   shared/.../ui/screens/CatalogAdminScreens.kt
 ```
 
-A merchant's sign-in phone is kept in the engine's private `owners` map (stored as the `merchantOwners` collection). The host asks the engine
-(`merchantOwnedBy`) when it decides a phone's role, so the merchant can sign in the moment the admin saves. Roles resolve admin number first, then the `users/{phone}`
+A merchant's sign-in (the owner's Google or Apple email, normalised by `Emails.normalize`; an older owner recorded by phone still resolves) is kept in the engine's private `owners` map (stored as the `merchantOwners` collection). The host asks the engine
+(`merchantOwnedBy`) when it decides an account's role, so the merchant can sign in the moment the admin saves. Roles resolve admin account first, then the `users/{account}`
 document, then this map; owner numbers are returned only by the admin endpoints.
 
 Two more things live in the engine because they must be saved with the data they describe. **The activity log** (`AuditEntry`, `Audit.kt`; `BackendEngine.record`) is a list kept newest first, capped at 5,000, written
@@ -214,22 +214,22 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 - AdMob: the Android and iOS banner code is uncompiled; no EEA/UK consent flow (Google's UMP), no iOS App Tracking Transparency prompt, no SKAdNetwork list; it uses Google's "legacy" Android SDK; fixed-size banners only ([MONETIZATION.md](MONETIZATION.md) section 8).
 - Ads: no authenticated event delivery on the server either (the client-supplied `deviceId` is trusted; add App Check) and no invalid-traffic
   detection beyond per-device caps; see [MONETIZATION.md](MONETIZATION.md) §7.
-- UI never executed; Android/iOS never built, including their Firebase phone-sign-in code (see README).
+- UI never executed; Android/iOS never built, including their Google and Apple sign-in code (see README).
 
 ## 11. The real backend (`:server`)
 
 `:server` is a JVM-only module (Ktor + Netty) that hosts the same `ApiRouter` and `BackendEngine` as the demo, so the contract and the rules are shared, not copied. It adds three things:
 
-- **Identity.** `FirebaseTokenVerifier` checks each Bearer token with the Firebase Admin SDK; `AccountKeys` turns the token into the account key (the phone number, or the lower-case email only for a verified `google.com` / `apple.com` sign-in); `UserDirectory` (Firestore `users/{account}` plus the `ADMIN_PHONES` and `ADMIN_EMAILS` variables, cached for a minute, then the owner phones admins attached to merchants, looked up fresh each time)
-  turns the verified phone number into a role. An invalid token, or one without a phone number, is anonymous. On the device, the platform's Firebase SDK sends and checks the SMS code behind the
-  common `PhoneAuth` interface (`sendCode`, `confirmCode`, `idToken`, `signOut`, and `socialProviders` / `signInWith` for Google on Android and Apple on iOS; Firebase holds the session either way, so `idToken` serves every sign-in method; the demo build has no `PhoneAuth` and offers no social buttons); `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in.
+- **Identity.** `FirebaseTokenVerifier` checks each Bearer token with the Firebase Admin SDK; `AccountKeys` turns the token into the account key (the phone number, or the lower-case email only for a verified `google.com` / `apple.com` sign-in); `UserDirectory` (Firestore `users/{account}` plus the `ADMIN_PHONES` and `ADMIN_EMAILS` variables, cached for a minute, then the owner emails admins attached to merchants, looked up fresh each time)
+  turns the verified account into a role. An invalid token, or one with neither a phone number nor a verified Google or Apple email, is anonymous. On the device, the platform's Firebase SDK signs the person in behind the
+  common `PhoneAuth` interface (`socialProviders` / `signInWith` for Google on Android and Apple on iOS, plus `idToken` and `signOut`; its older `sendCode` / `confirmCode` are no longer called by any screen). The sign-in screen shows one button per provider and no phone box. `platformSocialProviders()` says which providers a platform offers (Android Google, iOS Apple, desktop both) and `AuthRepository` uses it when the build has no `PhoneAuth`: the demo build's buttons open one clearly-labelled sample shopper instead of a real account; `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in.
 - **Persistence.** `PersistentEngine` is a single-writer, write-through wrapper. The engine's state lives in memory behind one mutex; `EngineSnapshot` splits it into one document per entity
   (`{json, updatedAt}` at `collection/id`). A change to money, accounts, offers or codes is written to the database in one atomic batch (at most 450 writes) **before** the reply; if the write fails,
   memory rolls back to the last committed documents and the caller gets 503. Ad events and reports are flushed in the background every 2 seconds and on shutdown. Each start loads every document.
   `DocStore` is the seam: `FirestoreDocStore` in production, `InMemoryDocStore` in tests.
 - **Public pages.** `LegalPages` serves `/privacy` and `/delete-account` (plus the script `/assets/delete-account.js`) from plain HTML in `server/src/main/resources/web`, filled in from environment variables
   (`SiteConfig`: who runs the service, a contact address, the Firebase web API key). Values are HTML-escaped, a template with a missing value is an error, and the Firebase configuration sits in a JSON block with `<`
-  escaped. The delete page runs Firebase's own phone sign-in, or a Google pop-up, in the browser (compat SDK from `gstatic.com`, pinned), then calls `DELETE /v1/me` with the ID token: it adds no new server rule. Hosting rewrites the three paths to Cloud Run
+  escaped. The delete page runs a Google pop-up in the browser (compat SDK from `gstatic.com`, pinned), then calls `DELETE /v1/me` with the ID token: it adds no new server rule. Hosting rewrites the three paths to Cloud Run
   (`firebase.json`); the pages are cacheable and never framed. The app learns the site's address from `BackendConfig` (`LegalLinks`) and shows **Me → Privacy policy** only against a real backend.
 - **Production rules.** `EngineConfig.Production` turns off self-serve top-ups, demo campaigns and anonymous reports, and the demo endpoints are not routed.
 

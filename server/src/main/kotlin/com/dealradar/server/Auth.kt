@@ -18,10 +18,8 @@ object AccountKeys {
     /** The only Firebase sign-in providers whose email address is trusted as an identity (see [of]). */
     val EMAIL_PROVIDERS = setOf("google.com", "apple.com")
 
-    private val EMAIL = Regex("^[^\\s@/]{1,64}@[^\\s@/]{1,190}\\.[^\\s@/]{2,63}$")
-
     /** A normalised email address, or null when it doesn't look like one. */
-    fun email(raw: String?): String? = raw?.trim()?.lowercase()?.takeIf { it.length <= 254 && EMAIL.matches(it) }
+    fun email(raw: String?): String? = com.dealradar.domain.logic.Emails.normalize(raw)
 
     fun isEmail(key: String) = '@' in key
 

@@ -8,6 +8,7 @@ import com.dealradar.domain.logic.SearchDoc
 import com.dealradar.domain.logic.SearchEngine
 import com.dealradar.domain.logic.SearchPage
 import com.dealradar.domain.logic.SearchRequest
+import com.dealradar.domain.logic.Emails
 import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.AdCampaign
 import com.dealradar.domain.model.AccountErasure
@@ -72,9 +73,8 @@ data class Principal(val role: Role, val phone: String? = null, val merchantId: 
  *   money enters the wallet only when an admin records a payment that was actually received ([BackendEngine.adminCredit]).
  * @param seedDemoCampaigns create four funded demo boosts (with made-up wallet money) at start.
  * @param reportsNeedSignIn anonymous callers can't report an offer.
- * @param reservedOwnerPhones phone numbers (digits only, with the country code) that already mean something else, such as the
- *   operator's own admin numbers. An admin can't make one of them a new merchant's sign-in: the admin role would win and the
- *   merchant could never sign in.
+ * @param reservedOwnerEmails email addresses (lower case) that already mean something else, such as the operator's own admin emails. An admin
+ *   can't make one of them a new merchant's sign-in: the admin role would win and the merchant could never sign in.
  * @param demoAdminPhones phone numbers (digits only, with the country code) that the demo sign-in ([BackendEngine.verifyOtp], fixed code)
  *   signs in as an admin. **None by default: the app's demo has no admin account**, so nobody can become an admin by signing in to it.
  *   Only tests turn one on, to exercise the admin rules. A real deployment signs in through Firebase, never through this path.
@@ -84,7 +84,7 @@ data class EngineConfig(
     val seedDemoCampaigns: Boolean = true,
     /** Reports can hide an offer (see FLAG_SUSPEND_THRESHOLD), so on a real server only signed-in phones may file them. */
     val reportsNeedSignIn: Boolean = false,
-    val reservedOwnerPhones: Set<String> = emptySet(),
+    val reservedOwnerEmails: Set<String> = emptySet(),
     val demoAdminPhones: Set<String> = emptySet(),
 ) {
     companion object {
@@ -125,7 +125,7 @@ class BackendEngine(
     private var tickCount = 0
     private val ads = AdServer(clock, s, ::nextId, config)
     private val catalog = CatalogAdmin(
-        s, owners, ::now, ::nextId, reservedPhones = setOf(DEMO_MERCHANT_DIGITS) + config.demoAdminPhones + config.reservedOwnerPhones,
+        s, owners, ::now, ::nextId, reserved = config.reservedOwnerEmails,
         historyOf = { merchantId, offerIds -> when {
             redemptions.values.any { it.offerId in offerIds } -> "customers have already claimed codes for its offers"
             ads.hasHistory(merchantId) -> "it has ad balance or boost history"
@@ -192,8 +192,12 @@ class BackendEngine(
         }
     }
 
-    /** The merchant this phone signs in as (because an admin created that merchant for it), or null. Hosts use it to decide someone's role. */
-    fun merchantOwnedBy(phone: String): String? = owners[PhoneNumbers.normalizePk(phone) ?: phone]
+    /**
+     * The merchant this account signs in as (because an admin created that merchant for it), or null. Hosts use it to decide someone's role.
+     * An account is the lower-case email of a Google or Apple sign-in; a phone number (+92 form) still resolves too, for merchants that
+     * were set up under one before sign-in moved to Google and Apple.
+     */
+    fun merchantOwnedBy(account: String): String? = owners[Emails.normalize(account) ?: PhoneNumbers.normalizePk(account) ?: account]
 
     private fun token(role: Principal.Role, phone: String, merchantId: String?) = "${role.name}|$phone|${merchantId.orEmpty()}"
 
@@ -520,7 +524,7 @@ class BackendEngine(
         val numbersBefore = owners.filterValues { it == id }.keys
         return catalog.updateMerchant(id, input).also {
             val renamed = if (it.merchant.name != was) " (it was “$was”)" else ""
-            val signIn = if (owners.filterValues { v -> v == id }.keys != numbersBefore) " Changed its sign-in number." else ""
+            val signIn = if (owners.filterValues { v -> v == id }.keys != numbersBefore) " Changed its sign-in email." else ""
             record(p, "merchant.update", "merchant:$id", "Edited the merchant “${it.merchant.name}”$renamed.$signIn")
         }
     }
@@ -598,7 +602,7 @@ class BackendEngine(
      * Erases what the server holds about the caller: their unused and expired codes, the reports they made, and their link to any used code.
      * What stays is what is not about them: offers' report counts, the merchants' own records of codes that were used (no longer linked to
      * a person), money records, and the admin log (where a deleted team member shows as "former team member").
-     * A merchant owner's sign-in number is removed with the account; a merchant left with no sign-in number is suspended, so nothing stays
+     * A merchant owner's sign-in is removed with the account; a merchant left with no sign-in is suspended, so nothing stays
      * live with nobody able to manage it. An admin can give it a new owner and reinstate it. The host deletes the person's Firebase user.
      * Calling it again after it succeeded finds nothing and succeeds.
      */
@@ -624,7 +628,7 @@ class BackendEngine(
         if (merchantId != null && owners.values.none { it == merchantId } && s.merchants.any { it.id == merchantId }) {
             val m = catalog.suspend(merchantId)
             suspended = m.merchant.name
-            record(null, "merchant.suspend", "merchant:$merchantId", "Suspended the merchant “${m.merchant.name}”: its only sign-in number was removed because its owner deleted their account.")
+            record(null, "merchant.suspend", "merchant:$merchantId", "Suspended the merchant “${m.merchant.name}”: its only sign-in was removed because its owner deleted their account.")
         }
         for (i in audit.indices) if (mine(audit[i].actor)) audit[i] = audit[i].copy(actor = AuditEntry.FORMER_MEMBER)
         return AccountErasure(removed, unlinked, reports.size, suspended)
@@ -677,6 +681,9 @@ class BackendEngine(
         /** The one demo account: merchant "Karahi Junction". There is no demo admin (see [EngineConfig.demoAdminPhones]). */
         const val DEMO_MERCHANT_PHONE = "+92 300 0000001"
         private const val DEMO_MERCHANT_DIGITS = "923000000001"
+        /** The sample shopper the demo build signs in when you tap Continue with Google / Apple. Not a real account of anyone. */
+        const val DEMO_SHOPPER_PHONE = "+923000000002"
+        const val DEMO_SHOPPER_EMAIL = "demo.shopper@example.com"
         /** The log keeps this many entries; older ones are dropped. */
         const val MAX_AUDIT = 5000
         private const val MAX_AUDIT_PAGE = 500

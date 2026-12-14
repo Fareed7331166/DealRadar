@@ -26,8 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 class CatalogAdminPresentationTests {
     private val limit = 60.seconds
 
-    private fun AdminMerchantFormViewModel.fillValid(name: String = "Chai Wala", owner: String = "0300 1234567") {
-        onName(name); onCategory(Category.Cafe); onTagline("Tea and parathas"); onOwnerPhone(owner)
+    private fun AdminMerchantFormViewModel.fillValid(name: String = "Chai Wala", owner: String = "Chai.Owner@Example.com") {
+        onName(name); onCategory(Category.Cafe); onTagline("Tea and parathas"); onOwnerEmail(owner)
         onBranchName("Gulberg"); onArea("Gulberg"); onAddress("Main Boulevard, Gulberg III"); useCityCentre()
     }
 
@@ -99,7 +99,7 @@ class CatalogAdminPresentationTests {
         env.signInAsAdmin(); vm.state.first { it.signedIn }
         vm.create()
         val empty = vm.state.value
-        assertNull(empty.created); assertTrue(empty.errors.any { it.startsWith("Merchant name") } && empty.errors.any { it.startsWith("Owner's mobile number") })
+        assertNull(empty.created); assertTrue(empty.errors.any { it.startsWith("Merchant name") } && empty.errors.any { it.startsWith("Owner's email") })
         assertTrue(empty.errors.any { it.startsWith("Latitude") } && empty.errors.any { it.startsWith("Longitude") }, "numbers that aren't numbers")
         assertFalse(empty.errors.any { it.startsWith("Location") }, "no second complaint about a place that can't be judged yet")
 
@@ -121,24 +121,20 @@ class CatalogAdminPresentationTests {
         vm.create()
         val made = vm.state.first { it.created != null }.created!!
         assertEquals("Chai Wala", made.merchant.name)
-        assertEquals(listOf("+923001234567"), made.ownerPhones)
+        assertEquals(listOf("chai.owner@example.com"), made.ownerEmails)
 
         val list = env.vm<AdminMerchantsViewModel>(backgroundScope).state.first { it.signedIn && !it.loading && it.items.isNotEmpty() }
         assertTrue(list.items.any { it.merchant.id == made.merchant.id })
 
-        // the same number again is turned away with the server's own words, and the form stays open to fix
+        // the same email again is turned away with the server's own words, and the form stays open to fix
         val again = env.vm<AdminMerchantFormViewModel>(backgroundScope)
         again.fillValid(name = "Another Place")
         again.create()
         assertTrue(again.state.first { it.error != null }.error!!.contains("already signs in"))
         assertNull(again.state.value.created)
 
-        // and the owner really can sign in as that merchant (demo code)
-        val auth = env.get<AuthRepository>()
-        auth.signOut()
-        auth.requestOtp("+923001234567")
-        val session = auth.verify("+923001234567", "123456")
-        assertEquals("merchant", session.role); assertEquals(made.merchant.id, session.merchantId)
+        // and that email is what signs in as the merchant (the server decides the role from the Google or Apple email)
+        assertEquals(made.merchant.id, env.get<com.dealradar.data.remote.MockBackend>().merchantOwnedBy("Chai.Owner@Example.com"))
 
         // "add another" gives a clean form but keeps the person signed in
         vm.another()
@@ -216,7 +212,7 @@ class CatalogAdminPresentationTests {
     // ---- changing what is already there ------------------------------------------------------------------------------
 
     /** Signs in the demo admin and adds a merchant through the real form, so there is something to change. */
-    private suspend fun kotlinx.coroutines.test.TestScope.addMerchant(env: Env, name: String = "Chai Wala", owner: String = "0300 1234567"): String {
+    private suspend fun kotlinx.coroutines.test.TestScope.addMerchant(env: Env, name: String = "Chai Wala", owner: String = "Chai.Owner@Example.com"): String {
         val form = env.vm<AdminMerchantFormViewModel>(backgroundScope)
         env.signInAsAdmin(); form.state.first { it.signedIn }
         form.fillValid(name, owner); form.create()
@@ -228,8 +224,8 @@ class CatalogAdminPresentationTests {
         val id = addMerchant(env)
         val vm = env.vm<AdminMerchantViewModel>(backgroundScope, id)
         val loaded = vm.state.first { it.merchant != null }
-        assertEquals("Chai Wala", loaded.name); assertEquals("", loaded.ownerPhone, "the number is only filled in to change it")
-        assertEquals(listOf("+923001234567"), loaded.merchant!!.ownerPhones)
+        assertEquals("Chai Wala", loaded.name); assertEquals("", loaded.ownerEmail, "the email is only filled in to change it")
+        assertEquals(listOf("chai.owner@example.com"), loaded.merchant!!.ownerEmails)
 
         vm.onName(" "); vm.save()
         assertTrue(vm.state.value.errors.any { it.startsWith("Merchant name") }, "nothing is sent while the form is wrong")
@@ -239,13 +235,13 @@ class CatalogAdminPresentationTests {
         val saved = vm.state.first { !it.busy && it.merchant?.merchant?.name == "Chai Wala Gold" }
         assertTrue(saved.merchant!!.merchant.verified); assertEquals("Now with samosas", saved.tagline); assertTrue(saved.errors.isEmpty())
 
-        vm.onOwnerPhone("0301 7654321"); vm.save()
-        assertEquals(listOf("+923017654321"), vm.state.first { !it.busy && it.merchant?.ownerPhones == listOf("+923017654321") }.merchant!!.ownerPhones)
-        assertEquals("", vm.state.value.ownerPhone, "the box empties once the number has changed")
+        vm.onOwnerEmail("New.Owner@Example.com"); vm.save()
+        assertEquals(listOf("new.owner@example.com"), vm.state.first { !it.busy && it.merchant?.ownerEmails == listOf("new.owner@example.com") }.merchant!!.ownerEmails)
+        assertEquals("", vm.state.value.ownerEmail, "the box empties once the email has changed")
 
-        vm.onOwnerPhone("0300 0000001"); vm.save()   // the demo merchant's number
-        assertTrue(vm.state.first { it.error != null }.error!!.contains("already signs in"))
-        assertEquals(listOf("+923017654321"), vm.state.value.merchant!!.ownerPhones)
+        vm.onOwnerEmail("not an email"); vm.save()
+        assertTrue(vm.state.first { it.errors.isNotEmpty() }.errors.any { it.startsWith("Owner's email") }, "nothing is sent while the email is wrong")
+        assertEquals(listOf("new.owner@example.com"), vm.state.value.merchant!!.ownerEmails)
     }
 
     @Test fun suspendingAndReinstatingAndTheBranchesOfAMerchant() = runTest(timeout = limit) {

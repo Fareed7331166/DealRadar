@@ -132,7 +132,7 @@ fun MerchantScreen() {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     var metric by remember { mutableStateOf(Metric.Views) }
-    val merchantReason = tr("Merchants sign in with their registered mobile number.")
+    val merchantReason = tr("Merchants sign in with the Google or Apple email registered for their business.")
 
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Merchant"), { nav.back() }) { if (s.signedIn) GhostButton(tr("Sign out"), vm::signOut, tint = Dr.c.textDim) }
@@ -261,11 +261,11 @@ private fun Gate(title: String, body: String, busy: Boolean, error: String?, onD
         if (error != null) Banner(error, tone = Tone.Error)
         if (demo) PrimaryButton(tr("Try the demo merchant"), onDemo, Modifier.fillMaxWidth(), loading = busy)
         if (onPhone != null) {
-            if (demo) SecondaryButton(tr("Sign in with phone"), onPhone, Modifier.fillMaxWidth())
-            else PrimaryButton(tr("Sign in with phone"), onPhone, Modifier.fillMaxWidth(), loading = busy)
+            if (demo) SecondaryButton(tr("Sign in"), onPhone, Modifier.fillMaxWidth())
+            else PrimaryButton(tr("Sign in"), onPhone, Modifier.fillMaxWidth(), loading = busy)
         }
         if (demo) Text(tr("The demo account belongs to a made-up café. Nothing you do affects real data."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        else Text(tr("Merchant accounts are set up by DealRadar. If your number isn't recognised yet, contact us."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        else Text(tr("Merchant accounts are set up by DealRadar. If your email isn't recognised yet, contact us."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -466,7 +466,7 @@ fun MerchantRedeemScreen() {
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(tr("Redeem a code"), { nav.back() })
         if (!s.signedIn) {
-            val reason = tr("Merchants sign in with their registered mobile number.")
+            val reason = tr("Merchants sign in with the Google or Apple email registered for their business.")
             Gate(tr("Sign in as a merchant"), tr("Only signed-in merchants can redeem customer codes."), false, s.error, vm::signInDemo, { nav.push(Route.SignIn(reason)) })
             return
         }
@@ -519,7 +519,7 @@ fun AdminQueueScreen() {
                 Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
                 Text(tr("Offers submitted by merchants are reviewed here before anyone sees them."), style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
                 s.error?.let { Banner(it, tone = Tone.Error) }
-                val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
+                val reason = tr("Only DealRadar's team can open this."); PrimaryButton(tr("Sign in"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
             }
             s.loading && s.queue.isEmpty() -> Column(Modifier.padding(Sp.l), verticalArrangement = Arrangement.spacedBy(12.dp)) { Skeleton(Modifier.fillMaxWidth().height(60.dp)); Skeleton(Modifier.fillMaxWidth().height(260.dp)) }
             s.error != null && s.queue.isEmpty() -> ErrorState(s.error!!, vm::reload)

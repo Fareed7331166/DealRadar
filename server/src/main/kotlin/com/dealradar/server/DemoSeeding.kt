@@ -11,7 +11,7 @@ import kotlinx.datetime.Clock
  * Puts the made-up Lahore sample catalogue (merchants, branches, products, offers, seller prices and price history) into an empty
  * database, once. It is what `SEED_DEMO_DATA=true` does at server start, also available as a one-off command
  * (`dealradar-server seed-demo`, or `./gradlew :server:run --args=seed-demo`) so it can run from your own computer against your
- * Firestore without deploying the server anywhere. It never includes campaigns, wallet money or sign-in numbers: those come from
+ * Firestore without deploying the server anywhere. It never includes campaigns, wallet money or sign-in accounts: those come from
  * [seedAds], a separate command, because they are made-up money and only belong on a staging project.
  */
 object DemoSeeding {

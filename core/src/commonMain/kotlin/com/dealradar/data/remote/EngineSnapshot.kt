@@ -22,7 +22,7 @@ import kotlinx.serialization.encodeToString
 @Serializable class StoredTopUpKey(val key: String, val entryId: String)
 @Serializable class StoredDay(val day: String, val milli: Long, val views: Int, val taps: Int)
 @Serializable class StoredReport(val offerId: String, val reporter: String)
-/** [phone] (+92 form) signs in as merchant [merchantId]. Private: only ever sent to an admin. */
+/** The account [phone] signs in as merchant [merchantId]: the lower-case email of a Google or Apple account (a +92 phone number in older records). The field keeps its old name so stored data still reads. Private: only ever sent to an admin. */
 @Serializable class StoredOwner(val phone: String, val merchantId: String)
 
 /** Everything the backend must not lose across a restart, as plain lists. See [EngineDocs] for how it is laid out as documents. */
@@ -84,7 +84,8 @@ object EngineDocs {
         s.topUpKeys.forEach { put("$TOPUP_KEYS/${safeId(it.key)}", AppJson.encodeToString(it)) }
         s.days.forEach { put("$AD_DAYS/${safeId(it.day)}", AppJson.encodeToString(it)) }
         s.reports.forEach { put("$REPORTS/${safeId(it.offerId + "|" + it.reporter)}", AppJson.encodeToString(it)) }
-        s.owners.forEach { put("$OWNERS/${safeId(it.phone.filter { c -> c.isDigit() })}", AppJson.encodeToString(it)) }
+        // A phone owner (older records) is stored under its digits, as before; an email owner under its (hex-encoded, collision-free) address.
+        s.owners.forEach { put("$OWNERS/${safeId(if ('@' in it.phone) it.phone else it.phone.filter { c -> c.isDigit() })}", AppJson.encodeToString(it)) }
         s.audit.forEach { put("$AUDIT/${safeId(it.id)}", AppJson.encodeToString(it)) }
     }
 
