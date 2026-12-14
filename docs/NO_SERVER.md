@@ -8,7 +8,7 @@ Admin's phone ──writes──►  Firestore (your Firebase project)  ◄─�
 
 At the end of this guide you will have two devices side by side: you post an offer on one, and it appears on the other.
 
-> **Honest warning.** Everything below was tested against the **Firebase emulators** on a Linux machine, and the app's logic has 14 emulator tests (against the real security rules) and 36 other tests behind it. It has **not** been run against your real Firebase project, on a real Android phone or on an iPhone. The Android and iOS code was written without being compiled. The screens have never been drawn by me. If a step fails, copy the exact message and send it to me.
+> **Honest warning.** Everything below was tested against the **Firebase emulators** on a Linux machine, and the app's logic has 16 emulator tests (against the real security rules) and about 45 other tests behind it. It has **not** been run against your real Firebase project, on a real Android phone or on an iPhone. The Android and iOS code was written without being compiled. The screens have never been drawn by me. If a step fails, copy the exact message and send it to me.
 
 ---
 
@@ -68,7 +68,9 @@ Do not skip point 4. The file in the repo has `"oauth_client": []`, which means 
 3. Document ID: your Gmail address in **lower case**, for example `you@example.com`.
 4. Add one field: name `role`, type **string**, value `admin`. Save.
 
-The document ID must match the address character for character. The app asks Firestore for this document each time you sign in.
+The document ID must match the address character for character. The app asks Firestore for this document when you sign in, each time you open **Me**, and about every five minutes, so a role you add later shows up without signing in again.
+
+The address the app sees is shown, partly hidden, at the top of **Me** (for example `f•••@gmail.com`). If it is not the address you used for the document ID, that is the problem.
 
 ## 5. Run the app
 
@@ -167,7 +169,7 @@ So this setup suits **testing and a small group**. For a public launch, tell me 
 | **Me → About** shows "About this build" (a demonstration build) | No `google-services.json` in `androidApp/`, or `-Pdealradar.demo=true` is set. Sync Gradle, clean the build and run again |
 | "Google sign-in isn't set up" | You are using the old `google-services.json`: repeat step 3, point 4 |
 | An error after choosing a Google account | A SHA-1 or SHA-256 is missing in the console, or the app was built with a different keystore. Use an emulator image with Google Play |
-| Signed in, but **DealRadar team** is missing | The email is not the document ID in `users` (it must be lower case), the field is not exactly `role` = `admin`, or you signed in before creating it: sign out and in again |
+| **Me** says "Signed in · consumer" and **DealRadar team** is missing | Open **Me** again: it rechecks your role every time. If a red message appears, read it: "Firebase would not let the app read your account's role" means the rules in step 2 are not published. Otherwise the email is not the document ID in `users` (it must be your Google address in lower case), or the field is not a **string** called exactly `role` with the value `admin`. As a last step, sign out and in again |
 | "Only an admin can change the catalogue" | Same cause as the line above, or the rules are not published |
 | 403 even though the rules are published | The Firebase **API key is restricted**. Google Cloud console → **APIs & Services → Credentials**: either remove the restriction, or make sure **Cloud Firestore API** is allowed and, for an Android-restricted key, that your package name and SHA-1 are listed. The app sends them with each request |
 | The second device does not show new data | Wait a minute, then tap the refresh icon on Home. Check that the admin's save succeeded (the console shows the new document) |

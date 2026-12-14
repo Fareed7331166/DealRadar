@@ -72,7 +72,8 @@ class AppViewModel(
         scope.launch {
             location.refresh()
             sync.syncAll()
-            if (autoSyncMs > 0) while (true) { delay(autoSyncMs); sync.syncAll() }
+            auth.refreshRole()
+            if (autoSyncMs > 0) while (true) { delay(autoSyncMs); sync.syncAll(); auth.refreshRole() }
         }
     }
 
@@ -208,6 +209,9 @@ class SettingsViewModel(
     val state: StateFlow<SettingsState> = combine(prefs.prefs, location.current, location.permission, auth.session) { p, l, perm, s ->
         SettingsState(p, l.label, l.precise, perm, s?.role, Cities.byId(p.city))
     }.asState(SettingsState(prefs.value, location.current.value.label, false, LocationPermission.NotDetermined, null, Cities.byId(prefs.value.city)))
+
+    /** Opening Me checks the role again, so an admin role given after sign-in shows at once, and says why when Firebase would not answer. */
+    fun refreshRole() { scope.launch { auth.refreshRole(force = true)?.let { bus.show(it, UiMessage.Kind.Error) } } }
 
     fun setLanguage(l: AppLanguage) = prefs.update { it.copy(language = l) }
     fun setTheme(t: ThemeMode) = prefs.update { it.copy(theme = t) }

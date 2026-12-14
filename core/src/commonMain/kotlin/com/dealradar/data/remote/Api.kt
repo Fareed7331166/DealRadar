@@ -93,6 +93,12 @@ interface DealRadarApi {
     suspend fun signInWithProvider(provider: SocialProvider): SocialSession? =
         throw ApiException.Http(503, ApiError("auth_unavailable", "Sign-in with ${provider.name} isn't available in this build."))
 
+    /**
+     * Real backend only: asks again who the signed-in person is, so a role given or taken away after sign-in (an admin document created in the
+     * Firebase console, say) shows up without signing in again. Null on the demo server, which has one fixed sample shopper.
+     */
+    suspend fun currentSession(): Session? = null
+
     suspend fun merchantOffers(): List<Offer>
     suspend fun merchantStats(): MerchantStats
     suspend fun saveDraft(input: OfferDraftInput): Offer

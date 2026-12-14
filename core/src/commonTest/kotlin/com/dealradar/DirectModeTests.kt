@@ -80,6 +80,8 @@ private class FakeFirestore {
     var failWith: Int? = null
     var writeToken: String? = null
     val denyList = HashSet<String>()
+    /** Collections whose single documents may not be read (security rules that say no), as opposed to [denyList], which refuses listing. */
+    val denyGet = HashSet<String>()
     var pageSize: Int? = null
     var commits = 0
     val requests = ArrayList<String>()
@@ -135,6 +137,7 @@ private class FakeFirestore {
             }
             req.method.value == "GET" -> {                                                              // one document
                 val path = rel.removePrefix("/").split('/').joinToString("/") { percentDecode(it) }
+                if (path.substringBefore('/') in denyGet) return@MockEngine fail(403, "Missing or insufficient permissions.")
                 if (path in docs) respond(docJson(path).toString(), HttpStatusCode.OK, json)
                 else fail(404, "Document \"projects/$PROJECT/databases/(default)/documents/$path\" not found.")
             }
@@ -435,6 +438,43 @@ class DirectBackendTests {
         assertEquals(401, b.call("POST", "auth/session", null).status)
         assertEquals(401, b.call("POST", "auth/session", token("x@example.com", provider = "phone")).status)
         assertEquals(404, b.call("POST", "auth/otp", null).status, "the server's sign-in routes do not exist here")
+    }
+
+    private suspend fun DirectBackend.roleOf(bearer: String) = AppJson.parseToJsonElement(call("POST", "auth/session", bearer).body!!).jsonObject["role"]?.jsonPrimitive?.content
+
+    @Test fun signingInSaysWhyWhenFirebaseWillNotShowTheRoleInsteadOfPretendingToBeAShopper() = runTest {
+        val fs = adminFirestore(); val b = backend(fs)
+        fs.denyGet += "users"                                   // the security rules were never published
+        val r = b.call("POST", "auth/session", adminToken)
+        assertEquals(503, r.status, r.body); assertTrue("role_unavailable" in r.body!!)
+        assertTrue("security rules" in r.body!! && "NO_SERVER" in r.body!!, "it says what to do: ${r.body}")
+        assertNotNull(b.roleProblem)
+        fs.denyGet -= "users"                                   // rules published
+        assertEquals("admin", b.roleOf(adminToken), "and the very next sign-in is an admin: the failure was not remembered")
+        assertEquals(null, b.roleProblem)
+    }
+
+    @Test fun aFailedRoleLookupIsNeverRememberedAsAShopper() = runTest {
+        val fs = adminFirestore(); val b = backend(fs)
+        assertEquals("admin", b.roleOf(adminToken))
+        fs.denyGet += "users"; ms += 6 * 60_000                 // the five-minute copy has expired and Firestore now REFUSES
+        assertEquals(403, b.call("POST", "admin/sample-data", adminToken).status, "meanwhile nothing is assumed: a shopper, never an admin")
+        fs.denyGet -= "users"; ms += 21_000                     // retried after a short wait, not after five minutes
+        assertTrue(b.call("POST", "admin/sample-data", adminToken).status != 403, "the admin is back as soon as Firestore answers")
+        fs.failWith = 0; ms += 6 * 60_000                       // no answer at all (offline): the last known role stands
+        assertTrue(b.call("POST", "admin/sample-data", adminToken).status.let { it != 403 && it != 401 }, "an admin who loses signal stays an admin")
+    }
+
+    @Test fun offlineSignInIsReportedAsOfflineNotAsMissingRules() = runTest {
+        val fs = adminFirestore(); val b = backend(fs)
+        fs.failWith = 0
+        val r = b.call("POST", "auth/session", adminToken)
+        assertEquals(503, r.status); assertTrue("\"offline\"" in r.body!! && "role_unavailable" !in r.body!!, r.body)
+    }
+
+    @Test fun anEmailWrittenWithCapitalsOrSpacesInTheRoleStillWorks() = runTest {
+        val fs = FakeFirestore(); fs.fillWithSample(); fs.put("users/shopper@example.com", "role" to " Admin ")
+        assertEquals("admin", backend(fs).roleOf(shopperToken))
     }
 }
 

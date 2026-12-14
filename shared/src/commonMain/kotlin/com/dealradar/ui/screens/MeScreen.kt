@@ -97,6 +97,7 @@ import com.dealradar.ui.theme.categoryIcon
 @Composable
 fun MeScreen() {
     val vm = koinVm<SettingsViewModel>()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshRole() }
     // Two strips share one view-model so they never show the same ad.
     val bannerVm = koinVm<AdsViewModel>(AdPlacement.Banner)
     val bannerAds by bannerVm.state.collectAsState()

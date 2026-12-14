@@ -47,6 +47,7 @@ class DirectModeEmulatorTests {
 
     companion object {
         private const val OPEN = "rules_version = '2'; service cloud.firestore { match /databases/{d}/documents { match /{doc=**} { allow read, write: if true; } } }"
+        private const val CLOSED = "rules_version = '2'; service cloud.firestore { match /databases/{d}/documents { match /{doc=**} { allow read, write: if false; } } }"
         private const val ADMIN_MAIL = "boss@example.com"
         private const val SHOPPER_MAIL = "shopper@example.com"
 
@@ -290,6 +291,32 @@ class DirectModeEmulatorTests {
         // a merchant's own save is refused by the engine (no merchant is attached to the account) or by the rules: either way nothing is stored
         assertFailsWith<ApiException.Http> { api.saveDraft(OfferDraftInput(title = "x", startsAt = Clock.System.now(), expiresAt = Clock.System.now() + 3.days)) }
         assertEquals(0, rest.list("audit", token("y@example.com").also { asOwnerPutUser("y@example.com", "admin") }).size)
+    }
+
+    @Test fun aDottedGmailAddressIsRecognisedAsAnAdminThroughTheRealRules() = runBlocking<Unit> {
+        seedCatalogue()
+        val mail = "first.last@gmail.com"                       // the shape of a real Gmail address: dots, and an @ in the document id
+        asOwnerPutUser(mail, "admin")
+        val t = token(mail)
+        val (backend, api) = phone { t }
+        backend.start()
+        assertEquals("admin", api.createSession().role)
+        assertEquals("admin", rest.get("users/$mail", t)?.strings?.get("role"), "the owner may read their own users document")
+    }
+
+    @Test fun withNoRulesPublishedSigningInSaysSoInsteadOfShowingConsumer() = runBlocking<Unit> {
+        seedCatalogue()
+        asOwnerPutUser(ADMIN_MAIL, "admin")
+        val t = token(ADMIN_MAIL)
+        val (backend, api) = phone { t }
+        backend.start()
+        putRules(CLOSED)                                         // a new Firestore database starts like this: everything refused
+        try {
+            val e = assertFailsWith<ApiException.Http> { api.createSession() }
+            assertEquals(503, e.status); assertEquals("role_unavailable", e.error.code)
+            assertTrue("security rules" in e.error.message, e.error.message)
+        } finally { putRules(File("../firebase/firestore.direct.rules").readText()) }
+        assertEquals("admin", api.createSession().role, "and once the rules are published the same sign-in is an admin")
     }
 
     @Test fun theLoadedRoleFollowsTheUsersDocumentAtEachSignIn() = runBlocking<Unit> {

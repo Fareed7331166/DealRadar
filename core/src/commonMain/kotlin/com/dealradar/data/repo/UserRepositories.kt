@@ -1,6 +1,7 @@
 package com.dealradar.data.repo
 
 import com.dealradar.data.local.LocalStore
+import com.dealradar.data.remote.ApiException
 import com.dealradar.data.remote.DealRadarApi
 import com.dealradar.data.remote.Session
 import com.dealradar.domain.logic.OfferRules
@@ -83,7 +84,10 @@ class AuthRepository(
     private val phoneAuth: com.dealradar.data.remote.PhoneAuth? = null,
     /** What the demo build shows on this platform (Google on Android, Apple on iOS). Unused against the real backend. */
     private val demoProviders: List<com.dealradar.data.remote.SocialProvider> = emptyList(),
+    private val nowMs: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
 ) {
+    private companion object { const val ROLE_CHECK_MS = 5 * 60_000L; const val ROLE_FORCE_GAP_MS = 15_000L }
+
     val session: StateFlow<Session?> get() = holder.session
 
     suspend fun requestOtp(phone: String) = api.requestOtp(phone)
@@ -121,6 +125,32 @@ class AuthRepository(
         holder.set(s)
         prefs.update { it.copy(phone = null, email = com.dealradar.data.remote.MockBackend.DEMO_SHOPPER_EMAIL) }
         return s
+    }
+
+    private var lastRoleCheck = 0L
+
+    /**
+     * Asks the backend who this person is NOW and updates the stored role if it changed. The role used to be written once, at sign-in, so an admin
+     * document created afterwards (or a lookup that failed the first time) left "Signed in · consumer" on screen until the person signed out and in.
+     * Returns the reason when Firebase would not say (security rules not published, say); null when all is well, when offline, or when there is
+     * nothing to check. Checks at most every [ROLE_CHECK_MS] unless [force].
+     */
+    suspend fun refreshRole(force: Boolean = false): String? {
+        val current = holder.session.value ?: return null
+        if (phoneAuth == null) return null                              // the demo build: one fixed sample shopper
+        val t = nowMs()
+        if (!force && lastRoleCheck != 0L && t - lastRoleCheck < ROLE_CHECK_MS) return null
+        if (force && lastRoleCheck != 0L && t - lastRoleCheck < ROLE_FORCE_GAP_MS) return null
+        lastRoleCheck = t
+        return try {
+            val fresh = api.currentSession() ?: return null
+            if (fresh.role != current.role || fresh.merchantId != current.merchantId) holder.set(fresh)
+            null
+        } catch (e: ApiException.Http) {
+            if (e.error.code == "role_unavailable") { lastRoleCheck = 0L; e.error.message } else null
+        } catch (e: ApiException.Network) {
+            null                                                       // offline: keep what we know
+        }
     }
 
     fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null, email = null) } }

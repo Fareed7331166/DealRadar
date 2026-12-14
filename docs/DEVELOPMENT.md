@@ -16,8 +16,8 @@
 ## Commands
 
 ```bash
-./gradlew :core:desktopTest                 # logic, repositories, view-models (324 tests)
-./gradlew :server:test                      # the real backend (122 tests; 27 of them need the Firebase emulators and are skipped without them)
+./gradlew :core:desktopTest                 # logic, repositories, view-models (333 tests)
+./gradlew :server:test                      # the real backend (124 tests; 29 of them need the Firebase emulators and are skipped without them)
 ./gradlew :server:installDist               # package the server: server/build/install/dealradar-server/bin/dealradar-server
 ./gradlew :shared:compileKotlinDesktop      # type-check the whole UI (fast)
 ./gradlew :shared:desktopRun                # run the desktop app (phone-sized window; Esc = back)
