@@ -82,8 +82,7 @@ Countdowns show real remaining time (they tick from the trusted clock); there ar
 - Mobile-first single column, designed around ~360–430 dp wide phones. The desktop host opens a 412×860 dp window.
 - Trust information sits next to every price: source, freshness, verification, and sponsored labels. Don't add a deal view without them.
 - **Ads are visually distinct and always labelled.** `AdCard` (`ui/common/AdViews.kt`) has a violet border, an **Ad** pill and "Sponsored by {merchant}", a ⋮ menu
-  (*Why this ad?*, *Hide this ad*) and no save button. `AdBanner` is the one-line version (44 dp art, **Ad** pill, merchant, one-line title, discount, ⋮) for screens
-  without room for a card. Never reuse `DealRow` for a paid placement, and never add a way to hide the label.
+  (*Why this ad?*, *Hide this ad*) and no save button. Ad strips on the other screens use the same card (`BannerAd` draws an `AdCard`), so the desktop app and the demo look like a mobile build with a Google banner; there is no separate small version. Never reuse `DealRow` for a paid placement, and never add a way to hide the label.
 - Empty, loading, error and offline states are designed for each screen; don't ship a screen with only the happy path.
 
 ## Localisation and direction
