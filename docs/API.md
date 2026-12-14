@@ -103,7 +103,7 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 | `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `account_required` (a valid token that carries neither a phone number nor a verified Google or Apple email) |
 | `GET /healthz` | → `ok` (not under `/v1`; for health checks) | |
 | `GET /privacy` | → HTML | The privacy policy. Public, no sign-in. Served by `:server` from `resources/web`, filled in from `OPERATOR_NAME` and `CONTACT_EMAIL`. Cacheable (`public, max-age=300, s-maxage=900`); never framed (`X-Frame-Options: DENY`); `noindex` until the operator is set. |
-| `GET /delete-account` | → HTML | The web "delete my account" page. It signs the person in itself (Firebase phone code, in the browser), then calls `DELETE /v1/me` with their ID token. Same headers as `/privacy`. |
+| `GET /delete-account` | → HTML | The web "delete my account" page. It signs the person in itself (a Firebase phone code or Continue with Google, in the browser), then calls `DELETE /v1/me` with their ID token. Same headers as `/privacy`. |
 | `GET /assets/delete-account.js` | → JavaScript | The page's script. |
 
 ### Demo only
@@ -168,14 +168,14 @@ creating, editing and deleting products, review decisions (approve, reject, requ
 that failed to save leaves no entry either. An entry has the admin's number (or `system` for something the server did itself, such as suspending a merchant whose owner deleted their account), a machine-readable `action`
 (`merchant.suspend`, `product.update`, `offer.approve`, `wallet.credit`, ...), a `target` (`merchant:m_1`), and a one-sentence `summary` with names and never a phone number. The newest 5,000 entries are kept. It is a team record, not tamper-proof evidence: anyone who can edit the database can edit it.
 
-**Differences on the real backend.** Reports (`POST /v1/offers/{id}/report`) need a signed-in phone, count once per person per offer, and are limited to 3 a minute per
+**Differences on the real backend.** Reports (`POST /v1/offers/{id}/report`) need a signed-in account (a phone number, or a Google or Apple email), count once per account per offer, and are limited to 3 a minute per
 person. Redemption codes and ids come from a cryptographic random source. Requests over 64 KB get 413 `too_large`. Responses carry `Cache-Control: no-store`.
 If a write to Firestore fails the server answers **503 `storage_unavailable`** and nothing has changed, so retrying is safe. Ad views and taps are saved within about two
 seconds rather than per request.
 
 ## Going to a real backend
 
-The repository now includes one: the `:server` module (Ktor on Cloud Run behind Firebase Hosting, Firestore for data, Firebase phone sign-in). Setup, deployment, roles,
+The repository now includes one: the `:server` module (Ktor on Cloud Run behind Firebase Hosting, Firestore for data, Firebase phone, Google and Apple sign-in). Setup, deployment, roles,
 onboarding data and the untested parts are in [BACKEND.md](BACKEND.md). To point an app build at it, give Android the property
 `-Pdealradar.backendUrl=https://<project>.web.app` (plus `google-services.json`), or give iOS `DealRadarBackendURL` (plus `GoogleService-Info.plist`); without them the app stays in demo mode.
 

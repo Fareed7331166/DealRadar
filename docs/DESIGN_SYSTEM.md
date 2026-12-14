@@ -103,6 +103,10 @@ inputs and buttons, 44 px nav targets and a visible 3 px focus ring. Measured co
 secondary text colour (at least 6.2 : 1 against the page), not the faint card border, so form fields have a clear edge. The "not set" marker is white or dark text on the danger colour. Not checked:
 a screen reader pass, 200 % text zoom, and the right-to-left layout (the pages are English only).
 
+## The sign-in buttons
+
+Under *Send code* the sign-in screen shows an "or" divider and one `SecondaryButton` per provider the build supports (*Continue with Google* on Android, *Continue with Apple* on iOS; none in the demo build), each with a plain Material icon and disabled while a sign-in is in progress. They are **not** Google's or Apple's official branded buttons, which the store guidelines ask for: replace them before you submit. The web delete page has a matching *Continue with Google* button in its own card, in the same outlined style as the page's other secondary buttons.
+
 ## Accessibility: what is and isn't done
 
 Done: computed AA text contrast in both themes; icon-only controls take content descriptions; 44 dp circular buttons and 48 dp tab targets;
