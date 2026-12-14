@@ -1,7 +1,7 @@
 package com.dealradar.data.remote
 
 import com.dealradar.domain.logic.CatalogValidator
-import com.dealradar.domain.logic.PhoneNumbers
+import com.dealradar.domain.logic.Emails
 import com.dealradar.domain.model.AdminMerchant
 import com.dealradar.domain.model.AdminProduct
 import com.dealradar.domain.model.AdminProductDetail
@@ -27,7 +27,7 @@ import kotlinx.datetime.Instant
 /**
  * Putting merchants and products into the catalogue. Admin only (the engine checks the role before calling in here).
  *
- * [owners] maps a merchant's sign-in phone (+92 form) to its merchant id. It is how a freshly created merchant can sign in
+ * [owners] maps a merchant's sign-in account (the lower-case email of its Google or Apple account) to its merchant id. It is how a freshly created merchant can sign in
  * with no hand-edited database: the host consults it when deciding someone's role.
  */
 internal class CatalogAdmin(
@@ -35,8 +35,8 @@ internal class CatalogAdmin(
     private val owners: MutableMap<String, String>,
     private val now: () -> Instant,
     private val nextId: (String) -> String,
-    /** Phones that already mean something else (the demo accounts), so they can't be given to a new merchant. */
-    private val reservedPhones: Set<String>,
+    /** Emails that already mean something else (the operator's admin emails), so they can't be given to a new merchant. */
+    private val reserved: Set<String>,
     /** Why a merchant must not be deleted (codes customers hold, ad money), or null when nothing needs keeping. [offerIds] are its offers. */
     private val historyOf: (merchantId: String, offerIds: Set<String>) -> String? = { _, _ -> null },
     /** Told when offers are deleted along with their merchant, so the engine can drop what it keeps about them. */
@@ -62,9 +62,9 @@ internal class CatalogAdmin(
         val name = CatalogValidator.tidy(input.name)
         if (s.merchants.any { CatalogValidator.sameName(it.name, name) })
             throw BackendError(409, "duplicate_merchant", "A merchant called “$name” already exists.")
-        val owner = PhoneNumbers.normalizePk(input.ownerPhone)!!   // validated above
-        if (owner in owners || owner.filter { it.isDigit() } in reservedPhones)
-            throw BackendError(409, "owner_in_use", "That mobile number already signs in as another merchant (or is reserved). Use a different number.")
+        val owner = Emails.normalize(input.ownerEmail)!!   // validated above
+        if (owner in owners || owner in reserved)
+            throw BackendError(409, "owner_in_use", "That email already signs in as another merchant (or is reserved). Use a different email.")
 
         val m = Merchant(
             id = nextId("m"), name = name, category = input.category, tagline = CatalogValidator.tidy(input.tagline),
@@ -134,18 +134,18 @@ internal class CatalogAdmin(
         val name = CatalogValidator.tidy(input.name)
         if (s.merchants.any { it.id != id && CatalogValidator.sameName(it.name, name) })
             throw BackendError(409, "duplicate_merchant", "A merchant called “$name” already exists.")
-        val owner = input.ownerPhone.takeIf { it.isNotBlank() }?.let { PhoneNumbers.normalizePk(it)!! }   // validated above
+        val owner = input.ownerEmail.takeIf { it.isNotBlank() }?.let { Emails.normalize(it)!! }   // validated above
         val current = owners.filterValues { it == id }.keys
         val changesOwner = owner != null && owner !in current
-        if (owner != null && changesOwner && (owner in owners || owner.filter { it.isDigit() } in reservedPhones))
-            throw BackendError(409, "owner_in_use", "That mobile number already signs in as another merchant (or is reserved). Use a different number.")
+        if (owner != null && changesOwner && (owner in owners || owner in reserved))
+            throw BackendError(409, "owner_in_use", "That email already signs in as another merchant (or is reserved). Use a different email.")
         s.merchants = s.merchants.map {
             if (it.id != id) it else old.copy(
                 name = name, category = input.category, tagline = CatalogValidator.tidy(input.tagline), verified = input.verified,
                 phone = input.contactPhone?.trim()?.takeIf { p -> p.isNotEmpty() },
             )
         }
-        // A different number replaces every sign-in number this merchant had. Keeping the number it already has changes nothing.
+        // A different email replaces every sign-in this merchant had. Keeping the email it already has changes nothing.
         if (owner != null && changesOwner) { owners.keys.removeAll(current); owners[owner] = id }
         return view(id)
     }

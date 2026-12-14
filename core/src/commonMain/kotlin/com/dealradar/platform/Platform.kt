@@ -64,5 +64,11 @@ class DevClock(private val system: () -> Instant = { Clock.System.now() }) {
 /** The HTTP engine for talking to the real backend: OkHttp on Android, Darwin on iOS, CIO on desktop. */
 expect fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine
 
+/**
+ * The sign-in buttons this platform shows: Google on Android, Apple on iOS (Apple requires its own button next to any other social
+ * sign-in, and iOS shows only Apple). The desktop build, a developer tool, shows both.
+ */
+expect fun platformSocialProviders(): List<com.dealradar.data.remote.SocialProvider>
+
 /** Platform bindings: SqlDriver, LocationProvider, PlatformActions, LocalNotifier. One actual per target. */
 expect fun platformModule(): Module

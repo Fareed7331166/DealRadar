@@ -50,7 +50,7 @@ class LegalPagesTests {
         for (topic in listOf("What we collect", "Who handles your information", "How long we keep it", "Your choices", "Security", "Children", "Changes to this policy", "Contact")) {
             assertTrue(topic in html, "the policy has a section on: $topic")
         }
-        for (data in listOf("Your mobile number", "Redemption codes", "Offers you report", "Your location", "Technical information")) assertTrue(data in html, "it says what it does with: $data")
+        for (data in listOf("Your email address", "A mobile number, if you signed in with one in an earlier version", "Redemption codes", "Offers you report", "Your location", "Technical information")) assertTrue(data in html, "it says what it does with: $data")
         assertTrue("""href="/delete-account"""" in html, "it links to the web deletion page")
         assertTrue("Me &rarr; Delete my data" in html, "and to the in-app route")
     }
@@ -97,7 +97,7 @@ class LegalPagesTests {
         assertTrue("""<script defer src="/assets/delete-account.js"></script>""" in html)
         assertTrue("""<section id="flow" >""" in html, "the form is shown")
         assertTrue("""id="unavailable" hidden""" in html, "and the 'not working' notice is not")
-        assertTrue("Can't get the code?" in html && "privacy@acme.example" in html, "people who can't use it are told to email")
+        assertTrue("Can't sign in with Google?" in html && "privacy@acme.example" in html, "people who can't use it are told to email")
     }
 
     @Test fun theDeletePageExplainsExactlyWhatDeletionDoesAndTheSameWordsAreInThePolicy() = testApplication {
@@ -117,10 +117,14 @@ class LegalPagesTests {
         assertTrue("Your email address" in pol, "the table of what is collected has a row for the email")
         assertTrue("Apple" in pol && "private relay" in pol.lowercase(), "Apple's hidden address is explained")
         assertTrue("Continue with Google" in pol || "Google or Apple" in pol, "the policy says where the email comes from")
+        // no phone flow any more: no number box, no code step, no reCAPTCHA
+        for (gone in listOf("""id="phone"""", "step-code", "recaptcha", "Send me a code")) assertFalse(gone in del, "the delete page has no phone step: $gone")
+        assertTrue("does not ask for a mobile number" in pol, "the policy says sign-in needs no phone number")
         // the page's script wires the button, and a closed pop-up is not shown as an error
         val js = page("/assets/delete-account.js").bodyAsText()
         assertTrue("signInWithPopup" in js && "GoogleAuthProvider" in js)
         assertTrue("auth/popup-closed-by-user" in js)
+        assertFalse("signInWithPhoneNumber" in js || "RecaptchaVerifier" in js, "the script has no phone sign-in")
     }
 
     @Test fun anAuthEmulatorIsOnlyEverPassedToThePageWhenOneIsConfigured() = testApplication {

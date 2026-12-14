@@ -137,3 +137,5 @@ actual fun platformModule(): Module = module {
 }
 
 actual fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine = io.ktor.client.engine.darwin.Darwin.create()
+
+actual fun platformSocialProviders(): List<com.dealradar.data.remote.SocialProvider> = listOf(com.dealradar.data.remote.SocialProvider.Apple)

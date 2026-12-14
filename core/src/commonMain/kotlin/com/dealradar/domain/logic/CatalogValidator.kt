@@ -43,16 +43,16 @@ object CatalogValidator {
     }
 
     fun merchant(i: MerchantInput): List<CatalogError> =
-        details(i.name, i.tagline, i.ownerPhone, i.contactPhone) + branch(i.branch)
+        details(i.name, i.tagline, i.ownerEmail, i.contactPhone) + branch(i.branch)
 
     /** Changing an existing merchant: the same rules for its details as when it was created. */
-    fun merchantUpdate(i: MerchantUpdate): List<CatalogError> = details(i.name, i.tagline, i.ownerPhone.takeIf { it.isNotBlank() }, i.contactPhone)
+    fun merchantUpdate(i: MerchantUpdate): List<CatalogError> = details(i.name, i.tagline, i.ownerEmail.takeIf { it.isNotBlank() }, i.contactPhone)
 
-    private fun details(name: String, tagline: String, ownerPhone: String?, contactPhone: String?): List<CatalogError> {
+    private fun details(name: String, tagline: String, ownerEmail: String?, contactPhone: String?): List<CatalogError> {
         val e = mutableListOf<CatalogError>()
         lengthRule(e, "Merchant name", name, 2, 60)
         if (tidy(tagline).length > 80) e += CatalogError("Tagline", "must be 80 characters or fewer.")
-        if (ownerPhone != null && PhoneNumbers.normalizePk(ownerPhone) == null) e += CatalogError("Owner's mobile number", "must be a Pakistani mobile number such as 0300 1234567.")
+        if (ownerEmail != null && Emails.normalize(ownerEmail) == null) e += CatalogError("Owner's email", "must be the Google or Apple email address they will sign in with, such as name@gmail.com.")
         contactPhone?.takeIf { it.isNotBlank() }?.let {
             val digits = it.count { c -> c.isDigit() }
             if (digits !in 7..13 || it.any { c -> !(c.isDigit() || c in "+ -()") }) e += CatalogError("Contact number", "doesn't look like a phone number.")

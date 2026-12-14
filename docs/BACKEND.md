@@ -1,4 +1,4 @@
-# The real backend: Firebase Hosting, Cloud Run, Firestore and phone, Google and Apple sign-in
+# The real backend: Firebase Hosting, Cloud Run, Firestore and Google and Apple sign-in
 
 The app can run in two modes:
 
@@ -6,37 +6,37 @@ The app can run in two modes:
 |---|---|---|
 | API | built-in mock server, inside the app | `server/` (Kotlin, Ktor) on Cloud Run, fronted by Firebase Hosting |
 | Database | the app's own SQLite cache only | Firestore (the server's copy of the truth) |
-| Sign-in | fixed code `123456`, no SMS | Firebase Authentication: a real SMS code to the person's phone |
+| Sign-in | *Continue with Google / Apple* opens one labelled sample shopper; no real account, no SMS | Firebase Authentication: *Continue with Google* on Android, *Continue with Apple* on iOS; no phone box, no SMS |
 | Money | top-ups "succeed" instantly | no self-serve top-up; an admin records payments that really arrived |
-| Platforms | Android, iOS, desktop | Android and iOS (desktop stays demo-only: Firebase's phone check needs a phone) |
+| Platforms | Android, iOS, desktop | Android and iOS (desktop stays demo-only) |
 
 The server is not a second implementation. It runs the **same rules** as the demo (`BackendEngine` in `:core`: offer
 visibility, review, ownership, single-use codes, ad billing) behind real HTTP. The `/v1` URL table is written once
 (`ApiRouter`) and used by both, so they cannot drift apart.
 
+> **On the free (Spark) plan?** Read [FREE_PLAN.md](FREE_PLAN.md): what is free, how to run the server on your own computer, and how to confirm the app is really showing Firestore data.
+
 ## How it fits together
 
 ```
- phone app ── Firebase Auth SDK ──► Firebase Authentication   (sends the SMS, checks the code, issues an ID token)
+ phone app ── Firebase Auth SDK ──► Firebase Authentication   (signs the person in with Google or Apple, issues an ID token)
      │
      │  HTTPS  https://<project>.web.app/v1/...   Authorization: Bearer <Firebase ID token>
      ▼
  Firebase Hosting ──rewrite /v1/**──► Cloud Run: dealradar-api (server/)
                                           │  verifies the token with the Firebase Admin SDK
-                                          │  looks up the role in Firestore users/{phone}
+                                          │  looks up the role in Firestore users/{account}
                                           │  runs the rules in memory, writes changes to Firestore
                                           ▼
                                       Firestore  (merchants, offers, redemptions, campaigns, ledger, users, ...)
 ```
 
-**Sign-in flow.** The app asks Firebase to text a code (`PhoneAuth.sendCode`), the person types it
-(`PhoneAuth.confirmCode`), Firebase signs them in on the device, and the app then calls `POST /v1/auth/session`. The
-server checks the Firebase ID token, looks up what that account (a phone number, or a verified Google or Apple email) is allowed to do, and answers with the role
+**Sign-in flow.** The sign-in screen has no phone box and no *Send code*: it shows *Continue with Google* (Android) or *Continue with Apple* (iOS), one button per provider the platform supports. The person picks an account in the system sheet, Firebase signs them in on the device, and the app then calls `POST /v1/auth/session`. The
+server checks the Firebase ID token, looks up what that account (the verified Google or Apple email) is allowed to do, and answers with the role
 (`consumer`, `merchant` or `admin`). Every later request carries a fresh ID token (the Firebase SDK refreshes it; the
-server checks it every time). The server never sends or checks SMS codes itself: Firebase does, and it proves the
-app is genuine (Play Integrity on Android; silent push or reCAPTCHA on iOS) before it sends anything.
+server checks it every time). The server never handles a password or a code: Google or Apple proves who the person is. An account that signed in by phone in an earlier version keeps working, because the server still accepts a token with a phone number.
 
-**Roles.** Sign-in proves an account: a phone number, or the email of a Google or Apple sign-in. What it may do comes from the server only:
+**Roles.** Sign-in proves an account: the email of a Google or Apple sign-in (or, for an earlier phone sign-in, a phone number). What it may do comes from the server only:
 
 - **admin**: any number listed in the `ADMIN_PHONES` environment variable (comma separated, `+923001234567` form), or an email in `ADMIN_EMAILS` (Google or Apple sign-in), or a
   Firestore document `users/+923001234567` (or `users/you@example.com`, lower case) with `{ role: "admin" }`.
@@ -58,12 +58,11 @@ within about a minute, and the app shows the new role after the person signs out
 
 I could not create any of these for you: they live in your Google account.
 
-1. A **Firebase project** on the **Blaze** (pay as you go) plan. Cloud Run, Cloud Build and Firebase phone sign-in all need it. SMS
-   codes are billed per message and Firebase limits how many can be sent; check the current numbers on
+1. A **Firebase project**. Cloud Run and Cloud Build need the **Blaze** (pay as you go) plan. The app no longer sends SMS codes, so it does not use the SMS part that Firebase bills; check the current numbers on
    [Firebase's limits page](https://firebase.google.com/docs/auth/limits) and [pricing page](https://firebase.google.com/pricing).
 2. `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) from that project.
 3. For iOS: an Apple developer account (APNs key, signing). For Android: your app's SHA-1 and SHA-256 fingerprints.
-4. The phone numbers of the people who should be admins.
+4. The Google or Apple email addresses of the people who should be admins.
 5. For the privacy policy and the web delete page (step 6): the **name** of the person or business that runs DealRadar, a **contact email**, and
    the **API key of a Firebase web app**. Nobody but you can say who runs the service, so the policy shows a red "not set" marker until you do.
 
@@ -76,7 +75,7 @@ pay-as-you-go plan). Check the live pages before you decide ([Firestore quotas](
 | Piece | On the free plan (Spark) | Notes |
 |---|---|---|
 | **Firestore** (the database) | **Yes.** No-cost quota per day: 1 GiB stored, 50,000 document reads, 20,000 writes, 20,000 deletes, for one database per project. | The server reads **every document each time it starts**, so each restart costs as many reads as there are documents (the sample catalogue is 342). Writing the sample catalogue once is 342 writes. |
-| **Phone sign-in with real SMS** | **No.** Google's limits page says verification SMS is on the Blaze plan only. | **Fictional test numbers** (Authentication → Sign-in method → Phone → *Phone numbers for testing*) send no SMS, and Firebase suggests them for testing. I could not check in a console whether they are offered on Spark. |
+| **Phone sign-in with real SMS** | **No.** Google's limits page says verification SMS is on the Blaze plan only. **The app no longer uses it.** | **Fictional test numbers** (Authentication → Sign-in method → Phone → *Phone numbers for testing*) send no SMS, and Firebase suggests them for testing. I could not check in a console whether they are offered on Spark. |
 | **Google and Apple sign-in** | **Not checked.** Neither sends an SMS, and SMS is the part Google's limits page lists as Blaze-only; I did not find or read a page that prices these two providers, so confirm it in your console before relying on it. | Apple sign-in also needs an Apple Developer account for the iOS app, which I have not looked into. |
 | **Cloud Run** (the server) and Cloud Build | **No: it needs a billing account.** Its own free tier is generous at low traffic. | I did not find Google's page stating this in my search; confirm it on the Cloud Run and Firebase pricing pages. |
 | **Hosting** | Has a free quota; the rewrite to Cloud Run in `firebase.json` is a Cloud Run feature. | |
@@ -97,8 +96,7 @@ addresses by default and the app has no debug exception for it. I have not built
 ### 1. Firebase console
 
 1. Create the project; upgrade to **Blaze**.
-2. **Build → Authentication → Sign-in method → Phone → Enable.** Optionally add **phone numbers for testing** (a fake
-   number with a fixed code, no SMS sent): useful for store review and for your own testing.
+2. **Build → Authentication → Sign-in method → Google → Enable** (and **Apple** for iOS, see "Google and Apple sign-in" below). Do **not** enable Phone: the app has no phone box, so nothing needs it, and a method you don't use is a door you don't need.
 3. **Build → Firestore Database → Create database** in **production mode**. The location **cannot be changed later**. For
    Lahore, `asia-south1` (Mumbai) is the nearest I know of; check it is available to you.
 4. **Project settings → Your apps**: add an Android app (`com.dealradar.app`) with your SHA-1 and SHA-256, and an iOS app
@@ -108,11 +106,8 @@ addresses by default and the app has no debug exception for it. I have not built
    (step 6). It is not a secret: it only tells Google which project the page belongs to. (Use this web key, not the Android key: the Android
    key may be restricted to your app and would be refused in a browser.) Then **Authentication → Settings → Authorized domains** and check that
    the domain the pages are served from is listed (`YOUR_PROJECT_ID.web.app` and `.firebaseapp.com` are by default; add a custom domain yourself).
-   Also consider **Authentication → Settings → SMS region policy**: allow only Pakistan, so the page can't be used to send codes abroad.
-6. Follow Firebase's phone-auth pages for each platform for the parts only the console can do: on Android enable the
-   **Play Integrity API** for the project; on iOS upload an **APNs authentication key** (Project settings → Cloud
-   Messaging) and add the `REVERSED_CLIENT_ID` from the plist as a URL scheme (`iosApp/project.yml`).
-7. For **Continue with Google** and **Continue with Apple**, follow "Google and Apple sign-in" below. Enable only the sign-in methods the app uses (Phone, Google, Apple): the server refuses emails from any other method, but a method you don't use is a door you don't need.
+6. Add the `REVERSED_CLIENT_ID` from the iOS plist as a URL scheme (`iosApp/project.yml`) so Google's sign-in can return to the app. After you enable Google and add your SHA fingerprints, **download `google-services.json` again**: a file made before that has an empty `oauth_client` list and the Google button will say it isn't set up.
+7. For **Continue with Google** and **Continue with Apple**, follow "Google and Apple sign-in" below. Enable only the sign-in methods the app uses (Google, Apple): the server refuses emails from any other method.
 
 ### 2. Deploy the server (Cloud Run)
 
@@ -125,7 +120,7 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 gcloud run deploy dealradar-api --source . --region asia-south1 \
   --allow-unauthenticated \
   --min-instances 1 --max-instances 1 --no-cpu-throttling --memory 1Gi \
-  --set-env-vars "^@^FIREBASE_PROJECT_ID=YOUR_PROJECT_ID@ADMIN_PHONES=+923001234567@OPERATOR_NAME=Your Name or Business@CONTACT_EMAIL=privacy@example.com@FIREBASE_WEB_API_KEY=YOUR_WEB_API_KEY"
+  --set-env-vars "^@^FIREBASE_PROJECT_ID=YOUR_PROJECT_ID@ADMIN_EMAILS=you@example.com@OPERATOR_NAME=Your Name or Business@CONTACT_EMAIL=privacy@example.com@FIREBASE_WEB_API_KEY=YOUR_WEB_API_KEY"
 ```
 
 (The `^@^` makes `@` the separator between variables, so a business name with a comma in it is safe. `OPERATOR_NAME`, `CONTACT_EMAIL` and
@@ -178,7 +173,7 @@ curl "https://YOUR_PROJECT_ID.web.app/v1/feed?city=lahore"          # JSON (empt
 curl -i https://YOUR_PROJECT_ID.web.app/v1/merchant/wallet          # 401 unauthenticated
 ```
 
-Then sign in from the app with your admin number (a real SMS arrives; or a Firebase test number). **Me → DealRadar team**
+Then sign in from the app with *Continue with Google*, using the Google account whose email you made admin. **Me → DealRadar team**
 should appear.
 
 ### 6. The privacy policy and the web "delete my account" page
@@ -191,7 +186,7 @@ deleted without installing the app**. The server serves both, so there is nothin
 | `https://YOUR_PROJECT_ID.web.app/privacy` | The privacy policy. |
 | `https://YOUR_PROJECT_ID.web.app/delete-account` | Delete my account: confirm the number with a one-time code, tick a box, delete. |
 
-How the delete page works: it loads Firebase's own sign-in (the same SMS code as the app, or a Google pop-up), shows the number or email back, and only after the person ticks
+How the delete page works: it loads Firebase's own sign-in (a Google pop-up; there is no phone step), shows the email back, and only after the person ticks
 *I understand this cannot be undone* calls `DELETE /v1/me` with their sign-in token: the same call, with the same rules, as **Me → Delete my data** in the
 app (see "Limits"). It then shows what was removed. If the Firebase scripts can't load, or `FIREBASE_WEB_API_KEY` isn't set, the form is replaced by an
 "email us" notice.
@@ -211,7 +206,7 @@ The server logs a warning at start-up for each one that is missing.
 **In Google Play Console** (I can't see your console, so check each against what it shows today):
 
 1. **Store listing / App content → Privacy policy:** enter the `/privacy` address.
-2. **App content → Data safety:** answer the form from the table in the policy. In short: *phone number* is collected when someone signs in with a code, and *email address* (and, for Google, possibly the name and profile picture address) when they continue with Google or Apple (Apple may give a hidden relay address): each to create the account and keep
+2. **App content → Data safety:** answer the form from the table in the policy. In short: *email address* (and, for Google, possibly the name and profile picture address) when they continue with Google or Apple (Apple may give a hidden relay address; a *phone number* is also held for anyone who signed in by phone in an earlier version): each to create the account and keep
    codes yours; not shared; required to sign in); a *random install ID* and the *city and search words* are sent with ad requests (to choose an ad and
    limit repeats; not stored per person); *location* never leaves the phone, so it is not collected; data is encrypted in transit; people can ask for
    deletion. Where it asks for a way to request deletion, enter the `/delete-account` address.
@@ -228,9 +223,9 @@ Pages are cached for about 5 minutes in browsers and 15 minutes at Hosting's CDN
 
 ## Google and Apple sign-in
 
-Besides the phone code, people can **Continue with Google** (Android, and the web delete page) or **Continue with Apple** (iOS; Apple's rules require it once an iOS app offers Google). The app signs in with the provider, Firebase turns that into the same kind of ID token as a phone sign-in, and the server's `POST /v1/auth/session` answers who it is. Nothing else about the flow changes. The demo build has no Firebase and shows neither button.
+People sign in with **Continue with Google** (Android, and the web delete page) or **Continue with Apple** (iOS; Apple's rules require it once an iOS app offers Google). There is no phone box and no SMS code in the app any more. The app signs in with the provider, Firebase turns that into an ID token, and the server's `POST /v1/auth/session` answers who it is. The demo build has no Firebase: its buttons open one clearly-labelled sample shopper and no Google or Apple account is used.
 
-**What the server trusts.** The account key is the phone number, or, for Google and Apple, the **lower-case email address**. An email counts only when Firebase says the sign-in came from `google.com` or `apple.com` **and** the provider marked the address verified. Anything else (an email and password user, an unverified address) is treated as a visitor, so nobody can sign up with an admin's address and inherit the role. A phone number in the token wins over an email.
+**What the server trusts.** The account key is the **lower-case email address** from a Google or Apple sign-in (or the phone number in the token of an account made by phone in an earlier version). An email counts only when Firebase says the sign-in came from `google.com` or `apple.com` **and** the provider marked the address verified. Anything else (an email and password user, an unverified address) is treated as a visitor, so nobody can sign up with an admin's address and inherit the role. A phone number in the token wins over an email.
 
 **Set-up, once (none of it can be done from the repository):**
 
@@ -240,7 +235,7 @@ Besides the phone code, people can **Continue with Google** (Android, and the we
 4. **Web delete page:** **Authentication → Settings → Authorized domains** must list the domain the page is served from (`YOUR_PROJECT_ID.web.app` is by default), or Google's pop-up is refused.
 5. **Admin by email:** see the next section.
 
-**Two accounts, not one.** A person who signs in with their number on one day and with Google on another has **two accounts**: separate codes, saved items and (for a merchant) separate roles. Nothing links them. A merchant is added by phone number in the app, so a merchant who wants Google sign-in needs a `users/their@email` document with `role` = `merchant` and a `merchantId` (the same as for a number).
+**Two accounts, not one.** A person who signed in with their number in an earlier version and now signs in with Google has **two accounts**: separate codes, saved items and (for a merchant) separate roles. Nothing links them. A merchant is added by the owner's Google or Apple email in the app. A merchant recorded by phone number before this change still signs in with that number's old account, so give it a new owner email from the merchant's page and the old number becomes an ordinary shopper.
 
 **Apple's private relay.** If a person hides their email, Apple gives the app an address ending `@privaterelay.appleid.com`. That is their account key from then on.
 
@@ -304,12 +299,12 @@ The server starts with whatever Firestore holds. A new project is empty. Four wa
   the server, delete the collections `campaigns`, `ledger`, `topUpKeys` and `adDays` in the Firebase console, and start it again.
 - **Try it with sample data on deploy:** deploy once with `SEED_DEMO_DATA=true`. If, and only if, the database is empty, the server
   imports the same made-up Lahore data. **Never use this on the real project.** It never creates campaigns or wallet money (use `seed-demo-ads` for that, on a staging project only).
-- **Real merchants and products, in the app (recommended):** sign in with a number from `ADMIN_PHONES`, then open
+- **Real merchants and products, in the app (recommended):** sign in with Google using an email from `ADMIN_EMAILS` (or one you made admin with `set-admin`), then open
   **Me → DealRadar team**.
-  - **Merchants → Add a merchant:** shop name, category, an optional tagline and public contact number, the **owner's mobile
-    number** (the number they will sign in with), and the first branch (name, area, address, exact location, opening hours).
+  - **Merchants → Add a merchant:** shop name, category, an optional tagline and public contact number, the **owner's Google or Apple
+    email** (the one they will sign in with, such as `name@gmail.com`), and the first branch (name, area, address, exact location, opening hours).
     The location must be within 60 km of a launched city. Saving writes the `merchants`, `branches` and `merchantOwners`
-    documents to Firestore **before** the app is told it worked, and from that moment the owner's phone signs in as that
+    documents to Firestore **before** the app is told it worked, and from that moment the owner signs in as that
     merchant. No `users` document is needed. The owner then creates offers in the app and your admin approves them in
     **Admin review queue**.
   - **Products → Add a product:** name, brand, category, and up to 8 variants (storage, colour and so on), each with its spec
@@ -344,8 +339,8 @@ The server starts with whatever Firestore holds. A new project is empty. Four wa
   document stops the server at start with a message naming it, rather than serving wrong data.
 
 Collections: `merchants`, `branches`, `products`, `offers`, `sellerPrices`, `priceHistory`, `redemptions`, `campaigns`,
-`ledger`, `topUpKeys`, `adDays`, `offerReports`, `merchantOwners` (one document per owner phone: the phone's digits are the
-document id, and the JSON holds the phone and its `merchantId`), `audit` (the admin activity log, one document per entry), and `users`.
+`ledger`, `topUpKeys`, `adDays`, `offerReports`, `merchantOwners` (one document per owner: a hex form of the lower-case email is the
+document id, and the JSON holds the email, in its old `phone` field, and its `merchantId`; owners recorded by phone before this change keep their digits as the id), `audit` (the admin activity log, one document per entry), and `users`.
 
 ## Taking money for ads
 
@@ -407,7 +402,7 @@ Read these before you launch.
   unused and expired codes and their reports, unlinks the codes they already used (those stay as the merchant's record), deletes their `users/{phone or email}` role document and their Firebase user, and shows a deleted admin as "former team member" in the activity log.
   What it keeps: money records, ad statistics, offers' report counts. Limits: (1) a merchant onboarded **by hand** with a `users` document is not suspended automatically when its owner deletes their account (the document goes, so that number can no longer manage it: give the business a new owner in the app);
   (2) after deletion the person's ID token may keep verifying until it expires (up to an hour) on a live project, because the server does not check revocation on every request, so someone holding it could create new records meanwhile (the Auth emulator refused it at once; a live project is untested);
-  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) the **web delete page** (step 6) covers people who can still receive an SMS code or sign in with Google (an Apple-only account deletes in the app); there is **no tool for an admin to delete someone else's account**, so a person who has lost their number and emails you has to be handled by hand in the Firebase console and Firestore (and the server restarted afterwards, because it does not notice hand edits while it runs). Decide how you will verify such a person before you publish; the page only says it may not be able to help.
+  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) the **web delete page** (step 6) covers people who can sign in with Google (an Apple-only account deletes in the app, and an account made by phone in an earlier version has no web path any more); there is **no tool for an admin to delete someone else's account**, so a person who emails you because they cannot sign in has to be handled by hand in the Firebase console and Firestore (and the server restarted afterwards, because it does not notice hand edits while it runs). Decide how you will verify such a person before you publish; the page only says it may not be able to help.
 - **The privacy policy and the delete page are written, not legally reviewed, and untested on live Google services.** Policy text is English only. The page loads Firebase's script from `gstatic.com` (pinned to `LegalPages.FIREBASE_JS_VERSION`; bump it now and then). Against the emulators I drove the whole flow in a real browser, but on a live project I have not tried: that `gstatic.com` serves that exact version (it is Google's documented address pattern and the version exists on npm, but my network blocked the host; open the page once and check the browser console), the real reCAPTCHA check, the *Authorized domains* check, a Hosting rewrite for these three paths, or a real SMS. The delete page is another place a phone number can be sent a code, so use the SMS region policy (step 1) and add App Check.
 - **The activity log is a team record, not an audit-grade one.** It is capped at the newest 5,000 entries, has no search, filter or export, records only admin actions, and can be edited by anyone with access to the database.
 - **Anonymous ad events are trusted by `deviceId`**, which anyone can change. Use [Firebase App Check](https://firebase.google.com/docs/app-check)
@@ -446,7 +441,7 @@ Verified here, by running it:
   result served the 60 products: all 88 live offers across two feed pages, every one of the 60 products reachable from an offer, a comparison for each, and search finding products by name. **Not tried:** a real Firestore project, a real service-account key, or the Spark plan's actual limits.
 - **The privacy policy and the web delete page.** 15 server tests (what the pages say, escaping, headers, the unconfigured state), plus a one-off run in Chromium against the packaged server and the Auth and Firestore emulators with
   real phone-code tokens: wrong and bad input refused, the confirmation step, deleting (the code, the Firebase user and the old token are gone; another person's account is untouched), cancelling, an unreachable server, a `502` retry, the email fallback when
-  Firebase's script can't load, and screenshots at desktop and phone widths in both themes. That browser script is not in the repository. Not tried: that `gstatic.com` serves the pinned Firebase script version (my network blocked it; the browser run used the npm copy), the real reCAPTCHA, the *Authorized domains* check, a Hosting rewrite, a real SMS.
+  Firebase's script can't load, and screenshots at desktop and phone widths in both themes. That browser script is not in the repository, and it drove the earlier version of the page that had a phone step: **the Google-only page has been syntax-checked and covered by server tests, but never run in a browser.** Not tried: that `gstatic.com` serves the pinned Firebase script version (my network blocked it; the browser run used the npm copy), the real reCAPTCHA, the *Authorized domains* check, a Hosting rewrite, a real SMS.
 
 **Not verified:** the Dockerfile and Cloud Run deploy; Firebase Hosting's rewrite and header pass-through; Firestore and Auth on a live project
 (and token revocation); **the Android and iOS Firebase code** (`FirebasePhoneAuth.kt`, `FirebasePhoneAuthBridge.swift`, `iOSApp.swift`, the Gradle
@@ -455,10 +450,10 @@ The emulator relaxes signature checks, so "forged token refused" is proven by th
 
 ## Before you launch
 
-1. Do steps 1 to 5 above on a staging project first, with a Firebase test phone number.
+1. Do steps 1 to 5 above on a staging project first, with a Google account you control.
 2. Build the Android app against it and sign in. Expect small fixes in `FirebasePhoneAuth.kt` (it has never compiled).
 3. Check `Authorization` survives the Hosting rewrite (or use the Cloud Run URL).
 4. Add one merchant and one admin; approve an offer; redeem a code; record a payment; start a boost; confirm the balance moves.
 5. Restart the Cloud Run revision and confirm the wallet and boost are still there.
-6. Set a budget alert on the project; SMS and Cloud Run both bill.
+6. Set a budget alert on the project; Cloud Run bills.
 7. Fill in `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY`, read the policy (a lawyer should), add the two web addresses to Play Console, and add App Check; then use a real project.

@@ -40,6 +40,6 @@ data class AccountErasure(
     /** Codes that were already used at a shop: kept for the merchant's records, no longer linked to the person. */
     val usedCodesUnlinked: Int,
     val reportsRemoved: Int,
-    /** The merchant that was suspended because this was its only sign-in number, or null. */
+    /** The merchant that was suspended because this was its only sign-in, or null. */
     val merchantSuspended: String? = null,
 )

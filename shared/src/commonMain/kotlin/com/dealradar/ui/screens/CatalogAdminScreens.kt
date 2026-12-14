@@ -105,7 +105,7 @@ private fun AdminGate(signedIn: Boolean, error: String?, content: @Composable ()
         Text(tr("Admin sign-in"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
         Text(reason, style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim)
         error?.let { Banner(it, tone = Tone.Error) }
-        PrimaryButton(tr("Sign in with phone"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
+        PrimaryButton(tr("Sign in"), { nav.push(Route.SignIn(reason)) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -171,7 +171,7 @@ private fun MerchantCard(a: AdminMerchant, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim,
             )
             Text(
-                if (a.ownerPhones.isEmpty()) tr("No sign-in number added here") else tr("Signs in with {phone}", "phone" to a.ownerPhones.joinToString(", ")),
+                if (a.ownerEmails.isEmpty()) tr("No sign-in email added here") else tr("Signs in with {email}", "email" to a.ownerEmails.joinToString(", ")),
                 style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim,
             )
             SelectionContainer { Text(tr("Id: {id}", "id" to m.id), style = MaterialTheme.typography.labelMedium, color = Dr.c.textFaint) }
@@ -200,8 +200,8 @@ fun AdminNewMerchantScreen() {
                     }
                     SectionHeader(tr("What happens next"))
                     Text(
-                        tr("The owner signs in with {phone}.", "phone" to made.ownerPhones.joinToString(", ")) + " " +
-                            if (s.demo) tr("In this demo the code is always 123456.") else tr("Firebase texts them a one-time code. If they were already signed in on their phone, they need to sign out and in again.") ,
+                        tr("The owner signs in with {email}.", "email" to made.ownerEmails.joinToString(", ")) + " " +
+                            tr("They choose Continue with Google or Apple. If they were already signed in, they need to sign out and in again."),
                         style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim,
                     )
                     Text(tr("They can then create offers. You approve each one in the Admin review queue, and add ad balance with Ad revenue → Record a payment."), style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim)
@@ -223,8 +223,8 @@ fun AdminNewMerchantScreen() {
                     DrSwitch(s.verified, vm::onVerified)
                 }
 
-                SectionHeader(tr("Who signs in"), subtitle = tr("This number receives the sign-in code. It is never shown to shoppers."))
-                DrTextField(s.ownerPhone, vm::onOwnerPhone, tr("Owner's mobile number"), keyboardType = KeyboardType.Phone, placeholder = "0300 1234567", enabled = !s.busy)
+                SectionHeader(tr("Who signs in"), subtitle = tr("This is the Google or Apple email the owner signs in with. It is never shown to shoppers."))
+                DrTextField(s.ownerEmail, vm::onOwnerEmail, tr("Owner's Google or Apple email"), keyboardType = KeyboardType.Email, placeholder = "name@gmail.com", enabled = !s.busy)
 
                 SectionHeader(tr("First branch"), subtitle = tr("Offers say where they are valid, so every merchant needs one branch."))
                 DrTextField(s.branchName, vm::onBranchName, tr("Branch name"), placeholder = tr("For example Gulberg III"), enabled = !s.busy)
@@ -507,7 +507,7 @@ fun AdminMerchantDetailScreen(merchantId: String) {
                     if (draft != null) BranchForm(draft, s, vm)
                     else SecondaryButton(tr("Add a branch"), vm::addBranch, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, enabled = !s.busy)
 
-                    SectionHeader(tr("Delete this merchant"), subtitle = tr("Removes it with its branches, offers and sign-in number. Only possible if no customer has claimed a code from it and it has no ad balance or boosts. Otherwise suspend it."))
+                    SectionHeader(tr("Delete this merchant"), subtitle = tr("Removes it with its branches, offers and sign-in email. Only possible if no customer has claimed a code from it and it has no ad balance or boosts. Otherwise suspend it."))
                     if (s.pending == PendingAction.DeleteMerchant) ConfirmCard(
                         tr("Delete {name}? This can't be undone.", "name" to a.merchant.name), tr("Yes, delete it"), vm::confirm, vm::cancelPending, s.busy,
                     ) else SecondaryButton(tr("Delete merchant"), vm::askDeleteMerchant, Modifier.fillMaxWidth(), icon = Icons.Rounded.Delete, tint = Dr.c.hot, enabled = !s.busy)
@@ -534,13 +534,13 @@ private fun MerchantDetailsForm(s: MerchantDetailState, vm: AdminMerchantViewMod
             DrSwitch(s.verified, vm::onVerified)
         }
         Text(
-            if (a.ownerPhones.isEmpty()) tr("No sign-in number added here") else tr("Signs in with {phone}", "phone" to a.ownerPhones.joinToString(", ")),
+            if (a.ownerEmails.isEmpty()) tr("No sign-in email added here") else tr("Signs in with {email}", "email" to a.ownerEmails.joinToString(", ")),
             style = MaterialTheme.typography.titleSmall, color = Dr.c.text,
         )
         DrTextField(
-            s.ownerPhone, vm::onOwnerPhone, tr("New sign-in number (leave empty to keep)"), keyboardType = KeyboardType.Phone, placeholder = "0300 1234567", enabled = !s.busy,
+            s.ownerEmail, vm::onOwnerEmail, tr("New sign-in email (leave empty to keep)"), keyboardType = KeyboardType.Email, placeholder = "name@gmail.com", enabled = !s.busy,
         )
-        Text(tr("A new number replaces the old one straight away: the old number becomes an ordinary shopper account."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
+        Text(tr("A new email replaces the old one straight away: the old email becomes an ordinary shopper account."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textFaint)
         FormProblems(s.errors, s.error)
         PrimaryButton(tr("Save changes"), vm::save, Modifier.fillMaxWidth(), icon = Icons.Rounded.Save, loading = s.busy)
     }

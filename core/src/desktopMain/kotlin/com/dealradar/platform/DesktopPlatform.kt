@@ -79,3 +79,5 @@ actual fun platformModule(): Module = module {
 }
 
 actual fun platformHttpEngine(): io.ktor.client.engine.HttpClientEngine = io.ktor.client.engine.cio.CIO.create()
+
+actual fun platformSocialProviders(): List<com.dealradar.data.remote.SocialProvider> = com.dealradar.data.remote.SocialProvider.values().toList()

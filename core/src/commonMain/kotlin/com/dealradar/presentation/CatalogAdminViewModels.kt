@@ -160,7 +160,7 @@ data class MerchantFormState(
     val name: String = "",
     val category: Category = Category.Food,
     val tagline: String = "",
-    val ownerPhone: String = "",
+    val ownerEmail: String = "",
     val contactPhone: String = "",
     val verified: Boolean = false,
     val branchName: String = "",
@@ -193,7 +193,7 @@ class AdminMerchantFormViewModel(
     fun onName(v: String) = edit { copy(name = v.take(80)) }
     fun onCategory(v: Category) = edit { copy(category = v) }
     fun onTagline(v: String) = edit { copy(tagline = v.take(100)) }
-    fun onOwnerPhone(v: String) = edit { copy(ownerPhone = v.take(20)) }
+    fun onOwnerEmail(v: String) = edit { copy(ownerEmail = v.trim().take(254)) }
     fun onContactPhone(v: String) = edit { copy(contactPhone = v.take(20)) }
     fun onVerified(v: Boolean) = edit { copy(verified = v) }
     fun onBranchName(v: String) = edit { copy(branchName = v.take(60)) }
@@ -215,7 +215,7 @@ class AdminMerchantFormViewModel(
         if (lat == null) problems += "Latitude: enter a number such as 31.5204."
         if (lon == null) problems += "Longitude: enter a number such as 74.3587."
         val input = MerchantInput(
-            name = s.name, category = s.category, tagline = s.tagline, contactPhone = s.contactPhone.ifBlank { null }, ownerPhone = s.ownerPhone,
+            name = s.name, category = s.category, tagline = s.tagline, contactPhone = s.contactPhone.ifBlank { null }, ownerEmail = s.ownerEmail,
             verified = s.verified, branch = BranchInput(s.branchName, s.area, s.address, lat ?: 0.0, lon ?: 0.0, s.hours),
         )
         // The location rule can't be judged until both coordinates are numbers, so don't pile a second message on top of the first.
@@ -502,8 +502,8 @@ data class MerchantDetailState(
     val category: Category = Category.Food,
     val tagline: String = "",
     val contactPhone: String = "",
-    /** Empty keeps the sign-in numbers as they are. */
-    val ownerPhone: String = "",
+    /** Empty keeps the sign-in email as it is. */
+    val ownerEmail: String = "",
     val verified: Boolean = false,
     val errors: List<String> = emptyList(),
     val error: String? = null,
@@ -548,7 +548,7 @@ class AdminMerchantViewModel(
     private fun apply(a: AdminMerchant) = _state.update {
         it.copy(
             merchant = a, name = a.merchant.name, category = a.merchant.category, tagline = a.merchant.tagline, contactPhone = a.merchant.phone.orEmpty(),
-            verified = a.merchant.verified, ownerPhone = "", errors = emptyList(), error = null,
+            verified = a.merchant.verified, ownerEmail = "", errors = emptyList(), error = null,
         )
     }
 
@@ -557,13 +557,13 @@ class AdminMerchantViewModel(
     fun onCategory(v: Category) = edit { copy(category = v) }
     fun onTagline(v: String) = edit { copy(tagline = v.take(100)) }
     fun onContactPhone(v: String) = edit { copy(contactPhone = v.take(20)) }
-    fun onOwnerPhone(v: String) = edit { copy(ownerPhone = v.take(20)) }
+    fun onOwnerEmail(v: String) = edit { copy(ownerEmail = v.trim().take(254)) }
     fun onVerified(v: Boolean) = edit { copy(verified = v) }
 
     /** What is wrong with the details form, or the request it makes. */
     fun buildUpdate(): Pair<MerchantUpdate?, List<String>> {
         val s = _state.value
-        val input = MerchantUpdate(s.name, s.category, s.tagline, s.contactPhone.ifBlank { null }, s.ownerPhone, s.verified)
+        val input = MerchantUpdate(s.name, s.category, s.tagline, s.contactPhone.ifBlank { null }, s.ownerEmail, s.verified)
         val problems = CatalogValidator.merchantUpdate(input).map { it.toString() }
         return (if (problems.isEmpty()) input else null) to problems
     }

@@ -151,9 +151,7 @@ fun AboutScreen() {
             Fact(Icons.Rounded.Visibility, tr("Comparing products"), tr("We only match listings we're confident are the same product and variant. Totals include delivery, so the cheapest sticker price isn't always the cheapest buy."))
             Fact(Icons.Rounded.Shield, tr("Your privacy"), tr("Location is optional and stays on your device. You can browse without an account. Everything the app stores about you can be deleted from Me → Delete my data."))
             if (koinGet<AppMode>().demo) Fact(Icons.Rounded.Storage, tr("About this build"), tr("This is a demonstration build running against a built-in mock server with sample Lahore data. No real merchants, prices or SMS messages are involved."))
-            else Fact(Icons.Rounded.Storage, tr("Your account"), if (koinGet<com.dealradar.data.repo.AuthRepository>().socialProviders.isEmpty())
-                tr("You sign in with your mobile number: we text you a one-time code. Your number is used to recognise you and to keep your redemption codes yours.")
-            else tr("You sign in with a one-time code we text to your mobile number, or with your Google or Apple account. Your number or email address is used to recognise you and to keep your redemption codes yours. A number and a Google or Apple account are separate accounts."))
+            else Fact(Icons.Rounded.Storage, tr("Your account"), tr("You sign in with your Google or Apple account: there is no password and no phone number to give. Your email address is used to recognise you and to keep your redemption codes yours."))
         }
     }
 }

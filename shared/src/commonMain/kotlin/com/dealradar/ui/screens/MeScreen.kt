@@ -272,7 +272,7 @@ fun MeScreen() {
         title = { Text(tr("Delete your data?"), color = Dr.c.text) },
         text = { Text(
             if (s.role == null) tr("This removes your saved deals, watchlist, codes, alerts and settings from this device and signs you out. It can't be undone.")
-            else if (s.role == "merchant") tr("This deletes your account on our servers and everything on this device. Your business stays on DealRadar but is suspended, because it will have no sign-in number: contact DealRadar to hand it to someone else. It can't be undone.")
+            else if (s.role == "merchant") tr("This deletes your account on our servers and everything on this device. Your business stays on DealRadar but is suspended, because it will have no sign-in email: contact DealRadar to hand it to someone else. It can't be undone.")
             else tr("This deletes your account on our servers (your codes and reports) and your saved deals, watchlist, alerts and settings on this device. Codes you already used at a shop stay in the shop's records without your name. It can't be undone."),
             color = Dr.c.textDim,
         ) },

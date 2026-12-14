@@ -176,8 +176,8 @@ The numbers below are in `AdPolicy` and `AdPricing` (`domain/logic/AdEngine.kt`)
 Rules in `CatalogValidator` (`domain/logic/CatalogValidator.kt`), enforced on the server and mirrored on the device.
 
 - **Who:** DealRadar admins only. Nothing a merchant or shopper does can create a merchant or product.
-- **Merchant:** a name (not already used, ignoring case and spacing), a category, a valid Pakistani mobile number for the owner, an optional valid contact number, and one branch with a name, area, address and opening hours. The branch location must be within 60 km of a launched city.
-- **Owner's number:** it becomes that merchant's sign-in. One number owns one merchant. A demo number or one of the operator's admin numbers can't be used, because the role would not be what the admin intended. Owner numbers are shown to admins only, never in the public directory or feed.
+- **Merchant:** a name (not already used, ignoring case and spacing), a category, the owner's Google or Apple email address, an optional valid contact number, and one branch with a name, area, address and opening hours. The branch location must be within 60 km of a launched city.
+- **Owner's email:** the Google or Apple address the owner will sign in with; it becomes that merchant's sign-in (lower-cased and checked for a plausible address; a phone number is refused). One email owns one merchant. One of the operator's admin emails can't be used, because the role would not be what the admin intended. Owner emails are shown to admins only, never in the public directory or feed. An owner recorded by phone before sign-in became Google and Apple only still works; give that merchant a new owner email to move it over.
 - **Product:** a name and brand (the pair must be new), a category, 1 to 8 variants, each with a label, up to 8 spec lines and 1 to 10 seller prices. At most one price per seller per variant.
 - **Seller price:** from Rs 1 to Rs 10,000,000; delivery and fees optional, each up to Rs 100,000; a seller name; an optional warranty and link. It is stored as an *editorial* price, checked now.
 - **New merchants start unverified** unless the admin ticks *Verified*. Their offers still go through the normal review before anyone sees them (§1).
@@ -187,7 +187,7 @@ Rules in `CatalogValidator` (`domain/logic/CatalogValidator.kt`), enforced on th
 
 The same validator and the same "admin only, all or nothing" rules apply as when adding.
 
-- **Edit a merchant:** name (still unique, ignoring case and spacing; keeping its own name is fine), category, tagline, contact number, *Verified*. A blank owner number keeps the current sign-in numbers; a different number **replaces** all of them at once, so the old number stops being this merchant's sign-in and becomes an ordinary shopper account (the server stops treating the old number as that merchant at once; an app that is already signed in keeps showing the old role until the person signs out and in). Reserved numbers and numbers owning another merchant are refused.
+- **Edit a merchant:** name (still unique, ignoring case and spacing; keeping its own name is fine), category, tagline, contact number, *Verified*. A blank owner email keeps the current sign-ins; a different email **replaces** all of them at once, so the old email stops being this merchant's sign-in and becomes an ordinary shopper account (the server stops treating the old email as that merchant at once; an app that is already signed in keeps showing the old role until the person signs out and in). Reserved emails and emails owning another merchant are refused.
 - **Suspend and reinstate:** suspending a merchant sets every live or approved offer of theirs to `Suspended` (so none is public), refuses the merchant's attempts to submit offers or resume paused ones (403), and refuses an admin's approval of one of its offers (409) until it is reinstated. Its boosts end through the normal rule that a campaign ends when its offer ends, so the unspent budget returns to its balance (§10). Offers the merchant had paused stay paused. Reinstating restores exactly the offers that suspending took down; boosts that ended do not restart. Both are idempotent.
 - **Delete a merchant:** only when nothing customer- or money-related points at it: no customer has claimed a code for its offers and it has no ad balance, ledger entries or campaigns. Otherwise it is refused (409) and suspending is the way. A deleted merchant takes its branches, offers and sign-in numbers with it.
 - **Branches:** at most 20 per merchant, the same location and field rules as the first branch, and a name unique within the merchant. A merchant always keeps at least one branch. A branch can't be removed while a submitted, approved, live or paused offer is valid only at that branch (409); an offer valid at several branches just loses it.
@@ -200,9 +200,9 @@ The same validator and the same "admin only, all or nothing" rules apply as when
 
 `DELETE /v1/me`, called by **Me → Delete my data** for anyone signed in, in any role.
 
-- **Erased:** the person's unused and expired redemption codes; the reports they filed; their link to codes they already used; their sign-in number if they own a merchant; on the real server also their role document and their Firebase user.
+- **Erased:** the person's unused and expired redemption codes; the reports they filed; their link to codes they already used; their sign-in if they own a merchant; on the real server also their role document and their Firebase user.
 - **Kept, because it is not about them:** a used code's record for the merchant (so "customers have claimed codes" and daily redemption counts stay true), each offer's report count, ad statistics, and money records.
-- **A merchant's only owner:** the number is removed and the merchant is suspended (§12), because nothing should stay live with nobody to manage it. The team can assign a new owner and reinstate it. If the merchant has another sign-in number it is left alone.
+- **A merchant's only owner:** the sign-in is removed and the merchant is suspended (§12), because nothing should stay live with nobody to manage it. The team can assign a new owner and reinstate it. If the merchant has another sign-in it is left alone.
 - **The activity log:** entries keep what was done, but the person's number becomes "former team member". Summaries never contain phone numbers.
 - **Order and failure:** the device is only wiped after the server confirms. Offline, or a failed save, deletes nothing and the person is told. It is safe to repeat: a second call finds nothing and succeeds.
 - **Not covered:** database backups you keep yourself, Google's own logs, and the ID token the person held (it may verify until it expires on a live project).
@@ -219,15 +219,15 @@ The same validator and the same "admin only, all or nothing" rules apply as when
 
 Two public pages, `/privacy` and `/delete-account`, served by `:server` (`LegalPages.kt`, text in `server/src/main/resources/web`).
 
-- **The policy states what the code does, nothing more.** It is a list of facts that must stay true: a phone number, or the email of a Google or Apple sign-in, is collected only at sign-in; codes and reports are
+- **The policy states what the code does, nothing more.** It is a list of facts that must stay true: the email of a Google or Apple sign-in (and a phone number, for anyone who signed in by phone in an earlier version) is collected only at sign-in, and the app asks for no phone number; codes and reports are
   linked to it; the ad request carries only the city, the search words, the categories and a random install id; location never leaves the phone; the banks a person holds cards from stay on the phone (only banks picked in a search filter are sent, with that search), and no card number is ever asked for; merchants see a code and an offer
-  but never a phone number; owner numbers are visible to admins only; the database can be reached only through the server; the Android and iOS apps contain no analytics, advertising or crash-reporting
+  but never a phone number; owner emails are visible to admins only; the database can be reached only through the server; the Android and iOS apps contain no analytics, advertising or crash-reporting
   software of other companies **unless the server has `ADMOB_ENABLED=true`**, in which case the policy instead discloses Google's ad software (§10 "Network fill") and
   drops the sentences that would be false ("no advertising software", "doesn't use your advertising ID", "we don't use advertising networks"). **If you change any of these, change the policy and `LegalPages.POLICY_UPDATED` in the same pull request**, and re-check Google Play's Data safety form.
 - **Who runs the service is not guessed.** `OPERATOR_NAME` and `CONTACT_EMAIL` fill it in. Missing, the page shows a red "not set" marker and tells search engines not to index it.
-- **The delete page does exactly what the app's button does** (§13), after proving the number with a one-time code: it shows the number back, needs a ticked box, and calls `DELETE /v1/me`. It never deletes
-  on a page load, never from a link, and cannot be framed by another site. It does not touch the phone's own data, and says so. Only Pakistani mobile numbers are accepted, the same rule as the app.
-- **Not covered:** a person who no longer has their number can only email the operator; there is no admin tool to delete someone else's account (docs/BACKEND.md, "Limits").
+- **The delete page does exactly what the app's button does** (§13), after the person signs in with Google: it shows the email back, needs a ticked box, and calls `DELETE /v1/me`. It never deletes
+  on a page load, never from a link, and cannot be framed by another site. It does not touch the phone's own data, and says so. It has no phone step, so an account made by phone in an earlier version cannot be deleted there.
+- **Not covered:** a person who cannot sign in with Google (or an earlier phone account) can only email the operator; there is no admin tool to delete someone else's account (docs/BACKEND.md, "Limits").
 
 ## 16. Bank-card discounts (`CardOffers.kt`, `OfferValidator.kt`)
 
@@ -263,16 +263,16 @@ An offer can carry up to four **card discounts**: "pay with this bank's card and
 
 ## 18. Who may do what: shoppers, merchants and admins (`Principal`, `BackendEngine.require`, `server/Auth.kt`)
 
-**Sign-in proves an account: a phone number, or a Google or Apple email. The server decides what that account may do.** The account never says what it is: the app asks the server (`POST /v1/auth/session`) and shows the role it gets back, and every later request is checked again on the server. Nothing in the app, in a token or in Firestore lets a person promote themselves: Firestore's rules deny every read and write from an app, so only the server can read the roles.
+**Sign-in proves an account: a Google or Apple email (or, for an account made by phone in an earlier version, a phone number). The server decides what that account may do.** The account never says what it is: the app asks the server (`POST /v1/auth/session`) and shows the role it gets back, and every later request is checked again on the server. Nothing in the app, in a token or in Firestore lets a person promote themselves: Firestore's rules deny every read and write from an app, so only the server can read the roles.
 
-### 18.1 How a number gets its role (checked in this order)
+### 18.1 How an account gets its role (checked in this order)
 
-1. **Admin:** the number is in the `ADMIN_PHONES` setting of the server (always wins, whatever else is stored for it), **or** its Firestore document `users/+923001234567` says `{ role: "admin" }`.
-2. **Merchant:** its document says `{ role: "merchant", merchantId: "m_..." }` and that merchant exists (a missing or unknown `merchantId` grants nothing), **or** it is the *owner number* an admin entered when adding the merchant in the app (stored in `merchantOwners`; it signs in as that merchant at once, with no `users` document).
-3. **Shopper:** every other signed-in number.
+1. **Admin:** the account is in the `ADMIN_EMAILS` (or, for a phone account, `ADMIN_PHONES`) setting of the server (always wins, whatever else is stored for it), **or** its Firestore document `users/you@example.com` (or `users/+923001234567`) says `{ role: "admin" }`.
+2. **Merchant:** its document says `{ role: "merchant", merchantId: "m_..." }` and that merchant exists (a missing or unknown `merchantId` grants nothing), **or** it is the *owner email* an admin entered when adding the merchant in the app (stored in `merchantOwners`; it signs in as that merchant at once, with no `users` document).
+3. **Shopper:** every other signed-in account.
 4. **Visitor:** not signed in. A token that is missing, forged, expired, issued for another Firebase project, or without a phone number or a verified Google/Apple email also counts as a visitor. A visitor can browse and nothing else.
 
-A document or owner number never outranks the admin list, and an owner number never outranks a document. The number must match **exactly as Firebase reports it, `+923001234567`**: `ADMIN_PHONES` and the `users` document names are compared as written, so `+92 300 1234567` or `0300 1234567` will not match. The server checks the token and looks the role up on every request. A changed `users` document takes effect within about a minute (answers are cached for 60 seconds); a new owner number takes effect at once; `ADMIN_PHONES` is read when the server starts, so changing it needs a redeploy. The app shows the new role after the person signs out and in.
+A document or owner email never outranks the admin list, and an owner email never outranks a document. The account must match **exactly as Firebase reports it**: an email in lower case (`you@example.com`), a phone number as `+923001234567`; `ADMIN_EMAILS`, `ADMIN_PHONES` and the `users` document names are compared as written, so `+92 300 1234567` or `0300 1234567` will not match. The server checks the token and looks the role up on every request. A changed `users` document takes effect within about a minute (answers are cached for 60 seconds); a new owner email takes effect at once; `ADMIN_EMAILS` and `ADMIN_PHONES` are read when the server starts, so changing it needs a redeploy. The app shows the new role after the person signs out and in.
 
 **Google and Apple.** The account key of someone who continues with Google or Apple is their **email address, lower-cased**, and it works exactly like a phone number above: `ADMIN_EMAILS` and a `users/you@example.com` document replace `ADMIN_PHONES` and `users/+92...`. The server trusts an email only when Firebase says the sign-in came from `google.com` or `apple.com` **and** the provider marked the address verified; a token from any other Firebase method (email and password, for one) is a visitor, so nobody can register an admin's address on their own and inherit the role. A phone claim, when the token has one, wins over an email. **A phone account and an email account are different accounts**: the same person signing in with their number and with Google gets two shopper accounts with separate codes, and nothing links them. Apple may hand the app a private relay address (`...@privaterelay.appleid.com`); that is that person's account key, and an admin or merchant document would have to use it.
 
@@ -289,7 +289,7 @@ A document or owner number never outranks the admin list, and an owner number ne
 | Your offers, stats, drafts, submit / pause / resume, redeem a customer's code, ad balance and campaigns (`/merchant/...`) | no (401) | no (403) | **its own only** | no (403) |
 | The review queue, revenue, activity log, recording a payment, merchants, branches and products (`/admin/...`) | no (401) | no (403) | no (403) | yes |
 
-- **Roles do not stack.** An admin is refused on `/merchant/...` and a merchant on `/admin/...` (403). A person who is both needs two phone numbers. An admin or merchant *can* use the shopper features (they are signed in), such as getting a code.
+- **Roles do not stack.** An admin is refused on `/merchant/...` and a merchant on `/admin/...` (403). A person who is both needs two accounts. An admin or merchant *can* use the shopper features (they are signed in), such as getting a code.
 - **A merchant reaches only its own business.** Which merchant it is comes from the account, never from the request: another merchant's offer is refused (403) or not found (404), and a merchant cannot read another's wallet or campaigns.
 - **`401 unauthenticated`** means "sign in"; **`403 forbidden`** means "signed in, but your account can't do that". A `403` with another code (for example `payments_manual` on a self-serve top-up) is a different rule, not the role check.
 - **Not role checks, but limits that apply to everyone:** per-device ad caps, report and code rate limits, the honest-discount rules and the review queue.
@@ -298,15 +298,15 @@ A document or owner number never outranks the admin list, and an owner number ne
 
 - **Admin by email (Google or Apple sign-in):** add the address to `ADMIN_EMAILS` (comma separated) and redeploy, **or** run `./gradlew :server:run --args="set-admin you@example.com"` on your own computer (it writes `users/you@example.com` with `role` = `admin`), **or** create that document by hand. The address is lower-cased, and the person must then sign in with Google or Apple using that address.
 - **Admin by number:** add the number to `ADMIN_PHONES` (comma separated, `+923001234567`) and redeploy, **or** run `./gradlew :server:run --args="set-admin 03001234567"` on your own computer (it writes the Firestore document `users/+923001234567` with `role` = `admin`, normalising the number; it refuses a number that is a merchant in `users` unless you add `--force`; see [BACKEND.md](BACKEND.md) "Making yourself an admin"), **or** create that document by hand in the console. Prefer `ADMIN_PHONES` for the one or two owners: it also stops that number being used as a merchant's sign-in number.
-- **Merchant:** in the app, as an admin: Me → DealRadar team → Merchants → Add a merchant, and enter the owner's number. Or create `users/+923001234567` with `role` = `merchant` and `merchantId` = the id of a merchant that exists.
-- **Remove access:** delete the `users` document (it applies within a minute), or remove the number from `ADMIN_PHONES` and redeploy; for an app-created merchant, change the owner number or suspend or delete the merchant.
+- **Merchant:** in the app, as an admin: Me → DealRadar team → Merchants → Add a merchant, and enter the owner's Google or Apple email. Or create `users/owner@example.com` (or `users/+923001234567` for an earlier phone account) with `role` = `merchant` and `merchantId` = the id of a merchant that exists.
+- **Remove access:** delete the `users` document (it applies within a minute), or remove the number from `ADMIN_PHONES` and redeploy; for an app-created merchant, change the owner email or suspend or delete the merchant.
 - The demo build (no server) has one fixed demo account, a demo merchant (`+92 300 0000001`, code `123456`), so the merchant screens can be tried; the real server has none.
   **The demo has no admin account at all**, and nothing signs anyone in as an admin by a tap, in any build: an admin exists only on a real server, and the admin screens are listed in **Me** only for a signed-in admin
   (the demo build's *Developer tools* are listed for everyone; they change nothing on a server). A merchant or shopper session never opens an admin screen. The demo merchant keeps a one-tap button on the merchant screens.
 
 ### 18.4 What is not covered
 
-- No finer roles (read-only admin, a second user for a merchant, staff who can redeem but not edit): a merchant is one account (a phone number, or an email through a `users` document).
+- No finer roles (read-only admin, a second user for a merchant, staff who can redeem but not edit): a merchant is one account (an email, or a phone number from an earlier version, through a `users` document).
 - Nothing records a role change made by hand in Firestore. The activity log covers admin actions inside the app.
 - A Firebase sign-in token stays valid for up to an hour; the role is looked up on each request, so a removed admin loses access within the cache time even while the token is still valid.
 - Tested on the emulators and with fakes, never against a live Firebase project.

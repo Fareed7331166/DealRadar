@@ -105,7 +105,7 @@ a screen reader pass, 200 % text zoom, and the right-to-left layout (the pages a
 
 ## The sign-in buttons
 
-Under *Send code* the sign-in screen shows an "or" divider and one `SecondaryButton` per provider the build supports (*Continue with Google* on Android, *Continue with Apple* on iOS; none in the demo build), each with a plain Material icon and disabled while a sign-in is in progress. They are **not** Google's or Apple's official branded buttons, which the store guidelines ask for: replace them before you submit. The web delete page has a matching *Continue with Google* button in its own card, in the same outlined style as the page's other secondary buttons.
+The sign-in screen has no phone box: it is a headline, one line of explanation and one full-width `PrimaryButton` per provider the platform supports (*Continue with Google* on Android, *Continue with Apple* on iOS, both on desktop and in the demo), each with a plain Material icon and disabled while a sign-in is in progress. The demo adds an info banner saying the buttons open a sample account. If a build has no provider the screen shows a warning banner instead of a dead button. They are **not** Google's or Apple's official branded buttons, which the store guidelines ask for: replace them before you submit. The web delete page has a matching *Continue with Google* button in its own card, in the same outlined style as the page's other secondary buttons.
 
 ## Accessibility: what is and isn't done
 

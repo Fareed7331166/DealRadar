@@ -51,14 +51,47 @@ class SocialSignInPresentationTests {
 
     private fun ana(provider: SocialProvider) = SocialSession(Session("tok-$provider", "consumer"), SocialAccount("  Ana@Example.com ", "Ana"))
 
-    @Test fun theDemoOffersNoGoogleOrAppleButtons() = runTest(timeout = limit) {
-        val vm = Env().vm<AuthViewModel>(backgroundScope)
-        assertTrue(vm.state.value.socialProviders.isEmpty(), "no Firebase in the demo build")
+    @Test fun theDemoOffersThePlatformsButtonsAsStandIns() = runTest(timeout = limit) {
+        val e = Env()
+        val vm = e.vm<AuthViewModel>(backgroundScope)
+        // The test platform is the desktop build, which shows both; Android shows Google only and iOS Apple only (platformSocialProviders).
+        assertEquals(listOf(SocialProvider.Google, SocialProvider.Apple), vm.state.value.socialProviders)
+        assertTrue(e.get<AuthRepository>().isDemoSignIn, "the screen says these open a sample account")
+    }
+
+    @Test fun theDemoSignInOpensTheSameSampleShopperWhicheverButtonIsTapped() = runTest(timeout = limit) {
+        val e = Env()
+        val auth = e.get<AuthRepository>()
+        val google = auth.signInWith(SocialProvider.Google)!!
+        auth.signOut()
+        val apple = auth.signInWith(SocialProvider.Apple)!!
+        assertEquals("consumer", google.role); assertEquals("consumer", apple.role)
+        val prefs = e.get<PrefsRepository>().prefs.value
+        assertEquals(com.dealradar.data.remote.MockBackend.DEMO_SHOPPER_EMAIL, prefs.email)
+        assertNull(prefs.phone)
+        auth.signOut()
+        assertFalse(e.get<PrefsRepository>().prefs.value.signedIn); assertNull(e.get<SessionHolder>().session.value)
+    }
+
+    @Test fun aProviderTheBuildDoesNotOfferOpensNothing() = runTest(timeout = limit) {
+        val e = Env(extraModule = module { single { AuthRepository(get(), get(), get(), null, listOf(SocialProvider.Google)) } })
+        assertNull(e.get<AuthRepository>().signInWith(SocialProvider.Apple), "iOS-only Apple is not a stand-in on an Android-only demo")
+        assertFalse(e.get<PrefsRepository>().prefs.value.signedIn)
+    }
+
+    @Test fun aLiveBuildWithNoProvidersCannotSignIn() = runTest(timeout = limit) {
+        val e = Env(extraModule = module { single { AuthRepository(get(), get(), get(), null, emptyList()) } })
+        val auth = e.get<AuthRepository>()
+        assertTrue(auth.socialProviders.isEmpty()); assertFalse(auth.isDemoSignIn)
+        val vm = e.vm<AuthViewModel>(backgroundScope)
+        assertTrue(vm.state.value.socialProviders.isEmpty(), "the screen says signing in is not available here")
     }
 
     @Test fun aBuildWithFirebaseOffersTheProvidersItSupports() = runTest(timeout = limit) {
-        val vm = env(listOf(SocialProvider.Google), { ana(it) }).vm<AuthViewModel>(backgroundScope)
+        val e = env(listOf(SocialProvider.Google), { ana(it) })
+        val vm = e.vm<AuthViewModel>(backgroundScope)
         assertEquals(listOf(SocialProvider.Google), vm.state.value.socialProviders, "an Android build offers Google, not Apple")
+        assertFalse(e.get<AuthRepository>().isDemoSignIn, "a real build opens the real Google sheet")
     }
 
     @Test fun signingInWithGoogleRemembersTheEmailAndDropsTheOldPhone() = runTest(timeout = limit) {

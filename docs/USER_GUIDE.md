@@ -113,11 +113,11 @@ radius, interests, **My bank cards** (tick the banks you hold a card from; their
 (System / Light / Dark), language (English / اردو, with right-to-left layout), *How DealRadar works*, **Delete my data**, and the demo
 tools and merchant/admin entries.
 
-**Privacy policy** (when DealRadar is connected to its real service) opens the policy in your browser. **Delete my data** deletes your account. Signed in, it first asks DealRadar's server to erase your unused codes and the reports you filed, to unlink codes you already used at a shop (the shop keeps its own record, without your name), and to remove your sign-in; then it clears your saved deals, watchlist, alerts and settings from the phone. If the phone can't reach DealRadar, **nothing is deleted** and you're told to try again. Signed out, it only clears the phone. You can also delete your account **without the app**, on the web page `/delete-account` of DealRadar's website: enter your number and the code we text you, or press **Continue with Google**, then tick the box and press Delete. (An Apple account is deleted in the app.) That page does not clear what the app saved on your phone. If you are a merchant's only sign-in number, your business stays on DealRadar but is suspended until the team gives it a new owner. It can't be undone.
+**Privacy policy** (when DealRadar is connected to its real service) opens the policy in your browser. **Delete my data** deletes your account. Signed in, it first asks DealRadar's server to erase your unused codes and the reports you filed, to unlink codes you already used at a shop (the shop keeps its own record, without your name), and to remove your sign-in; then it clears your saved deals, watchlist, alerts and settings from the phone. If the phone can't reach DealRadar, **nothing is deleted** and you're told to try again. Signed out, it only clears the phone. You can also delete your account **without the app**, on the web page `/delete-account` of DealRadar's website: press **Continue with Google**, then tick the box and press Delete. (An Apple account is deleted in the app.) That page does not clear what the app saved on your phone. If you are a merchant's only sign-in, your business stays on DealRadar but is suspended until the team gives it a new owner. It can't be undone.
 
 ## Merchant tools (demo)
 
-**Me → Run a business?** (use *Try the demo merchant*, or sign in with `+92 300 0000001`, code `123456`).
+**Me → Run a business?** (use *Try the demo merchant*: a one-tap button on the merchant screens).
 
 - **Dashboard:** views / saves / redeemed over the last days (tap a number to switch the chart), and your offers grouped as *Needs your
   attention*, *Live*, *In review*, *Drafts*, *Paused*, *Ended*, with Edit / Submit / Pause / Resume. A reviewer's note is shown on offers that
@@ -136,8 +136,8 @@ tools and merchant/admin entries.
 ## Admin screens (need a backend)
 
 **The demo build has no admin account**, so none of these screens can be opened in it. They appear in **Me → DealRadar team** only when you are signed in as an admin of a real
-server (a number in the server's `ADMIN_PHONES` list, or a `users/{phone}` document with `role` set to `admin`; see [BACKEND.md](BACKEND.md)). To try them, run the server against the
-Firebase emulators with your own number in `ADMIN_PHONES` ([DEVELOPMENT.md](DEVELOPMENT.md)) and point the app at it. On a real Firestore, run the `set-admin` command to make your number an admin ([BACKEND.md](BACKEND.md), "Making yourself an admin").
+server (an email in the server's `ADMIN_EMAILS` list, or a `users/{email}` document with `role` set to `admin`; see [BACKEND.md](BACKEND.md)). To try them, run the server against the
+Firebase emulators with your own email in `ADMIN_EMAILS` ([DEVELOPMENT.md](DEVELOPMENT.md)) and point the app at it. On a real Firestore, run the `set-admin` command to make your email an admin ([BACKEND.md](BACKEND.md), "Making yourself an admin").
 
 **Admin review queue:** pick a submitted offer, read its details, then **Approve and publish**, **Request changes** or **Reject**. The last two need a note of at least 10 characters,
 which the merchant sees.
@@ -150,10 +150,10 @@ per-merchant table. On a server that runs the demo traffic endpoint, **Simulate 
 **Me → DealRadar team → Merchants** lists every merchant with its branches, offers and owner's number (only admins see that number). **Add a merchant** asks for:
 
 - the shop's **name**, **category** and an optional tagline and public contact number;
-- the **owner's mobile number**, which is the number they will sign in with. Once saved, that number signs in as this merchant (a real SMS in live mode, or code `123456` in the demo). One number can own one merchant;
+- the **owner's Google or Apple email**, which is the account they will sign in with. Once saved, that email signs in as this merchant. One email can own one merchant;
 - the first **branch**: name, area, address, opening hours and exact location (type latitude and longitude, or press *Start from the Lahore city centre*). The location must be within 60 km of Lahore.
 
-Every problem is listed in plain words at once; nothing is saved until the form is valid, and a name that already exists is refused. After saving, the screen tells you who signs in and what happens next: in the demo the code is always `123456`; live, Firebase texts the owner a one-time code (if they were already signed in on their phone they need to sign out and in again). The owner can then create offers, and you approve each one in the *Admin review queue*.
+Every problem is listed in plain words at once; nothing is saved until the form is valid, and a name that already exists is refused. After saving, the screen tells you who signs in and what happens next: the owner opens the app and chooses **Continue with Google** or **Continue with Apple** with that email (if they were already signed in they need to sign out and in again). The owner can then create offers, and you approve each one in the *Admin review queue*.
 
 **Me → DealRadar team → Products → Add a product** takes a name, brand and category, then **variants** (for example "256 GB, Black", up to 8). Each variant has spec lines (one `Name: value` per line, up to 8) and **seller prices** (up to 10): the seller, its kind (online store, local shop or marketplace), the price in rupees, optional delivery and fees, the condition (new, refurbished or used), the warranty and a link. The product then shows up in Compare, and its first price-history point is recorded.
 
@@ -165,10 +165,10 @@ Every problem is listed in plain words at once; nothing is saved until the form 
 
 Tap a merchant in the list to open its page.
 
-- **The business:** change the name, category, tagline, contact number or the *Verified* badge, then **Save changes**. Leave *New sign-in number* empty to keep the owner's number. A new number replaces the old one straight away: the old number becomes an ordinary shopper account. A number that already owns another merchant, or is reserved, is refused.
+- **The business:** change the name, category, tagline, contact number or the *Verified* badge, then **Save changes**. Leave *New sign-in email* empty to keep the owner's email. A new email replaces the old one straight away: the old email becomes an ordinary shopper account. An email that already owns another merchant, or is reserved (your own admin emails), is refused.
 - **Suspend merchant:** takes all of the merchant's offers off the shop window and stops it from publishing new ones or un-pausing old ones. Its boosts end and the unspent budget returns to its ad balance. Nothing is deleted. **Reinstate merchant** puts back the offers that were live, except any the merchant had paused; boosts that ended stay ended. While suspended you can't approve its offers.
 - **Branches:** **Add a branch**, **Edit** or **Remove** one. A merchant always keeps at least one branch, and a branch that is the only place a live or pending offer can be used can't be removed until that offer is dealt with. Offers valid at several branches just lose the removed one.
-- **Delete this merchant:** asks you twice, then removes the merchant with its branches, offers and sign-in number. It is refused (with a message) if a customer has ever claimed a code from it or it has ad balance or boosts: suspend it instead.
+- **Delete this merchant:** asks you twice, then removes the merchant with its branches, offers and sign-in email. It is refused (with a message) if a customer has ever claimed a code from it or it has ad balance or boosts: suspend it instead.
 
 ### Changing a product, and updating prices
 
@@ -198,20 +198,20 @@ Every form lists all its problems at once and saves nothing until it is valid. I
 
 A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves differently from the demo. None of this has been run on a device.
 
-- **Sign-in sends a real SMS code** (Firebase checks it). `123456` does not work, and there are no demo merchant or admin buttons, no demo banner and no developer tools.
-- **Continue with Google / Continue with Apple.** Below *Send code* on the sign-in screen: Android offers Google, iOS offers Apple, with no code to type. Closing the sheet changes nothing. Your email is then shown (partly hidden) in **Me** instead of your number. **A number and a Google or Apple account are different accounts**: your codes and saved items do not carry over from one to the other. The demo build shows neither button.
-- **Your role comes from the server.** A phone number (or the email of a Google or Apple account) is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again. A number is one role at a time: an admin cannot use the merchant screens, and a merchant cannot use the team's, so someone who is both needs two numbers. A merchant sees only its own business. The full table of who may do what is in [PRODUCT_RULES.md](PRODUCT_RULES.md) §18.
+- **Sign-in is a real Google or Apple account** (Firebase checks it, and there is no phone number or code). There are no demo merchant or admin buttons, no demo banner and no developer tools.
+- **Continue with Google / Continue with Apple.** This is the whole sign-in screen: Android offers Google, iOS offers Apple, with no phone number and no code to type. Closing the sheet changes nothing. Your email is then shown (partly hidden) in **Me**. **A Google account and an Apple account are different accounts**: your codes and saved items do not carry over from one to the other. The demo build shows the same buttons, but they open one sample account and say so; a desktop build with a real backend says signing in is not available there.
+- **Your role comes from the server.** The email of your Google or Apple account is a merchant only if the team has linked it to a merchant (by entering it as the owner's email when adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again. An account is one role at a time: an admin cannot use the merchant screens, and a merchant cannot use the team's, so someone who is both needs two accounts. A merchant sees only its own business. The full table of who may do what is in [PRODUCT_RULES.md](PRODUCT_RULES.md) §18.
 - **Merchants cannot top up their own ad balance.** The ad-balance screen explains how to pay (bank transfer, Raast, JazzCash or Easypaisa) and to send the payment reference to DealRadar support. Once the money arrives, an admin adds it.
 - **Admins** get a *DealRadar team* card in **Me**: *Admin review queue*, *Merchants*, *Products* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
 - Reporting an offer needs you to be signed in, and one account counts once per offer.
 - If the server cannot save a change it says so and nothing has changed; try again.
-- Desktop builds stay in demo mode: Firebase sign-in (phone, Google, Apple) needs a phone.
+- Desktop builds stay in demo mode: Firebase sign-in (Google, Apple) needs a phone or a browser sign-in that the desktop app does not have.
 
 ## Five-minute demo script
 
 1. **Onboarding:** Lahore → pick a few interests → *Not now, use the city centre* (or allow location).
 2. **Home → Explore:** search `pitza` (typo fixed) and `sasta khana` (Roman Urdu).
-3. **Open a deal:** tap the Radar Score to see its five parts; *Get code* → sign in with any mobile number and code `123456`.
+3. **Open a deal:** tap the Radar Score to see its five parts; *Get code* → tap **Continue with Google** (or Apple): in the demo this opens a sample account.
 4. **Pass:** see the QR code. Then **Me → Run a business? → Try the demo merchant → Redeem code**, type the code: success. Back in the Wallet the
    code now reads *Redeemed*.
 5. **Compare:** open a product, set a price alert just under today's price. **Me → Developer tools → Tick the market** until it fires; check **Alerts**.
@@ -220,4 +220,4 @@ A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves different
 8. **Ads:** on Home find an *Ad* card, open **⋮ → Why this ad?** and hide it. As the demo merchant tap **Boost this offer** on a live offer, start it
    (add funds if asked). The revenue screen is for admins only, so it needs a backend with an admin.
 9. **Me → Language → اردو** to see right-to-left layout.
-10. **Catalogue** (needs a backend with an admin): as an admin open **Me → DealRadar team → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with the owner's number and code `123456`: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.
+10. **Catalogue** (needs a backend with an admin): as an admin open **Me → DealRadar team → Merchants → Add a merchant**, fill the form (try leaving fields empty first), save, then sign out and sign in with Google using the owner's email: you land in that merchant's dashboard, where you can create an offer. Add a product under **Products** and find it in Compare.

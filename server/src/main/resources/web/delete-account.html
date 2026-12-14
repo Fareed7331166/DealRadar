@@ -1,45 +1,29 @@
 <h1>Delete your DealRadar account</h1>
-<p class="meta">You don't need the app for this. To confirm the account is yours, sign in with Google, or let us text a one-time code to your mobile number.</p>
+<p class="meta">You don't need the app for this. To confirm the account is yours, sign in with the same Google account you use in DealRadar.</p>
 
 <div class="card">
   <h2 style="margin-top:0">What deleting does</h2>
 {{deletion_effects}}
-  <p><strong>This cannot be undone.</strong> It does not clear what the app saved on your phone (saved deals, watchlist, alerts, settings). To remove that, open the app and choose Me &rarr; Delete my data, or remove the app. See the <a href="/privacy">privacy policy</a> for the details.</p>
+  <p><strong>This cannot be undone.</strong> It does not clear what the app saved on your phone (saved deals, watchlist, alerts, settings). To remove that, open the app and choose Me &rarr; Delete my data, or remove the app. See the <a href="/privacy">privacy policy</a>.</p>
 </div>
 
-<noscript><p class="status error">This page needs JavaScript to confirm your number. Without it, email {{contact}} instead.</p></noscript>
+<noscript><p class="status error">This page needs JavaScript to confirm your Google account. Without it, email {{contact}} instead.</p></noscript>
 
 <div class="card warn" id="unavailable" {{unavailable_hidden}}>
   <p>Deleting your account online isn't working right now. Please email {{contact}} and we will help.</p>
 </div>
 
 <section id="flow" {{flow_hidden}}>
-  <div class="card" id="google-box">
-    <p style="margin-top:0"><strong>Did you sign in with Google?</strong> Sign in with the same Google account to confirm it is yours. (If you used Apple on an iPhone, delete your account in the app under Me &rarr; Delete my data.)</p>
-    <button type="button" id="google">Continue with Google</button>
+  <div id="step-start">
+    <div class="card">
+      <p style="margin-top:0"><strong>Sign in with Google to confirm it's you.</strong> Use the Google account you sign in to DealRadar with. (If you used Apple on an iPhone, delete your account in the app under Me &rarr; Delete my data.)</p>
+      <button type="button" id="google">Continue with Google</button>
+    </div>
   </div>
-  <p class="hint">Otherwise confirm with your mobile number:</p>
-
-  <form id="step-phone" novalidate>
-    <label for="phone">Your mobile number</label>
-    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567" aria-describedby="phone-hint">
-    <p class="hint" id="phone-hint">The number you sign in to DealRadar with. Pakistani mobile numbers only.</p>
-    <div id="recaptcha-container"></div>
-    <button type="submit" id="send">Send me a code</button>
-  </form>
-
-  <form id="step-code" novalidate hidden>
-    <p>We sent a 6-digit code to <strong id="sent-to"></strong>.</p>
-    <label for="code">Code</label>
-    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-describedby="code-hint">
-    <p class="hint" id="code-hint">It can take a minute to arrive.</p>
-    <button type="submit" id="verify">Confirm number</button>
-    <button type="button" class="ghost" id="back">Use another number</button>
-  </form>
 
   <form id="step-confirm" novalidate hidden>
     <div class="card warn">
-      <p class="big">Delete the account for <span id="confirm-phone"></span>?</p>
+      <p class="big">Delete the account for <span id="confirm-account"></span>?</p>
       <label class="check" for="understand"><input id="understand" type="checkbox"> <span>I understand this permanently deletes my account and its records, and cannot be undone.</span></label>
     </div>
     <button type="submit" class="danger" id="delete" disabled>Delete my account</button>
@@ -57,5 +41,5 @@
   <p id="status" class="status" role="status" aria-live="polite"></p>
 </section>
 
-<h2>Can't get the code?</h2>
-<p>If you no longer have the number, or the code doesn't arrive, email {{contact}}. We may not be able to confirm that an account is yours without access to its number or its Google account.</p>
+<h2>Can't sign in with Google?</h2>
+<p>If you no longer have access to the Google account, or you made your account with a mobile number in an older version of the app, email {{contact}}. We may not be able to confirm that an account is yours without access to its Google account or number.</p>

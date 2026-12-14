@@ -19,7 +19,6 @@ import com.dealradar.domain.model.OfferState
 import com.dealradar.domain.model.ReviewDecision
 import com.dealradar.domain.model.WatchKind
 import com.dealradar.presentation.AdminViewModel
-import com.dealradar.presentation.AuthStep
 import com.dealradar.presentation.AuthViewModel
 import com.dealradar.presentation.CompareViewModel
 import com.dealradar.presentation.DeckViewModel
@@ -255,20 +254,18 @@ class PresentationTests {
         assertNotNull(s)
     }
 
-    @Test fun signInFlowValidatesAndAcceptsTheDemoCode() = runTest(timeout = limit) {
+    @Test fun signInHasNoPhoneStepAndTheDemoOpensASampleAccount() = runTest(timeout = limit) {
         val env = Env()
         val vm = env.vm<AuthViewModel>(backgroundScope)
-        vm.onPhone("123"); vm.sendCode()
-        assertNotNull(vm.state.value.error)
-        vm.onPhone("0300 5551234"); assertTrue(vm.state.value.phoneValid)
-        vm.sendCode()
-        assertEquals(AuthStep.Code, vm.state.first { it.step == AuthStep.Code }.step)
-        vm.onCode("000000"); vm.verify()
-        assertNotNull(vm.state.first { it.error != null }.error, "a wrong code is explained")
-        vm.onCode("123456"); vm.verify()
+        assertTrue(vm.state.value.socialProviders.isNotEmpty(), "the demo build shows the platform's sign-in button, not a phone box")
+        assertTrue(env.get<AuthRepository>().isDemoSignIn)
+        vm.signInWith(vm.state.value.socialProviders.first())
         val done = vm.state.first { it.done != null }
-        assertEquals("consumer", done.done!!.role)
-        assertEquals("+923005551234", env.get<PrefsRepository>().value.phone)
+        assertEquals("consumer", done.done!!.role, "a sample shopper, never a merchant or an admin")
+        val prefs = env.get<PrefsRepository>().value
+        assertEquals(com.dealradar.data.remote.MockBackend.DEMO_SHOPPER_EMAIL, prefs.email)
+        assertNull(prefs.phone, "no phone number is asked for or kept")
+        assertTrue(prefs.signedIn)
     }
 
     @Test fun onboardingBlocksUnlaunchedCitiesAndStoresChoices() = runTest(timeout = limit) {

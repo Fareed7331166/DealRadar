@@ -5,7 +5,6 @@ import com.dealradar.domain.logic.Nearby
 import com.dealradar.domain.logic.PriceInsights
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.PriceObservation
-import com.dealradar.presentation.AuthViewModel
 import com.dealradar.presentation.MerchantRedeemViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
@@ -46,12 +45,12 @@ class InsightTests {
     }
 
     @Test fun phoneNumbersAreNormalised() {
-        assertEquals("+923001234567", AuthViewModel.normalizePhone("0300 1234567"))
-        assertEquals("+923001234567", AuthViewModel.normalizePhone("+92 300 1234567"))
-        assertEquals("+923451234567", AuthViewModel.normalizePhone("923451234567"))
-        assertNull(AuthViewModel.normalizePhone("0211234567"), "landlines are not accepted")
-        assertNull(AuthViewModel.normalizePhone("12345"))
-        assertNull(AuthViewModel.normalizePhone("+1 415 555 0100"))
+        assertEquals("+923001234567", com.dealradar.domain.logic.PhoneNumbers.normalizePk("0300 1234567"))
+        assertEquals("+923001234567", com.dealradar.domain.logic.PhoneNumbers.normalizePk("+92 300 1234567"))
+        assertEquals("+923451234567", com.dealradar.domain.logic.PhoneNumbers.normalizePk("923451234567"))
+        assertNull(com.dealradar.domain.logic.PhoneNumbers.normalizePk("0211234567"), "landlines are not accepted")
+        assertNull(com.dealradar.domain.logic.PhoneNumbers.normalizePk("12345"))
+        assertNull(com.dealradar.domain.logic.PhoneNumbers.normalizePk("+1 415 555 0100"))
     }
 
     @Test fun redeemCodesAreFormattedAsTheUserTypes() {

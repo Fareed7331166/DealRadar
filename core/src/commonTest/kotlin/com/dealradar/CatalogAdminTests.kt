@@ -13,6 +13,7 @@ import com.dealradar.data.remote.Principal
 import com.dealradar.data.remote.SeedData
 import com.dealradar.data.remote.mockHttpClient
 import com.dealradar.domain.logic.CatalogValidator
+import com.dealradar.domain.logic.Emails
 import com.dealradar.domain.logic.PhoneNumbers
 import com.dealradar.domain.model.BranchInput
 import com.dealradar.domain.model.ReportReason
@@ -46,10 +47,10 @@ import kotlin.time.Duration.Companion.hours
 import kotlinx.datetime.Instant
 
 private fun merchantInput(
-    name: String = "Chai Wala", owner: String = "0300 1234567", lat: Double = 31.5204, lon: Double = 74.3587,
+    name: String = "Chai Wala", owner: String = "Chai.Owner@Example.com", lat: Double = 31.5204, lon: Double = 74.3587,
     contact: String? = null, verified: Boolean = false,
 ) = MerchantInput(
-    name = name, category = Category.Cafe, tagline = "Tea and parathas", contactPhone = contact, ownerPhone = owner, verified = verified,
+    name = name, category = Category.Cafe, tagline = "Tea and parathas", contactPhone = contact, ownerEmail = owner, verified = verified,
     branch = BranchInput("Gulberg", "Gulberg", "Main Boulevard, Gulberg III", lat, lon),
 )
 
@@ -71,8 +72,10 @@ class CatalogValidatorTests {
         fun problems(m: MerchantInput) = CatalogValidator.merchant(m).map { it.where }
         assertTrue("Merchant name" in problems(merchantInput(name = " ")))
         assertTrue("Merchant name" in problems(merchantInput(name = "x".repeat(61))))
-        assertTrue("Owner's mobile number" in problems(merchantInput(owner = "0421234567")), "a landline can't receive the sign-in text")
-        assertTrue("Owner's mobile number" in problems(merchantInput(owner = "")))
+        assertTrue("Owner's email" in problems(merchantInput(owner = "0300 1234567")), "a phone number is no longer a sign-in: owners sign in with Google or Apple")
+        assertTrue("Owner's email" in problems(merchantInput(owner = "nobody@")))
+        assertTrue("Owner's email" in problems(merchantInput(owner = "two words@example.com")))
+        assertTrue("Owner's email" in problems(merchantInput(owner = "")))
         assertTrue("Contact number" in problems(merchantInput(contact = "call me")))
         // swapped latitude and longitude, and a place far from any launched city, are the typical typing slips
         assertTrue("Location" in problems(merchantInput(lat = 74.3587, lon = 31.5204)))
@@ -90,6 +93,14 @@ class CatalogValidatorTests {
     @Test fun phoneNumbersAreNormalisedTheWaySignInDoes() {
         for (raw in listOf("0300 1234567", "+92 300 1234567", "923001234567", "3001234567", "(0300) 123-4567")) assertEquals("+923001234567", PhoneNumbers.normalizePk(raw), raw)
         for (raw in listOf("", "12345", "0421234567", "+14155550123", "0300 12345")) assertNull(PhoneNumbers.normalizePk(raw), raw)
+    }
+
+    @Test fun emailsAreNormalisedOneWayForTheServerAndTheAdminForm() {
+        assertEquals("ana@example.com", Emails.normalize("  Ana@Example.com "))
+        assertEquals("a.b+c@sub.example.co.uk", Emails.normalize("A.B+c@Sub.Example.co.uk"))
+        for (raw in listOf(null, "", "ana", "ana@", "@example.com", "ana@example", "a b@example.com", "ana@@example.com", "ana/x@example.com", "ana@example.c"))
+            assertNull(Emails.normalize(raw), raw.toString())
+        assertNull(Emails.normalize("a".repeat(250) + "@example.com"), "longer than an address can be")
     }
 
     @Test fun aSensibleProductHasNoProblems() = assertEquals(emptyList(), CatalogValidator.product(productInput()))
@@ -127,7 +138,7 @@ class CatalogAdminEngineTests {
             assertEquals(status, assertFailsWith<BackendError> { e.adminProducts(who) }.status)
             assertEquals(status, assertFailsWith<BackendError> { e.adminCreateProduct(who, productInput()) }.status)
         }
-        assertEquals(null, e.merchantOwnedBy("+923001234567"), "a refused request changes nothing")
+        assertEquals(null, e.merchantOwnedBy("chai.owner@example.com"), "a refused request changes nothing")
     }
 
     @Test fun anAddedMerchantExistsWithItsFirstBranchAndItsOwnerSignsInAsIt() {
@@ -136,35 +147,34 @@ class CatalogAdminEngineTests {
         assertEquals("Chai Wala", made.merchant.name)
         assertFalse(made.merchant.verified, "no badge unless the admin ticks it")
         assertEquals("042 3578 1234", made.merchant.phone)
-        assertEquals(listOf("+923001234567"), made.ownerPhones, "stored in one form, however it was typed")
-        assertEquals(made.merchant.id, e.merchantOwnedBy("+923001234567"))
-        assertEquals(made.merchant.id, e.merchantOwnedBy("0300 1234567"))
-        assertEquals(made.merchant.id, e.merchantOwnedBy("923001234567"))
+        assertEquals(listOf("chai.owner@example.com"), made.ownerEmails, "stored in one form, however it was typed")
+        assertEquals(made.merchant.id, e.merchantOwnedBy("chai.owner@example.com"))
+        assertEquals(made.merchant.id, e.merchantOwnedBy("CHAI.OWNER@example.com"))
+        assertEquals(made.merchant.id, e.merchantOwnedBy("  chai.owner@example.com "))
         assertEquals(1, made.branches.size)
         assertEquals(made.merchant.id, made.branches.single().merchantId)
         val dir = e.directory("lahore")
         assertTrue(dir.merchants.any { it.id == made.merchant.id } && dir.branches.any { it.id == made.branches.single().id })
-        // it shows in the admin list (sorted by name), with the owner's number (admins only)
+        // it shows in the admin list (sorted by name), with the owner's email (admins only)
         val listed = e.adminMerchants(admin)
         assertEquals(made, listed.single { it.merchant.id == made.merchant.id })
         assertEquals(SeedData.build(NOW).merchants.size + 1, listed.size)
         assertEquals(listed.map { it.merchant.name.lowercase() }.sorted(), listed.map { it.merchant.name.lowercase() })
-        // the public directory carries no sign-in number
-        assertFalse(com.dealradar.data.remote.AppJson.encodeToString(com.dealradar.data.remote.Directory.serializer(), dir).contains("1234567"))
+        // the public directory carries no sign-in email
+        assertFalse(com.dealradar.data.remote.AppJson.encodeToString(com.dealradar.data.remote.Directory.serializer(), dir).contains("chai.owner"))
     }
 
-    @Test fun inTheDemoTheNewOwnerCanSignInWithTheDemoCode() {
+    @Test fun aMerchantMadeForAnEmailIsNotReachableByPhoneInTheDemoAndEveryoneElseIsAShopper() {
         val e = BackendEngine({ NOW }, SeedData.build(NOW), idGen = { "${it}_new${++n}" })
-        val made = e.adminCreateMerchant(admin, merchantInput())
-        val s = e.verifyOtp("+92 300 1234567", MockBackend.DEMO_OTP)
-        assertEquals("merchant", s.role); assertEquals(made.merchant.id, s.merchantId)
+        e.adminCreateMerchant(admin, merchantInput())
+        assertEquals("consumer", e.verifyOtp("+92 300 1234567", MockBackend.DEMO_OTP).role, "owners sign in with their Google or Apple email, not a phone number")
         assertEquals("consumer", e.verifyOtp("+92 300 7654321", MockBackend.DEMO_OTP).role, "everyone else is still a shopper")
     }
 
     @Test fun theNewMerchantCanPublishAnOfferAnAdminApproves() {
         val e = engine()
         val made = e.adminCreateMerchant(admin, merchantInput())
-        val owner = Principal(Principal.Role.Merchant, "+923001234567", e.merchantOwnedBy("+923001234567"))
+        val owner = Principal(Principal.Role.Merchant, "chai.owner@example.com", e.merchantOwnedBy("chai.owner@example.com"))
         val draft = e.saveDraft(owner, OfferDraftInput(
             title = "Free paratha with any chai", category = Category.Cafe, kind = DiscountKind.Free, freeItem = "Paratha",
             conditions = listOf("Dine-in only"), steps = listOf("Show your code"), startsAt = NOW, expiresAt = NOW + 10.days,
@@ -179,11 +189,11 @@ class CatalogAdminEngineTests {
     }
 
     @Test fun anOperatorsAdminNumberCannotBeGivenToAMerchant() {
-        val e = BackendEngine({ NOW }, SeedData.empty(), EngineConfig.Production.copy(reservedOwnerPhones = setOf("923009998877")), idGen = { "${it}_x" })
-        val code = assertFailsWith<BackendError> { e.adminCreateMerchant(admin, merchantInput(owner = "0300 9998877")) }.code
+        val e = BackendEngine({ NOW }, SeedData.empty(), EngineConfig.Production.copy(reservedOwnerEmails = setOf("ops@example.com")), idGen = { "${it}_x" })
+        val code = assertFailsWith<BackendError> { e.adminCreateMerchant(admin, merchantInput(owner = "Ops@Example.com")) }.code
         assertEquals("owner_in_use", code)
         assertEquals(emptyList(), e.adminMerchants(admin), "nothing was created")
-        e.adminCreateMerchant(admin, merchantInput(owner = "0300 9998878"))   // a neighbouring number is fine
+        e.adminCreateMerchant(admin, merchantInput(owner = "ops2@example.com"))   // a similar email is fine
     }
 
     @Test fun duplicatesAndBadInputAreRefusedAndChangeNothing() {
@@ -191,13 +201,12 @@ class CatalogAdminEngineTests {
         e.adminCreateMerchant(admin, merchantInput())
         val before = EngineDocs.encode(e.snapshot())
         fun fail(status: Int, code: String, input: MerchantInput) = assertEquals(status to code, assertFailsWith<BackendError> { e.adminCreateMerchant(admin, input) }.let { it.status to it.code })
-        fail(409, "duplicate_merchant", merchantInput(name = "chai wala", owner = "0301 7654321"))
-        fail(409, "owner_in_use", merchantInput(name = "Another", owner = "+92 300 1234567"))
-        fail(409, "owner_in_use", merchantInput(name = "Another", owner = "0300 0000001"))   // the demo merchant's number
-        fail(409, "duplicate_merchant", merchantInput(name = "Karahi Junction", owner = "0301 7654321"))   // a seeded one
+        fail(409, "duplicate_merchant", merchantInput(name = "chai wala", owner = "New.Owner@Example.com"))
+        fail(409, "owner_in_use", merchantInput(name = "Another", owner = "CHAI.OWNER@example.com"))
+        fail(409, "duplicate_merchant", merchantInput(name = "Karahi Junction", owner = "New.Owner@Example.com"))   // a seeded one
         val invalid = assertFailsWith<BackendError> { e.adminCreateMerchant(admin, merchantInput(owner = "nope", lat = 0.0, lon = 0.0)) }
         assertEquals(422, invalid.status); assertEquals("validation_failed", invalid.code)
-        assertTrue(invalid.message!!.contains("Owner's mobile number") && invalid.message!!.contains("Location"))
+        assertTrue(invalid.message!!.contains("Owner's email") && invalid.message!!.contains("Location"))
         assertEquals(before, EngineDocs.encode(e.snapshot()), "nothing was half-created")
     }
 
@@ -244,15 +253,15 @@ class CatalogAdminEngineTests {
         val p = a.adminCreateProduct(admin, productInput())
         val docs = EngineDocs.encode(a.snapshot())
         assertTrue(docs.keys.any { it.startsWith("merchantOwners/") } && docs.keys.any { it.startsWith("merchants/${m.merchant.id}") } && docs.keys.any { it.startsWith("products/${p.product.id}") })
-        assertTrue(docs.keys.none { it.contains('+') || it.contains(' ') }, "document ids stay readable and safe")
+        assertTrue(docs.keys.none { it.contains('+') || it.contains(' ') || it.contains('@') }, "document ids stay safe: an email owner is stored under an encoded id")
         val b = BackendEngine({ NOW }, SeedData.empty(), EngineConfig.Production, idGen = { "${it}_b${++n}" })
         b.restore(EngineDocs.decode(docs))
         assertEquals(docs, EngineDocs.encode(b.snapshot()))
-        assertEquals(m.merchant.id, b.merchantOwnedBy("0300 1234567"))
+        assertEquals(m.merchant.id, b.merchantOwnedBy("chai.owner@example.com"))
         assertEquals(a.adminMerchants(admin), b.adminMerchants(admin))
         assertEquals(a.adminProducts(admin), b.adminProducts(admin))
-        // the restarted engine still refuses to give the same number to a second merchant
-        assertEquals("owner_in_use", assertFailsWith<BackendError> { b.adminCreateMerchant(admin, merchantInput(name = "Second", owner = "03001234567")) }.code)
+        // the restarted engine still refuses to give the same email to a second merchant
+        assertEquals("owner_in_use", assertFailsWith<BackendError> { b.adminCreateMerchant(admin, merchantInput(name = "Second", owner = "chai.owner@example.com")) }.code)
     }
 }
 
@@ -273,7 +282,7 @@ class CatalogAdminApiTests {
 
         signIn(TestAccounts.ADMIN_PHONE)
         val m = api.adminCreateMerchant(merchantInput())
-        assertTrue(api.adminMerchants().any { it.merchant.id == m.merchant.id && it.ownerPhones == listOf("+923001234567") })
+        assertTrue(api.adminMerchants().any { it.merchant.id == m.merchant.id && it.ownerEmails == listOf("chai.owner@example.com") })
         val p = api.adminCreateProduct(productInput())
         assertTrue(api.adminProducts().any { it.product.id == p.product.id })
         token = null
@@ -281,7 +290,7 @@ class CatalogAdminApiTests {
         assertEquals(2, api.compare(p.product.id, null).prices.size)
 
         signIn(TestAccounts.ADMIN_PHONE)
-        val dup = assertFailsWith<ApiException.Http> { api.adminCreateMerchant(merchantInput(owner = "0302 5555555")) }
+        val dup = assertFailsWith<ApiException.Http> { api.adminCreateMerchant(merchantInput(owner = "other.owner@example.com")) }
         assertEquals(409, dup.status); assertEquals("duplicate_merchant", dup.error.code)
         val bad = assertFailsWith<ApiException.Http> { api.adminCreateProduct(productInput(name = "")) }
         assertEquals(422, bad.status); assertTrue(bad.error.message.contains("Product name"))
@@ -315,7 +324,7 @@ class CatalogAdminChangeApiTests {
 
         signIn(TestAccounts.ADMIN_PHONE)
         val renamed = api.adminUpdateMerchant(m.merchant.id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "New tagline", null, "", true))
-        assertEquals("Chai Wala Gold", renamed.merchant.name); assertTrue(renamed.merchant.verified); assertEquals(listOf("+923001234567"), renamed.ownerPhones)
+        assertEquals("Chai Wala Gold", renamed.merchant.name); assertTrue(renamed.merchant.verified); assertEquals(listOf("chai.owner@example.com"), renamed.ownerEmails)
         assertTrue(api.adminSuspendMerchant(m.merchant.id, true).merchant.suspended)
         assertFalse(api.adminSuspendMerchant(m.merchant.id, false).merchant.suspended)
         val two = api.adminAddBranch(m.merchant.id, BranchInput("DHA", "DHA", "Y Block, DHA Phase 5", 31.4697, 74.4081))
@@ -357,7 +366,7 @@ class CatalogAdminChangeTests {
     private var n = 0
     private var clock: Instant = NOW
     private fun engine(config: EngineConfig = EngineConfig.Production) = BackendEngine({ clock }, SeedData.build(NOW), config, idGen = { "${it}_new${++n}" }, rnd = Random(4))
-    private fun ownerOf(e: BackendEngine, phone: String) = Principal(Principal.Role.Merchant, phone, e.merchantOwnedBy(phone))
+    private fun ownerOf(e: BackendEngine, account: String) = Principal(Principal.Role.Merchant, account, e.merchantOwnedBy(account))
     private fun update(m: com.dealradar.domain.model.AdminMerchant, name: String = m.merchant.name, owner: String = "", verified: Boolean = m.merchant.verified) =
         MerchantUpdate(name, m.merchant.category, m.merchant.tagline, m.merchant.phone, owner, verified)
     private fun branchInput(name: String = "DHA", lat: Double = 31.4697, lon: Double = 74.4081) = BranchInput(name, "DHA Phase 5", "Y Block, DHA Phase 5", lat, lon, "10:00 – 22:00")
@@ -400,16 +409,16 @@ class CatalogAdminChangeTests {
         assertEquals("Chai Wala Gold", edited.merchant.name); assertEquals(Category.Food, edited.merchant.category); assertEquals("Now with samosas", edited.merchant.tagline)
         assertEquals("0300 1112223", edited.merchant.phone); assertTrue(edited.merchant.verified)
         assertEquals(m.merchant.id, edited.merchant.id); assertEquals(m.merchant.palette, edited.merchant.palette)
-        assertEquals(listOf("+923001234567"), edited.ownerPhones, "an empty owner number keeps the sign-in as it was")
+        assertEquals(listOf("chai.owner@example.com"), edited.ownerEmails, "an empty owner email keeps the sign-in as it was")
         assertEquals(edited.merchant, e.directory("lahore").merchants.single { it.id == id })
-        assertEquals(edited.merchant.name, e.requestRedemption(shopper, live(e, ownerOf(e, "03001234567"), listOf(m.branches.single().id)), null).merchantName)
+        assertEquals(edited.merchant.name, e.requestRedemption(shopper, live(e, ownerOf(e, "chai.owner@example.com"), listOf(m.branches.single().id)), null).merchantName)
 
         // a different number replaces the old one: the new one signs in, the old one is a shopper again
-        val moved = e.adminUpdateMerchant(admin, id, update(edited, owner = "0301 7654321"))
-        assertEquals(listOf("+923017654321"), moved.ownerPhones)
-        assertEquals(id, e.merchantOwnedBy("0301 7654321")); assertNull(e.merchantOwnedBy("0300 1234567"))
+        val moved = e.adminUpdateMerchant(admin, id, update(edited, owner = "New.Owner@Example.com"))
+        assertEquals(listOf("new.owner@example.com"), moved.ownerEmails)
+        assertEquals(id, e.merchantOwnedBy("New.Owner@Example.com")); assertNull(e.merchantOwnedBy("chai.owner@example.com"))
         // the same number typed another way changes nothing
-        assertEquals(moved, e.adminUpdateMerchant(admin, id, update(moved, owner = "+92 301 7654321")))
+        assertEquals(moved, e.adminUpdateMerchant(admin, id, update(moved, owner = "NEW.OWNER@example.com")))
         // an empty contact number clears it
         assertNull(e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala Gold", Category.Food, "x", "  ", "", true)).merchant.phone)
         // a seeded merchant with no sign-in number of its own can be renamed without inventing one
@@ -419,18 +428,17 @@ class CatalogAdminChangeTests {
 
     @Test fun editingAMerchantRefusesWhatCreatingWouldAndChangesNothing() {
         val e = engine()
-        val a = e.adminCreateMerchant(admin, merchantInput(name = "Alpha", owner = "0300 1111111"))
-        val b = e.adminCreateMerchant(admin, merchantInput(name = "Beta", owner = "0300 2222222"))
+        val a = e.adminCreateMerchant(admin, merchantInput(name = "Alpha", owner = "alpha@example.com"))
+        val b = e.adminCreateMerchant(admin, merchantInput(name = "Beta", owner = "beta@example.com"))
         val before = EngineDocs.encode(e.snapshot())
         fun fail(status: Int, code: String, f: () -> Unit) = assertEquals(status to code, assertFailsWith<BackendError> { f() }.let { it.status to it.code })
         fail(409, "duplicate_merchant") { e.adminUpdateMerchant(admin, b.merchant.id, update(b, name = " alpha ")) }
         fail(409, "duplicate_merchant") { e.adminUpdateMerchant(admin, b.merchant.id, update(b, name = "Karahi Junction")) }   // a seeded one
-        fail(409, "owner_in_use") { e.adminUpdateMerchant(admin, b.merchant.id, update(b, owner = "0300 1111111")) }
-        fail(409, "owner_in_use") { e.adminUpdateMerchant(admin, b.merchant.id, update(b, owner = "0300 0000001")) }   // the demo merchant
+        fail(409, "owner_in_use") { e.adminUpdateMerchant(admin, b.merchant.id, update(b, owner = "alpha@example.com")) }
         fail(422, "validation_failed") { e.adminUpdateMerchant(admin, b.merchant.id, update(b, name = "", owner = "nope")) }
         fail(404, "not_found") { e.adminUpdateMerchant(admin, "m_nobody", update(b)) }
         assertEquals(before, EngineDocs.encode(e.snapshot()))
-        e.adminUpdateMerchant(admin, b.merchant.id, update(b, name = "BETA", owner = "0300 2222222"))   // keeping its own name and number (changed case) is fine
+        e.adminUpdateMerchant(admin, b.merchant.id, update(b, name = "BETA", owner = "BETA@example.com"))   // keeping its own name and email (changed case) is fine
         assertEquals("BETA", e.adminMerchants(admin).first { it.merchant.id == b.merchant.id }.merchant.name)
     }
 
@@ -466,7 +474,7 @@ class CatalogAdminChangeTests {
 
     @Test fun anApprovalIsRefusedWhileTheMerchantIsSuspended() {
         val e = engine()
-        val m = e.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e, "03001234567")
+        val m = e.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e, "chai.owner@example.com")
         val d = offerFor(e, owner, listOf(m.branches.single().id)); e.submitOffer(owner, d.id)
         e.adminSuspendMerchant(admin, m.merchant.id, true)
         assertEquals("merchant_suspended", assertFailsWith<BackendError> { e.adminReview(admin, d.id, ReviewDecision.Approve, "") }.code)
@@ -476,7 +484,7 @@ class CatalogAdminChangeTests {
 
     @Test fun aMerchantThatNeverTradedCanBeDeletedWithEverythingThatBelongsToIt() {
         val e = engine()
-        val m = e.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e, "03001234567")
+        val m = e.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e, "chai.owner@example.com")
         val extra = e.adminAddBranch(admin, m.merchant.id, branchInput())
         val liveId = live(e, owner, listOf(m.branches.single().id))
         val draftId = offerFor(e, owner, extra.branches.map { it.id }, "Another").id
@@ -490,7 +498,7 @@ class CatalogAdminChangeTests {
         assertEquals(others, e.adminMerchants(admin), "other merchants are untouched")
         assertTrue(e.directory("lahore").branches.none { it.merchantId == m.merchant.id })
         assertTrue(e.allLiveOffers().none { it.id == liveId })
-        assertNull(e.merchantOwnedBy("0300 1234567"), "its sign-in number is a shopper's again")
+        assertNull(e.merchantOwnedBy("chai.owner@example.com"), "its sign-in email is a shopper's again")
         assertEquals(404, assertFailsWith<BackendError> { e.adminDeleteMerchant(admin, m.merchant.id) }.status)
         // the name and number are free to use again
         e.adminCreateMerchant(admin, merchantInput())
@@ -505,7 +513,7 @@ class CatalogAdminChangeTests {
         assertEquals(before, EngineDocs.encode(e.snapshot()))
 
         val e2 = engine()
-        val m = e2.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e2, "03001234567")
+        val m = e2.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e2, "chai.owner@example.com")
         val id = live(e2, owner, listOf(m.branches.single().id))
         e2.requestRedemption(shopper, id, null)
         val codes = assertFailsWith<BackendError> { e2.adminDeleteMerchant(admin, m.merchant.id) }
@@ -546,7 +554,7 @@ class CatalogAdminChangeTests {
 
     @Test fun aBranchAnOfferDependsOnStaysUntilTheOfferIsDealtWith() {
         val e = engine()
-        val m = e.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e, "03001234567")
+        val m = e.adminCreateMerchant(admin, merchantInput()); val owner = ownerOf(e, "chai.owner@example.com")
         val g = m.branches.single().id
         val d = e.adminAddBranch(admin, m.merchant.id, branchInput()).branches.first { it.name == "DHA" }.id
         val onlyG = live(e, owner, listOf(g), "Only at Gulberg"); val both = live(e, owner, listOf(g, d), "At both branches"); val draftOnD = offerFor(e, owner, listOf(d), "Draft on DHA").id
@@ -666,9 +674,9 @@ class CatalogAdminChangeTests {
 
     @Test fun changesAndDeletionsRoundTripThroughTheStoredDocuments() {
         val a = engine()
-        val m = a.adminCreateMerchant(admin, merchantInput()); val gone = a.adminCreateMerchant(admin, merchantInput(name = "Gone", owner = "0300 3333333"))
+        val m = a.adminCreateMerchant(admin, merchantInput()); val gone = a.adminCreateMerchant(admin, merchantInput(name = "Gone", owner = "gone@example.com"))
         a.adminAddBranch(admin, m.merchant.id, branchInput()); a.adminSuspendMerchant(admin, m.merchant.id, true)
-        a.adminUpdateMerchant(admin, m.merchant.id, update(m, name = "Chai Wala Gold", owner = "0301 7654321"))
+        a.adminUpdateMerchant(admin, m.merchant.id, update(m, name = "Chai Wala Gold", owner = "New.Owner@Example.com"))
         a.adminDeleteMerchant(admin, gone.merchant.id)
         val p = a.adminCreateProduct(admin, productInput()); val q = a.adminCreateProduct(admin, productInput(name = "Galaxy A55"))
         clock = NOW + 1.days
@@ -683,7 +691,7 @@ class CatalogAdminChangeTests {
         assertEquals(docs, EngineDocs.encode(b.snapshot()))
         assertEquals(a.adminMerchants(admin), b.adminMerchants(admin)); assertEquals(a.adminProducts(admin), b.adminProducts(admin))
         assertTrue(b.adminMerchants(admin).first { it.merchant.id == m.merchant.id }.merchant.suspended, "being suspended survives a restart")
-        assertEquals(m.merchant.id, b.merchantOwnedBy("0301 7654321")); assertNull(b.merchantOwnedBy("0300 1234567")); assertNull(b.merchantOwnedBy("0300 3333333"))
+        assertEquals(m.merchant.id, b.merchantOwnedBy("New.Owner@Example.com")); assertNull(b.merchantOwnedBy("chai.owner@example.com")); assertNull(b.merchantOwnedBy("gone@example.com"))
     }
 }
 
@@ -711,7 +719,7 @@ class AdminAuditTests {
         val dha = e.adminMerchants(admin).first { it.merchant.id == id }.branches.first { it.name == "DHA" }
         e.adminUpdateBranch(admin, dha.id, branch("DHA Phase 5"))
         e.adminDeleteBranch(admin, dha.id)
-        e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "x", null, "0301 7654321", false))
+        e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala Gold", Category.Cafe, "x", null, "New.Owner@Example.com", false))
         e.adminSuspendMerchant(admin, id, true)
         e.adminSuspendMerchant(admin, id, true)   // already suspended: nothing happened, so nothing is logged
         e.adminSuspendMerchant(admin, id, false)
@@ -735,7 +743,7 @@ class AdminAuditTests {
         assertEquals("Added the branch “DHA” to Chai Wala.", said("branch.add"))
         assertEquals("Edited the branch “DHA” of Chai Wala.", said("branch.update"))
         assertEquals("Removed the branch “DHA Phase 5” from Chai Wala.", said("branch.delete"))
-        assertEquals("Edited the merchant “Chai Wala Gold” (it was “Chai Wala”). Changed its sign-in number.", said("merchant.update"))
+        assertEquals("Edited the merchant “Chai Wala Gold” (it was “Chai Wala”). Changed its sign-in email.", said("merchant.update"))
         assertEquals("Suspended the merchant “Chai Wala Gold”.", said("merchant.suspend"))
         assertEquals("Reinstated the merchant “Chai Wala Gold”.", said("merchant.reinstate"))
         assertEquals("Added the product “Samsung Galaxy S24”.", said("product.create"))
@@ -748,7 +756,7 @@ class AdminAuditTests {
     @Test fun reviewDecisionsAndRecordedPaymentsAreLoggedButARepeatedPaymentIsNot() {
         val e = engine()
         val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala"))
-        val owner = Principal(Principal.Role.Merchant, "+923001234567", m.merchant.id)
+        val owner = Principal(Principal.Role.Merchant, "chai.owner@example.com", m.merchant.id)
         fun draft(title: String) = e.saveDraft(owner, OfferDraftInput(
             title = title, category = Category.Cafe, kind = DiscountKind.Free, freeItem = "Paratha", conditions = listOf("Dine-in only"),
             steps = listOf("Show your code"), startsAt = clock, expiresAt = clock + 10.days, branchIds = m.branches.map { it.id },
@@ -774,7 +782,7 @@ class AdminAuditTests {
         e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala"))
         val before = EngineDocs.encode(e.snapshot())
         fun fails(f: () -> Unit) { assertFailsWith<BackendError> { f() } }
-        fails { e.adminCreateMerchant(admin, merchantInput(name = "chai  wala", owner = "0300 5555555")) }              // duplicate name
+        fails { e.adminCreateMerchant(admin, merchantInput(name = "chai  wala", owner = "dup.owner@example.com")) }              // duplicate name
         fails { e.adminCreateMerchant(admin, merchantInput(name = "")) }                                               // invalid
         fails { e.adminSuspendMerchant(admin, "m_nobody", true) }
         fails { e.adminCreateMerchant(shopper, merchantInput(name = "Sneaky")) }
@@ -832,7 +840,7 @@ class AccountDeletionTests {
     private var n = 0
     private var clock: Instant = NOW
     private fun engine() = BackendEngine({ clock }, SeedData.build(NOW), EngineConfig.Production, idGen = { "${it}_new${++n}" }, rnd = Random(4))
-    private fun ownerOf(e: BackendEngine, phone: String) = Principal(Principal.Role.Merchant, phone, e.merchantOwnedBy(phone))
+    private fun ownerOf(e: BackendEngine, account: String) = Principal(Principal.Role.Merchant, account, e.merchantOwnedBy(account))
     private fun everythingStored(e: BackendEngine) = EngineDocs.encode(e.snapshot()).entries.joinToString("\n") { it.key + " " + it.value }
     private fun liveOffer(e: BackendEngine, owner: Principal, branchIds: List<String>, title: String): String {
         val d = e.saveDraft(owner, OfferDraftInput(
@@ -846,7 +854,7 @@ class AccountDeletionTests {
 
     @Test fun deletingAnAccountErasesTheCodesAndReportsAndUnlinksUsedCodesWithoutHarmingAnyoneElse() {
         val e = engine()
-        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")); val owner = ownerOf(e, "03001234567")
+        val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")); val owner = ownerOf(e, "chai.owner@example.com")
         val o1 = liveOffer(e, owner, m.branches.map { it.id }, "Free paratha with any chai")
         val o2 = liveOffer(e, owner, m.branches.map { it.id }, "Free samosa with any chai")
         val o3 = liveOffer(e, owner, m.branches.map { it.id }, "Free biscuit with any chai")
@@ -888,25 +896,25 @@ class AccountDeletionTests {
     @Test fun aMerchantOwnerWhoDeletesTheirAccountLeavesTheBusinessSuspendedNotUnmanaged() {
         val e = engine()
         val m = e.adminCreateMerchant(admin, merchantInput(name = "Chai Wala")); val id = m.merchant.id
-        val owner = ownerOf(e, "03001234567")
+        val owner = ownerOf(e, "chai.owner@example.com")
         val offer = liveOffer(e, owner, m.branches.map { it.id }, "Free paratha with any chai")
         assertTrue(e.allLiveOffers().any { it.id == offer })
 
         val erased = e.deleteAccount(owner)
         assertEquals("Chai Wala", erased.merchantSuspended)
-        assertNull(e.merchantOwnedBy("03001234567"), "the number no longer signs in as the merchant")
+        assertNull(e.merchantOwnedBy("chai.owner@example.com"), "the email no longer signs in as the merchant")
         assertTrue(e.allLiveOffers().none { it.id == offer }, "nothing of theirs stays live with nobody to manage it")
         val view = e.adminMerchants(admin).first { it.merchant.id == id }
-        assertTrue(view.merchant.suspended); assertEquals(emptyList(), view.ownerPhones)
-        assertFalse("3001234567" in everythingStored(e), "the owner's number is gone from the stored data")
+        assertTrue(view.merchant.suspended); assertEquals(emptyList(), view.ownerEmails)
+        assertFalse("chai.owner" in everythingStored(e), "the owner's email is gone from the stored data")
         val entry = e.adminAudit(admin, 1, null).entries.single()
         assertEquals(AuditEntry.SYSTEM, entry.actor); assertEquals("merchant.suspend", entry.action)
-        assertTrue("owner deleted their account" in entry.summary && "3001234567" !in entry.summary)
+        assertTrue("owner deleted their account" in entry.summary && "chai.owner" !in entry.summary)
 
         // the team can hand the business to someone else and bring it back
-        e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala", Category.Cafe, "Tea and parathas", null, "0302 9998887", false))
+        e.adminUpdateMerchant(admin, id, MerchantUpdate("Chai Wala", Category.Cafe, "Tea and parathas", null, "hand.over@example.com", false))
         e.adminSuspendMerchant(admin, id, false)
-        assertEquals(id, e.merchantOwnedBy("0302 9998887"))
+        assertEquals(id, e.merchantOwnedBy("hand.over@example.com"))
         assertTrue(e.allLiveOffers().any { it.id == offer })
     }
 

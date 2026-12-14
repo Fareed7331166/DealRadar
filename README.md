@@ -7,7 +7,7 @@ By default it runs against a **built-in mock server** (a contract-first `/v1` AP
 so every flow works with no backend, and every state can be demonstrated from the in-app developer tools.
 
 It can also run against a **real backend**: the `:server` module (Ktor on Cloud Run behind Firebase Hosting) keeps its data in
-**Firestore** and signs people in with **Firebase phone-number sign-in and SMS codes**. It runs the same rules as the mock. See
+**Firestore** and signs people in with **Google (Android and the web) or Apple (iOS)**, through Firebase Authentication. There is no phone number and no code to type. It runs the same rules as the mock. See
 [docs/BACKEND.md](docs/BACKEND.md) for what you must set up and what is untested.
 
 > **Read "Status: what is and isn't verified" before relying on any of this.** Short version: the shared logic is built
@@ -26,7 +26,7 @@ SDK or macOS. That decides what could be checked:
 |---|---|---|
 | `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 283 tests, 0 failures |
 | `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 108 tests, 0 failures (95 run anywhere; the other 13 need the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
-| Firebase phone, Google and Apple sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, `GoogleSignIn.kt`, the Swift bridge and `AppleSignIn.swift` and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity, APNs, Credential Manager and Sign in with Apple are untested |
+| Google (Android) and Apple (iOS) sign-in | **Unverified: never compiled** | `FirebasePhoneAuth.kt` (the Firebase session), `GoogleSignIn.kt`, the Swift bridge and `AppleSignIn.swift` and the Gradle / Xcode changes were written without an SDK or a Mac. Credential Manager and Sign in with Apple are untested |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
 | `RenderSmokeTest` (offscreen screenshots of every screen) | **Written and compiles; never executed** | Opt-in: `./gradlew :shared:desktopTest -Pdealradar.render=true`. Expect to tune its settle times. |
@@ -69,9 +69,9 @@ brew install xcodegen && cd iosApp && xcodegen && open iosApp.xcodeproj   # then
 
 ### Demo data and accounts
 
-(Demo mode only. Against a real backend, sign-in sends a real SMS code and roles come from the server: see [docs/BACKEND.md](docs/BACKEND.md).)
+(Demo mode only. Against a real backend, sign-in is a real Google or Apple account and roles come from the server: see [docs/BACKEND.md](docs/BACKEND.md).)
 
-- Sign-in is a phone number plus OTP; the OTP is always **`123456`** and no SMS is sent.
+- Sign-in is **Continue with Google** (Android; the desktop build shows both buttons) or **Continue with Apple** (iOS). In the demo they open one fixed **sample shopper**, with no Google or Apple account involved and a banner that says so. There is no phone number and no code to type. The demo merchant has its own one-tap button on the merchant screens.
 - Any number signs in as a normal consumer. **`+92 300 0000001`** is the demo **merchant** (the merchant screens also have a one-tap demo button).
   **The demo has no admin account at all**: nobody can become an admin by signing in to it, so the admin screens can't be opened in the demo build. To try them, run the real server
   against the Firebase emulators with your own number in `ADMIN_PHONES` (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
@@ -90,17 +90,17 @@ review queue.
 Added on top:
 
 - **Admin catalogue tools** (Me → DealRadar team, shown only to a signed-in admin): **Merchants** and **Products** screens. An admin adds a merchant
-  (details, a first branch and the owner's sign-in number, which signs in as that merchant at once) and a product (variants, specs and seller prices
-  that show up in Compare). Tapping a merchant opens its page: edit the details and the owner's number, **suspend** it (its offers
+  (details, a first branch and the owner's Google or Apple email, which signs in as that merchant at once) and a product (variants, specs and seller prices
+  that show up in Compare). Tapping a merchant opens its page: edit the details and the owner's email, **suspend** it (its offers
   leave the public feed, it can't publish offers and its offers can't be approved until it is reinstated) or reinstate it, add, edit and remove branches, or delete it (refused once it has claimed codes, ad balance or
   boosts: suspend it instead). Tapping a product opens an editor for its details, variants and seller prices: a later price update
   keeps the history, an unchanged price keeps its old "checked" time unless you tick "I have just checked these prices", and a delete asks twice.
   See [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Activity log** (Me → DealRadar team → Activity log): who changed what and when, for every admin change, review decision and recorded payment. Admin only, newest first, 5,000 entries kept.
 - **A 60-product sample catalogue you can put into your own Firestore** with one command, `./gradlew :server:run --args=seed-demo` (60 products in 7 categories, with prices from local shops, online stores and marketplaces and a 90-day price history; 17 merchants, 96 offers, each product with a live offer that opens its price comparison; 625 documents). It writes only into an empty database and never overwrites. A second command, `./gradlew :server:run --args=seed-demo-ads`, adds eight made-up sponsored campaigns (with made-up wallet money) so merchants' ads show on your own server right away; a real server otherwise starts with none and fills the ad spots only as merchants pay. Firestore has a free plan; the rest of the backend needs a billing account: what is free and what is not is in [docs/BACKEND.md](docs/BACKEND.md) ("What it costs, and the free plan").
-- **Who may do what**: shoppers, merchants and admins are told apart by the server, never by the app. An admin is a number in the server's `ADMIN_PHONES` list, an email in `ADMIN_EMAILS`, or a Firestore `users/+92...` (or `users/you@example.com`) document with `role: admin` (`./gradlew :server:run --args="set-admin 03001234567"`, or with an email, writes that document for you from your own computer); a merchant is a `users` document naming a real merchant, or the owner number an admin entered when adding the merchant in the app; everyone else who signs in is a shopper. Roles do not stack, a merchant reaches only its own business, and a test calls every route of the shared URL table as each role. See [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §18.
-- **Sign in with a phone code, Google (Android, and the web delete page) or Apple (iOS).** The server trusts an email only from a verified Google or Apple sign-in; a number and an email are separate accounts. The Android and iOS code has never been compiled, Apple token revocation on deletion is not built, and the buttons are not the official branded ones: see [docs/BACKEND.md](docs/BACKEND.md) "Google and Apple sign-in".
-- **Privacy policy and a web "delete my account" page** (`/privacy`, `/delete-account`, served by the server): the policy is written from what the code does; the delete page confirms the number with a one-time code and then does exactly what the in-app button does, for people who no longer have the app. They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` set. **Me → Privacy policy** opens the policy. See [docs/BACKEND.md](docs/BACKEND.md) step 6 and [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §15.
+- **Who may do what**: shoppers, merchants and admins are told apart by the server, never by the app. An admin is an email in the server's `ADMIN_EMAILS` list (or a number in `ADMIN_PHONES`, for an earlier phone account), or a Firestore `users/+92...` (or `users/you@example.com`) document with `role: admin` (`./gradlew :server:run --args="set-admin 03001234567"`, or with an email, writes that document for you from your own computer); a merchant is a `users` document naming a real merchant, or the owner email an admin entered when adding the merchant in the app; everyone else who signs in is a shopper. Roles do not stack, a merchant reaches only its own business, and a test calls every route of the shared URL table as each role. See [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §18.
+- **Sign in with Google (Android, and the web delete page) or Apple (iOS), and nothing else: the app has no phone box and no code.** The server trusts an email only from a verified Google or Apple sign-in; an account made by phone in an earlier version stays separate. The Android and iOS code has never been compiled, Apple token revocation on deletion is not built, and the buttons are not the official branded ones: see [docs/BACKEND.md](docs/BACKEND.md) "Google and Apple sign-in".
+- **Privacy policy and a web "delete my account" page** (`/privacy`, `/delete-account`, served by the server): the policy is written from what the code does; the delete page confirms the account with Google and then does exactly what the in-app button does, for people who no longer have the app. They need `OPERATOR_NAME`, `CONTACT_EMAIL` and `FIREBASE_WEB_API_KEY` set. **Me → Privacy policy** opens the policy. See [docs/BACKEND.md](docs/BACKEND.md) step 6 and [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §15.
 - **Delete my data deletes the account.** Signed in, the app asks the server first (`DELETE /v1/me`): it erases the person's unused codes and reports, unlinks used codes, removes their Firebase sign-in and role
   document, and suspends a merchant whose only owner just left; only then is the phone wiped. Offline, nothing is deleted. See [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) §13.
 
@@ -143,7 +143,8 @@ Added on top:
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every screen and feature, the developer tools and a 5-minute demo script |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
 | [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, how the real backend differs |
-| [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + phone, Google and Apple sign-in; setup, deploy, roles, data, payments, limits, what is untested |
+| [docs/FREE_PLAN.md](docs/FREE_PLAN.md) | **Running on the free Firebase (Spark) plan**: how to confirm the app really shows Firestore data, what is free, the server on your own PC, Google sign-in, an Android debug build |
+| [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + Google and Apple sign-in; setup, deploy, roles, data, payments, limits, what is untested |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
 | [docs/MONETIZATION.md](docs/MONETIZATION.md) | The ads product, how money flows, **how to collect revenue** (payments, tax, app-store rules), what is mock, what to build next |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colour tokens with measured contrast, type, spacing, motion, components, i18n/RTL, accessibility gaps |
