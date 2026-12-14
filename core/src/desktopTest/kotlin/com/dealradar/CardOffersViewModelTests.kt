@@ -6,6 +6,8 @@ import com.dealradar.domain.logic.CardBrowser
 import com.dealradar.domain.logic.CardSort
 import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardNetwork
+import com.dealradar.domain.model.Weekday
+import com.dealradar.domain.logic.CardOffers
 import com.dealradar.presentation.CardOffersViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -66,6 +68,30 @@ class CardOffersViewModelTests {
         assertEquals(all.totalDeals, back.deals.size); assertTrue(!back.filter.narrowed)
         vm.setNetwork(all.networks.last()); vm.setNetwork(CardNetwork.Any)
         assertEquals(CardNetwork.Any, vm.state.first { it.filter.network == CardNetwork.Any }.filter.network, "the Any chip clears the choice")
+    }
+
+    @Test fun theDayChipsKeepDealsForThatDayAndTappingTheChosenDayTurnsItOff() = runTest(timeout = limit) {
+        val env = Env(); assertTrue(env.get<SyncCoordinator>().syncAll())
+        val vm = env.vm<CardOffersViewModel>(backgroundScope, null)
+        val all = vm.state.first { !it.loading && it.deals.isNotEmpty() }
+        assertEquals(CardOffers.weekdayOf(env.now), all.today, "the chips mark today in Pakistan time")
+        assertNull(all.filter.day)
+        val limited = all.deals.first { it.card.days.isNotEmpty() && it.card.days.size < Weekday.entries.size }
+        val on = limited.card.days.first()
+        val off = Weekday.entries.first { it !in limited.card.days }
+        vm.setDay(on)
+        val onDay = vm.state.first { it.filter.day == on }
+        assertTrue(onDay.deals.any { it.offer.id == limited.offer.id && it.card == limited.card }, "the deal shows on a day it applies")
+        assertTrue(onDay.deals.all { CardOffers.appliesOn(it.card, on) })
+        assertTrue(onDay.filter.narrowed)
+        vm.setDay(off)
+        val offDay = vm.state.first { it.filter.day == off }
+        assertTrue(offDay.deals.none { it.offer.id == limited.offer.id && it.card == limited.card }, "and drops out on a day it does not")
+        assertTrue(offDay.deals.all { CardOffers.appliesOn(it.card, off) })
+        vm.setDay(off)
+        assertEquals(all.totalDeals, vm.state.first { it.filter.day == null }.deals.size, "tapping the chosen day again shows every day")
+        vm.setDay(on); vm.setDay(null)
+        assertNull(vm.state.first { it.filter.day == null }.filter.day, "the Any day chip clears the choice")
     }
 
     @Test fun aPlaceListHoldsOnlyThatPlacesDealsAndNamesIt() = runTest(timeout = limit) {

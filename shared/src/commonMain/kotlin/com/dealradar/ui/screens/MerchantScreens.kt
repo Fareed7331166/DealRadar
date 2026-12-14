@@ -69,6 +69,7 @@ import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.CardTier
+import com.dealradar.domain.model.Weekday
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.DiscountKind
@@ -453,6 +454,11 @@ private fun CardOfferEditor(c: CardOffer, onChange: (CardOffer) -> Unit, onRemov
             Text(tr("Card level"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardTier.entries.forEach { t -> DrChip(if (t == CardTier.Any) tr("Any level") else t.label, c.tier == t, { onChange(c.copy(tier = t)) }) }
+            }
+            Text(tr("Valid on"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DrChip(tr("Every day"), c.days.isEmpty(), { onChange(c.copy(days = emptySet())) })
+                Weekday.entries.forEach { d -> DrChip(tr(d.short), d in c.days, { onChange(c.copy(days = if (d in c.days) c.days - d else c.days + d)) }) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { NumField(tr("Percent off"), c.percent.toLong(), { v -> onChange(c.copy(percent = v?.toInt() ?: 0)) }, suffix = "%") }

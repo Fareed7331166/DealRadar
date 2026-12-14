@@ -71,7 +71,7 @@ The first run downloads Gradle and libraries, so it can take several minutes. Lo
 
 | You see | Meaning |
 |---|---|
-| `Done: wrote 633 documents.` | It worked. Open **Firestore Database → Data**: you should see `merchants`, `branches`, `products`, `offers`, `sellerPrices`, `priceHistory` |
+| `Done: wrote 645 documents.` | It worked. Open **Firestore Database → Data**: you should see `merchants`, `branches`, `products`, `offers`, `sellerPrices`, `priceHistory` |
 | `Nothing written: Firestore already holds ... documents` | Data is already there. Nothing was changed, and this command never overwrites |
 | `Could not reach Firestore: ...` | Wrong project id, no database created yet, or the key belongs to another project |
 | `FIREBASE_PROJECT_ID is not set` | You set the variable in a different terminal window |
@@ -153,7 +153,7 @@ This only works in a **debug** build. Android blocks plain `http://` in release 
 Do at least one of these.
 
 1. **In the app: Me → About.** If it says "This is a demonstration build running against a built-in mock server…", the app is **still in demo mode**: go back to step 6. If you see a "Your account" section instead, it is connected to your server.
-2. **Firestore usage.** In the console open **Firestore Database → Usage**. Each time the server starts it reads every document, so the read count jumps by about 633.
+2. **Firestore usage.** In the console open **Firestore Database → Usage**. Each time the server starts it reads every document, so the read count jumps by about 645.
 3. **The strongest proof.** Sign in as admin (step 8), open **Me → DealRadar team → Products**, change a product's price, and save. Then open that product in the `products` collection in the Firebase console: its `json` field now contains the new price. Nothing built into the app could do that.
 
 Browsing offers, products and prices needs **no sign-in**, so checks 1 and 2 work before step 8.

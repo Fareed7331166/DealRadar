@@ -39,6 +39,7 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.CardTier
+import com.dealradar.domain.model.Weekday
 import com.dealradar.presentation.CardOffersState
 import com.dealradar.presentation.CardOffersViewModel
 import com.dealradar.presentation.Navigator
@@ -51,6 +52,7 @@ import com.dealradar.ui.common.Segmented
 import com.dealradar.ui.common.Skeleton
 import com.dealradar.ui.common.TimeChip
 import com.dealradar.ui.common.cardKindLabel
+import com.dealradar.ui.common.daysText
 import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
 import com.dealradar.ui.i18n.tr
@@ -120,6 +122,13 @@ private fun Filters(s: CardOffersState, vm: CardOffersViewModel) {
         }
         Text(tr("Card type"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
         Segmented(CardKind.entries, s.filter.kind, { cardKindLabel(it) }, vm::setKind)
+        Text(tr("Day"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DrChip(tr("Any day"), s.filter.day == null, { vm.setDay(null) })
+            Weekday.entries.forEach { d ->
+                DrChip(if (d == s.today) tr("Today ({d})", "d" to tr(d.short)) else tr(d.short), s.filter.day == d, { vm.setDay(d) })
+            }
+        }
         if (s.networks.isNotEmpty()) {
             Text(tr("Card network"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textDim)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,6 +173,7 @@ private fun CardDealRow(d: CardDeal, place: String?, now: Instant, mine: Boolean
                 if (showPlace && place != null) Text(place, style = MaterialTheme.typography.labelLarge, color = Dr.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(o.title, style = MaterialTheme.typography.bodyMedium, color = Dr.c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val details = listOfNotNull(
+                    daysText(c),
                     c.maxOff?.let { tr("up to {p} off", "p" to Fmt.money(it)) },
                     c.minSpend?.let { tr("bill of {p} or more", "p" to Fmt.money(it)) },
                     if (o.cardOnly) tr("Only with this card") else tr("Extra on top of the offer"),

@@ -116,7 +116,7 @@ class SampleCatalogueTests {
      * fixed so this does not turn into a time bomb once those dates pass.
      */
     @Test fun theBankSiteRestaurantsAreDatedUnverifiedAndLinkToTheBanksOwnPage() {
-        val december = Instant.parse("2026-12-11T10:00:00Z")
+        val december = Instant.parse("2026-12-15T10:00:00Z")
         val s = SeedData.build(december)
         val web = s.offers.filter { it.source.reference.startsWith("web:") }
         // id to (percent, most off in rupees, last live day, card kind). The MM Alam Road ones are the Signature and Platinum credit pages too.
@@ -127,6 +127,10 @@ class SampleCatalogueTests {
             "o_bank_pfchangs_signature" to Ex(30, 3_000L, "2027-03-30T18:59:00Z", CardKind.Any), "o_bank_pfchangs_credit" to Ex(20, 2_000L, "2027-05-31T18:59:00Z", CardKind.Credit),
             "o_bank_aylanto_platinum" to Ex(35, 5_000L, "2027-06-30T18:59:00Z", CardKind.Debit), "o_bank_aylanto_signature" to Ex(50, 7_000L, "2027-06-30T18:59:00Z", CardKind.Any),
             "o_bank_spicebazaar" to Ex(15, 1_500L, "2027-02-28T18:59:00Z", CardKind.Debit),
+            // read on 14 December 2026: four Signature pages (kind not stated) and two Platinum debit pages
+            "o_bank_mandarin" to Ex(30, 3_000L, "2027-02-28T18:59:00Z", CardKind.Any), "o_bank_tayto" to Ex(30, 3_000L, "2027-02-28T18:59:00Z", CardKind.Any),
+            "o_bank_kitchencuisine" to Ex(30, 1_500L, "2027-04-30T18:59:00Z", CardKind.Any), "o_bank_carnivore" to Ex(30, 3_000L, "2027-03-31T18:59:00Z", CardKind.Any),
+            "o_bank_asianwok" to Ex(20, 2_000L, "2027-02-28T18:59:00Z", CardKind.Debit), "o_bank_eggspectation" to Ex(20, 2_000L, "2027-02-28T18:59:00Z", CardKind.Debit),
         )
         assertEquals(expected.keys, web.map { it.id }.toSet())
         for (o in web) {
@@ -169,7 +173,10 @@ class SampleCatalogueTests {
             }
         }
         val signature = s.offers.filter { "signature" in it.tags }
-        assertEquals(setOf("o_bank_pfchangs_signature", "o_bank_aylanto_signature"), signature.map { it.id }.toSet())
+        assertEquals(
+            setOf("o_bank_pfchangs_signature", "o_bank_aylanto_signature", "o_bank_mandarin", "o_bank_tayto", "o_bank_kitchencuisine", "o_bank_carnivore"),
+            signature.map { it.id }.toSet(),
+        )
         assertTrue(signature.all { o -> o.terms.conditions.any { "does not say whether that means credit, debit or both" in it } }, "a Signature card is not guessed to be credit or debit")
         assertTrue(signature.all { it.cardOffers.single().kind == CardKind.Any })
         // the two Café Aylanto and P.F. Chang's offers do not replace each other: a shopper holding either card finds the right one
