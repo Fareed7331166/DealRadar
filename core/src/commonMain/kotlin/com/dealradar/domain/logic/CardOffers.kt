@@ -5,6 +5,10 @@ import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.CardTier
 import com.dealradar.domain.model.Money
 import com.dealradar.domain.model.Offer
+import com.dealradar.domain.model.Weekday
+import kotlinx.datetime.Instant
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.toLocalDateTime
 
 /** What a bank-card discount is worth. Pure functions, so the app and the server agree. */
 object CardOffers {
@@ -17,6 +21,37 @@ object CardOffers {
 
     /** The network and level of a card, such as "Visa Infinite" or "Platinum"; empty when the offer takes any card of the bank. */
     fun levelName(c: CardOffer): String = listOfNotNull(c.network.takeIf { it != CardNetwork.Any }?.label, c.tier.takeIf { it != CardTier.Any }?.label).joinToString(" ")
+
+    /** The day of the week in Pakistan, which is the day a card discount's days are counted in. */
+    fun weekdayOf(at: Instant): Weekday = Weekday.entries[at.toLocalDateTime(Pkt.zone).dayOfWeek.isoDayNumber - 1]
+
+    /** True when the card discount applies on [day]. A discount with no days listed applies every day. */
+    fun appliesOn(c: CardOffer, day: Weekday): Boolean = c.days.isEmpty() || day in c.days
+
+    /** True when the discount applies every day: no days listed, or all seven. */
+    fun everyDay(c: CardOffer): Boolean = c.days.isEmpty() || c.days.size == Weekday.entries.size
+
+    /**
+     * The days a card discount applies on, in words: "Every day", "Weekdays", "Weekends", a run of three or more days as "Fri–Sun", otherwise the
+     * days one by one ("Mon, Wed"). The words are passed in so the screen can translate them; the defaults are the English ones.
+     */
+    fun daysLabel(
+        c: CardOffer, name: (Weekday) -> String = { it.short }, every: String = "Every day", weekdays: String = "Weekdays", weekends: String = "Weekends",
+    ): String {
+        if (everyDay(c)) return every
+        val days = c.days.sortedBy { it.ordinal }
+        if (days == listOf(Weekday.Mon, Weekday.Tue, Weekday.Wed, Weekday.Thu, Weekday.Fri)) return weekdays
+        if (days == listOf(Weekday.Sat, Weekday.Sun)) return weekends
+        val parts = mutableListOf<String>()
+        var i = 0
+        while (i < days.size) {
+            var j = i
+            while (j + 1 < days.size && days[j + 1].ordinal == days[j].ordinal + 1) j++
+            if (j - i >= 2) parts += name(days[i]) + "–" + name(days[j]) else for (k in i..j) parts += name(days[k])
+            i = j + 1
+        }
+        return parts.joinToString(", ")
+    }
 
     /** True when the offer has anything to do with a bank card. */
     fun hasCard(o: Offer) = o.cardOffers.isNotEmpty()

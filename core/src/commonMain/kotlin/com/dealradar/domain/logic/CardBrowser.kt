@@ -5,6 +5,7 @@ import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.CardTier
 import com.dealradar.domain.model.Offer
+import com.dealradar.domain.model.Weekday
 import kotlinx.datetime.Instant
 
 /** One card discount on one offer: a row in the card-offers list. An offer with three cards is three deals. */
@@ -21,11 +22,12 @@ data class CardBrowseFilter(
     val kind: CardKind = CardKind.Any,
     val tiers: Set<CardTier> = emptySet(),
     val network: CardNetwork = CardNetwork.Any,
+    val day: Weekday? = null,
     val merchantId: String? = null,
     val sort: CardSort = CardSort.Biggest,
 ) {
     /** True when any filter other than the sort is on (the screen offers "Clear filters" then). */
-    val narrowed: Boolean get() = banks.isNotEmpty() || kind != CardKind.Any || tiers.isNotEmpty() || network != CardNetwork.Any
+    val narrowed: Boolean get() = banks.isNotEmpty() || kind != CardKind.Any || tiers.isNotEmpty() || network != CardNetwork.Any || day != null
 }
 
 /** The headline over the list: "Up to 50% off · 12 deals · 4 banks". [topPercent] is null when the list is empty. */
@@ -45,7 +47,8 @@ object CardBrowser {
                 (f.banks.isEmpty() || c.bank in f.banks) &&
                 (f.kind == CardKind.Any || c.kind == CardKind.Any || c.kind == f.kind) &&
                 (f.tiers.isEmpty() || c.tier == CardTier.Any || c.tier in f.tiers) &&
-                (f.network == CardNetwork.Any || c.network == CardNetwork.Any || c.network == f.network)
+                (f.network == CardNetwork.Any || c.network == CardNetwork.Any || c.network == f.network) &&
+                (f.day == null || CardOffers.appliesOn(c, f.day))
         }
         val order: Comparator<CardDeal> = when (f.sort) {
             CardSort.Biggest -> compareByDescending<CardDeal> { it.card.percent }.thenBy { it.offer.expiresAt }

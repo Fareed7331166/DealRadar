@@ -65,10 +65,17 @@ enum class CardTier(val label: String) {
     Any("Any level"), Classic("Classic"), Gold("Gold"), Platinum("Platinum"), Titanium("Titanium"), Signature("Signature"), Infinite("Infinite"),
 }
 
+/** A day of the week, Monday first, for card discounts that only apply on some days. */
+@Serializable
+enum class Weekday(val short: String, val long: String) {
+    Mon("Mon", "Monday"), Tue("Tue", "Tuesday"), Wed("Wed", "Wednesday"), Thu("Thu", "Thursday"), Fri("Fri", "Friday"), Sat("Sat", "Saturday"), Sun("Sun", "Sunday"),
+}
+
 /**
  * "Pay with this bank's card and get [percent] off", up to [maxOff] and only when the bill reaches [minSpend].
  * [bank] is a name from [Banks.all]. Whether it comes on top of the offer or is the whole offer is set by [Offer.cardOnly].
  * [network] and [tier] narrow it to a card such as "Visa Infinite debit"; both default to "any", which is how offers saved before they existed read.
+ * [days] are the days of the week it applies on, in Pakistan time; empty means every day, which is how offers saved before they existed read.
  */
 @Serializable
 data class CardOffer(
@@ -79,6 +86,7 @@ data class CardOffer(
     val minSpend: Money? = null,
     val network: CardNetwork = CardNetwork.Any,
     val tier: CardTier = CardTier.Any,
+    val days: Set<Weekday> = emptySet(),
 )
 
 /** The banks (and card or wallet brands such as Easypaisa and PayPak) a merchant can pick and a shopper can say they hold a card from. */

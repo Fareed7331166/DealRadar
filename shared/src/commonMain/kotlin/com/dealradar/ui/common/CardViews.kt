@@ -37,6 +37,7 @@ import com.dealradar.domain.logic.Fmt
 import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.Offer
+import com.dealradar.domain.model.Weekday
 import com.dealradar.presentation.Navigator
 import com.dealradar.presentation.Route
 import com.dealradar.ui.i18n.tr
@@ -140,7 +141,7 @@ private fun CardOfferRow(offer: Offer, c: CardOffer, mine: Boolean) {
                 if (mine) Pill(tr("Your card"), bg = Dr.c.accent.copy(alpha = 0.16f), fg = Dr.c.accent, bold = true)
             }
             val details = listOfNotNull(
-                CardOffers.levelName(c).takeIf { it.isNotEmpty() }, cardKindLabel(c.kind),
+                CardOffers.levelName(c).takeIf { it.isNotEmpty() }, cardKindLabel(c.kind), daysText(c),
                 c.maxOff?.let { tr("up to {p} off", "p" to Fmt.money(it)) },
                 c.minSpend?.let { tr("bill of {p} or more", "p" to Fmt.money(it)) },
             ).joinToString(" · ")
@@ -151,4 +152,11 @@ private fun CardOfferRow(offer: Offer, c: CardOffer, mine: Boolean) {
             CardOffers.priceWith(offer, c)?.let { Text(tr("You pay {p}", "p" to Fmt.money(it)), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim) }
         }
     }
+}
+
+/** "Every day", "Weekdays", "Fri–Sun"...: the days a card discount applies on, in the app's language. */
+@Composable
+fun daysText(c: CardOffer): String {
+    val names = Weekday.entries.associateWith { tr(it.short) }
+    return CardOffers.daysLabel(c, { names.getValue(it) }, tr("Every day"), tr("Weekdays"), tr("Weekends"))
 }

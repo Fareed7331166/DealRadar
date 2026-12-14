@@ -4,6 +4,7 @@ import com.dealradar.domain.model.Branch
 import com.dealradar.domain.model.CardKind
 import com.dealradar.domain.model.CardOffer
 import com.dealradar.domain.model.CardTier
+import com.dealradar.domain.model.Weekday
 import com.dealradar.domain.model.CardNetwork
 import com.dealradar.domain.model.Category
 import com.dealradar.domain.model.Discount
@@ -88,6 +89,12 @@ object SeedData {
         Merchant("m_web_pfchangs", "P.F. Chang's (MM Alam Road)", Category.Food, "Listed on Bank AL Habib's card offers", false, 3, null, null),
         Merchant("m_web_aylanto", "Café Aylanto (MM Alam Road)", Category.Food, "Listed on Bank AL Habib's card offers", false, 5, null, null),
         Merchant("m_web_spicebazaar", "Spice Bazaar (Gulberg, off MM Alam Road)", Category.Food, "Listed on Bank AL Habib's card offers", false, 7, null, null),
+        Merchant("m_web_mandarin", "Mandarin Kitchen", Category.Food, "Listed on Bank AL Habib's card offers", false, 2, null, null),
+        Merchant("m_web_tayto", "Tayto Café", Category.Food, "Listed on Bank AL Habib's card offers", false, 8, null, null),
+        Merchant("m_web_kitchencuisine", "Kitchen Cuisine", Category.Food, "Listed on Bank AL Habib's card offers", false, 1, null, null),
+        Merchant("m_web_asianwok", "Asian Wok", Category.Food, "Listed on Bank AL Habib's card offers", false, 4, null, null),
+        Merchant("m_web_eggspectation", "Eggspectation", Category.Food, "Listed on Bank AL Habib's card offers", false, 6, null, null),
+        Merchant("m_web_carnivore", "The Carnivore (Gulberg III)", Category.Food, "Listed on Bank AL Habib's card offers", false, 9, null, null),
     )
 
     private fun branches() = listOf(
@@ -163,12 +170,13 @@ object SeedData {
      * Triple = the card discounts, whether the offer is only for those cards, and a new title when the old one wouldn't say so.
      */
     private fun withCardOffers(list: List<Offer>): List<Offer> {
-        fun c(bank: String, percent: Int, kind: CardKind = CardKind.Any, maxOff: Long? = null, minSpend: Long? = null, network: CardNetwork = CardNetwork.Any, tier: CardTier = CardTier.Any) =
-            CardOffer(bank, kind, percent, maxOff?.let(Money::rupees), minSpend?.let(Money::rupees), network, tier)
+        fun c(bank: String, percent: Int, kind: CardKind = CardKind.Any, maxOff: Long? = null, minSpend: Long? = null, network: CardNetwork = CardNetwork.Any, tier: CardTier = CardTier.Any, days: Set<Weekday> = emptySet()) =
+            CardOffer(bank, kind, percent, maxOff?.let(Money::rupees), minSpend?.let(Money::rupees), network, tier, days)
         data class Cards(val cards: List<CardOffer>, val only: Boolean = false, val title: String? = null)
+        val WEEKDAYS = setOf(Weekday.Mon, Weekday.Tue, Weekday.Wed, Weekday.Thu, Weekday.Fri)
         val table = mapOf(
             // on top of the offer, for anyone paying with the card
-            "o_karahi_family" to Cards(listOf(c("HBL", 10, maxOff = 1_000, minSpend = 3_000), c("Meezan Bank", 10, CardKind.Debit, maxOff = 1_000, network = CardNetwork.Visa, tier = CardTier.Infinite))),
+            "o_karahi_family" to Cards(listOf(c("HBL", 10, maxOff = 1_000, minSpend = 3_000, days = setOf(Weekday.Mon, Weekday.Tue, Weekday.Wed, Weekday.Thu)), c("Meezan Bank", 10, CardKind.Debit, maxOff = 1_000, network = CardNetwork.Visa, tier = CardTier.Infinite))),
             "o_tech_nova" to Cards(listOf(c("HBL", 5, CardKind.Credit, maxOff = 5_000, tier = CardTier.Platinum), c("Standard Chartered", 6, CardKind.Credit, maxOff = 5_000, minSpend = 50_000, network = CardNetwork.Mastercard, tier = CardTier.Signature))),
             "o_tech_aero" to Cards(listOf(c("Bank Alfalah", 7, CardKind.Credit, maxOff = 10_000), c("UBL", 5, CardKind.Credit, maxOff = 8_000, network = CardNetwork.Mastercard, tier = CardTier.Signature))),
             "o_threads_lawn" to Cards(listOf(c("Meezan Bank", 10, maxOff = 1_500, minSpend = 5_000))),
@@ -181,13 +189,13 @@ object SeedData {
             "o_deal_crisp" to Cards(listOf(c("Bank Al Habib", 10, CardKind.Credit, maxOff = 2_000))),
             "o_deal_stride" to Cards(listOf(c("Meezan Bank", 10, maxOff = 1_200), c("Faysal Bank", 10, CardKind.Credit, maxOff = 1_200))),
             "o_slice_combo" to Cards(listOf(c("Standard Chartered", 15, CardKind.Credit, maxOff = 500), c("UBL", 10, maxOff = 400))),
-            "o_smash_double" to Cards(listOf(c("Bank Alfalah", 12, maxOff = 700), c("HBL", 10, CardKind.Debit, maxOff = 600))),
+            "o_smash_double" to Cards(listOf(c("Bank Alfalah", 12, maxOff = 700), c("HBL", 10, CardKind.Debit, maxOff = 600, days = setOf(Weekday.Fri, Weekday.Sat, Weekday.Sun)))),
             "o_brew_bogo" to Cards(listOf(c("Askari Bank", 10, CardKind.Debit, maxOff = 300))),
             // the whole offer is for these cards only
-            "o_slice_brunch" to Cards(listOf(c("Bank Alfalah", 20, CardKind.Credit, maxOff = 2_000), c("Faysal Bank", 20, maxOff = 2_000)), only = true,
+            "o_slice_brunch" to Cards(listOf(c("Bank Alfalah", 20, CardKind.Credit, maxOff = 2_000, days = setOf(Weekday.Sun)), c("Faysal Bank", 20, maxOff = 2_000, days = setOf(Weekday.Sun))), only = true,
                 title = "20% off Sunday brunch buffet with selected bank cards"),
             "o_kulfa_falooda" to Cards(listOf(c("JS Bank", 25, maxOff = 500)), only = true, title = "25% off Kulfa Falooda with a JS Bank card"),
-            "o_brew_pastry" to Cards(listOf(c("HBL", 15, CardKind.Debit, maxOff = 400), c("Askari Bank", 15, maxOff = 400)), only = true,
+            "o_brew_pastry" to Cards(listOf(c("HBL", 15, CardKind.Debit, maxOff = 400, days = WEEKDAYS), c("Askari Bank", 15, maxOff = 400, days = WEEKDAYS)), only = true,
                 title = "15% off weekday pastries with selected bank cards"),
         )
         return list.map { o -> table[o.id]?.let { t -> o.copy(cardOffers = t.cards, cardOnly = t.only, title = t.title ?: o.title) } ?: o }
@@ -412,8 +420,9 @@ object SeedData {
     }
 
     /**
-     * Seven real Lahore restaurants and the card discounts Bank AL Habib lists for them on its own pages
-     * (www.bankalhabib.com/discounts-platinum/..., /signature-discount/..., /discounts/...). The figures were taken on 10 December 2026 from web-search
+     * Thirteen real Lahore restaurants and the card discounts Bank AL Habib lists for them on its own pages
+     * (www.bankalhabib.com/discounts-platinum/..., /signature-discount/..., /discounts/...). The figures were taken on 10 December 2026 (six of the
+     * restaurants on 14 December 2026) from web-search
      * results that quote those pages, NOT from the pages themselves (the bank's site could not be opened from where they were collected), so each
      * offer carries the bank's page as its source (type `WebPage`, which the app labels "Copied from a web page", never "Checked by our team"),
      * `Unverified`, no saves or views, and the end date the bank prints; they stop being live on their own after it.
@@ -424,6 +433,7 @@ object SeedData {
      */
     private fun bankSiteOffers(now: Instant): List<Offer> {
         val read = Instant.parse("2026-12-10T00:00:00Z")   // the day (10 December 2026); the time of day was not recorded
+        val read2 = Instant.parse("2026-12-14T00:00:00Z")  // the day the later restaurants were read (14 December 2026)
         val page = "https://www.bankalhabib.com/discounts-platinum/"
         val platinum = "Bank AL Habib Platinum debit card"
         fun rs(n: Long) = if (n >= 1000) "${n / 1000},${(n % 1000).toString().padStart(3, '0')}" else "$n"
@@ -431,6 +441,7 @@ object SeedData {
             id: String, merchant: String, slug: String, name: String, percent: Int, cap: Long, until: String, endsAt: String,
             outlets: String, palette: Int, extra: List<String> = emptyList(), glyph: String = "plate",
             card: String = platinum, kind: CardKind = CardKind.Debit, url: String = "$page$slug", tags: List<String> = listOf("platinum", "debit card"),
+            readOn: Instant = read,
         ): Offer = o(
             now, id, merchant, emptyList(), Category.Food, "$percent% off at $name with a $card",
             "Up to Rs ${rs(cap)} off · until $until", Discount.Percent(percent), null, null, 0.0, 0,
@@ -442,7 +453,7 @@ object SeedData {
                 "Pay with your $card at the restaurant.",
                 "Ask for the card discount before you pay. If the bank requires a card-machine (POS) payment, don't pay in cash.",
                 "Tap “Open offer” to read the bank's current terms before you go.",
-            ), affiliate = url, ref = "web:$url", checkedOn = read, endsAt = Instant.parse(endsAt),
+            ), affiliate = url, ref = "web:$url", checkedOn = readOn, endsAt = Instant.parse(endsAt),
         ).copy(cardOffers = listOf(CardOffer("Bank Al Habib", kind, percent, Money.rupees(cap), null, tier = if ("Signature" in card) CardTier.Signature else CardTier.Platinum)), cardOnly = true)
 
         // The bank's Signature pages say "Signature card" and do not say whether that is credit, debit or both, so these say so instead of guessing.
@@ -476,6 +487,29 @@ object SeedData {
                 card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/cafe_aylanto_signature", tags = signatureTags),
             offer("o_bank_spicebazaar", "m_web_spicebazaar", "spice_bazaar", "Spice Bazaar", 15, 1_500, "28 February 2027", "2027-02-28T18:59:00Z",
                 "Outlet the bank lists in Lahore: T Block, Gulberg, off MM Alam Road (the page also lists DHA Phase 6 and Gujranwala Cantt)", 7),
+
+            // ---- More Lahore restaurants from the same pages, read the same way (through a web search, not from the pages) on 14 December 2026.
+            // Only ones whose page gave a percentage, a cap, an end date AND a Lahore outlet are here; the others it listed (for example Yum, Loafology,
+            // Kababjees and Del Frio) did not say which city, or did not give a percentage, so they are left out rather than guessed.
+            offer("o_bank_mandarin", "m_web_mandarin", "mandarin_kitchen_signature", "Mandarin Kitchen", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlets the bank lists in Lahore: DHA and Gulberg 2", 2, extra = listOf(perCardDay, signatureNote), readOn = read2,
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/mandarin_kitchen_signature", tags = signatureTags),
+            offer("o_bank_tayto", "m_web_tayto", "tayto_cafe_signature", "Tayto Café", 30, 3_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlet the bank lists in Lahore: Emporium Mall, Abdul Haque Road, Johar Town", 8, glyph = "coffee", readOn = read2,
+                extra = listOf("Card-machine (POS) payments only", "At most four transactions a calendar month", perCardDay, signatureNote),
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/tayto_cafe_signature", tags = signatureTags),
+            offer("o_bank_kitchencuisine", "m_web_kitchencuisine", "kitchen_cuisine_signature", "Kitchen Cuisine", 30, 1_500, "30 April 2027", "2027-04-30T18:59:00Z",
+                "The bank's page lists many Lahore branches: check it for the one near you", 1, extra = listOf(perCardDay, signatureNote), readOn = read2,
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/kitchen_cuisine_signature", tags = signatureTags),
+            offer("o_bank_asianwok", "m_web_asianwok", "asian_wok", "Asian Wok", 20, 2_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "The bank's page lists a Lahore address: check it for the outlet", 4, readOn = read2,
+                extra = listOf("Card-machine (POS) payments only", "One transaction per card per day")),
+            offer("o_bank_eggspectation", "m_web_eggspectation", "eggspectation", "Eggspectation", 20, 2_000, "28 February 2027", "2027-02-28T18:59:00Z",
+                "Outlets the bank lists in Lahore: DHA Phase 6, Gulberg III, Pine Avenue and DHA Dolmen Mall", 6, glyph = "coffee", readOn = read2),
+            offer("o_bank_carnivore", "m_web_carnivore", "the_carnivore_signature", "The Carnivore", 30, 3_000, "31 March 2027", "2027-03-31T18:59:00Z",
+                "Outlet the bank lists in Lahore: opposite Xinwa Mall, Mehmood Ali Qasoori Road, Gulberg III", 9, glyph = "flame", readOn = read2,
+                extra = listOf("Card-machine (POS) payments only", "Not on government taxes such as GST", perCardDay, signatureNote),
+                card = signature, kind = CardKind.Any, url = "https://www.bankalhabib.com/signature-discount/the_carnivore_signature", tags = signatureTags),
         )
     }
 

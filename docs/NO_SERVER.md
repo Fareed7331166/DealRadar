@@ -91,7 +91,7 @@ The first screen will be empty, or show an error, until you put data in (step 7)
 
 Open **Me → DealRadar team → Merchants**. You have two ways, and you can use both.
 
-**A. The sample data (fastest).** While the database is empty, the list shows **"Your Firebase database is empty"**. Tap **Put the sample data into Firebase**. This writes the built-in sample catalogue: 20 merchants, 19 branches, 60 products, 101 offers, 311 seller prices and 122 price-history points, 633 documents in all. It refuses to run if the database already has a catalogue, so it can never overwrite your own data.
+**A. The sample data (fastest).** While the database is empty, the list shows **"Your Firebase database is empty"**. Tap **Put the sample data into Firebase**. This writes the built-in sample catalogue: 26 merchants, 19 branches, 60 products, 107 offers, 311 seller prices and 122 price-history points, 645 documents in all. It refuses to run if the database already has a catalogue, so it can never overwrite your own data.
 
 **A2. Your database already has data: add what's new.** The button above works only on an empty database. If you filled it earlier, open **Me → DealRadar team → Merchants** and scroll to **Add what's new in the sample data**, then tap **Add what's new**. It reads Firestore as it is right now, then writes only the sample merchants, products and offers that are missing. It never changes or deletes a document that is already there, so your own edits are safe, and a second tap says **Nothing new**. Use it to get the MM Alam Road restaurants into a database filled before they were added: P.F. Chang's (Signature 30%, Platinum credit 20%), Café Aylanto (Platinum debit 35%, Signature 50%) and Spice Bazaar (Platinum debit 15%), alongside Jade Café, Chinatown, Bar BQ Tonight and Marco Polo. It uses your own admin sign-in, so it needs no key file. It re-reads the sample's collections once (about 630 reads of the 50,000 a day the free plan gives).
 
@@ -146,7 +146,7 @@ Do at least one.
 The free plan allows **50,000 reads and 20,000 writes a day** and 1 GiB stored, per the [Firestore quotas page](https://firebase.google.com/docs/firestore/quotas).
 
 - **A restart costs 1 read** while nothing has changed, because each phone keeps a copy of the catalogue and only asks for the marker.
-- **A first install, or a restart after a change, costs 633 reads** with the sample catalogue.
+- **A first install, or a restart after a change, costs 645 reads** with the sample catalogue.
 - **Every change an admin makes makes every phone that is open read all of it again, once.** With 5 phones and 10 admin changes a day that is about 30,000 reads. With 50 phones it is over the free limit.
 - **The app keeps working after the limit is hit:** reads then fail, and a phone shows the copy it already has.
 

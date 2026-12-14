@@ -316,7 +316,9 @@ class PresentationTests {
         assertEquals(plain.cardDeals.map { it.id }.distinct().size, plain.cardDeals.size)
         // hold a card from a bank that has a smaller discount than the best one on offer: its deals move to the front
         val best = plain.cardDeals.first().offer.cardOffers.maxOf { it.percent }
-        val mine = plain.cardDeals.map { it.offer }.flatMap { it.cardOffers }.filter { it.percent < best }.map { it.bank }.first { b -> plain.cardDeals.first().offer.cardOffers.none { it.bank == b } }
+        // the row is the top ten by percentage, so look at every live card discount, not only the ones in the row
+        val live = env.get<CatalogRepository>().catalog.first { it.offers.isNotEmpty() }.offers.filter { OfferRules.isPublic(it, env.now) }
+        val mine = live.flatMap { it.cardOffers }.filter { it.percent < best }.map { it.bank }.first { b -> plain.cardDeals.first().offer.cardOffers.none { it.bank == b } }
         env.get<PrefsRepository>().update { it.copy(myBanks = setOf(mine)) }
         val after = env.vm<HomeViewModel>(backgroundScope).state.first { it.cardDeals.isNotEmpty() }
         assertTrue(after.cardDeals.first().offer.cardOffers.any { it.bank == mine }, "a deal for the held bank comes first")
