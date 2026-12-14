@@ -272,6 +272,30 @@ class DirectModeEmulatorTests {
         assertTrue(freshApi.directory("lahore").merchants.any { it.name.startsWith("Spice Bazaar") }, "every phone sees the new restaurant")
     }
 
+    @Test fun refreshRewritesTheSampleThroughTheRealRulesAndLeavesAnAdminsOwnDocumentsAlone() = runBlocking<Unit> {
+        asOwnerPutUser(ADMIN_MAIL, "admin")
+        asOwnerPutUser(SHOPPER_MAIL, "shopper")
+        val (adminBackend, adminApi) = phone { token(ADMIN_MAIL) }
+        adminBackend.start()
+        adminApi.adminLoadSampleData()
+        val mine = "merchants/m_web_jade"
+        val ownDoc = "offers/o_my_own_post"                              // an admin's own document, under an id the sample does not use
+        val ownJson = rest.get("offers/o_bank_barbq")!!.json!!.replace("o_bank_barbq", "o_my_own_post")
+        val gone = "offers/o_bank_asianwok"
+        rest.commit(mapOf(mine to rest.get(mine)!!.json!!.replace("Jade Café", "Jade Café (edited by hand)"), ownDoc to ownJson), listOf(gone), token = "owner")
+        assertNull(rest.get(gone))
+
+        val (shopperBackend, shopperApi) = phone { token(SHOPPER_MAIL) }
+        shopperBackend.start()
+        assertEquals(403, assertFailsWith<ApiException.Http> { shopperApi.adminLoadSampleData(refresh = true) }.status, "a shopper cannot")
+        assertNull(rest.get(gone), "and nothing was written for a shopper")
+
+        assertTrue(adminApi.adminLoadSampleData(refresh = true).documents >= 2, "the admin's refresh writes at least the edited and the deleted document")
+        assertNotNull(rest.get(gone), "the deleted sample document is back")
+        assertTrue("edited by hand" !in rest.get(mine)!!.json!! && "Jade Café" in rest.get(mine)!!.json!!, "the hand edit was overwritten")
+        assertEquals(ownJson, rest.get(ownDoc)!!.json, "the admin's own document is untouched")
+    }
+
     @Test fun aRestartedPhoneReadsOnlyTheMarkerWhileNothingHasChanged() = runBlocking<Unit> {
         seedCatalogue()
         rest.commit(mapOf(RestDocStore.META to "{}"), emptyList(), token = "owner")

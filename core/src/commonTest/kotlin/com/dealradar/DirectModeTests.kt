@@ -454,6 +454,33 @@ class DirectBackendTests {
         assertEquals(409, b.call("POST", "admin/sample-data", adminToken).status, "the plain button still refuses a database that has data")
     }
 
+    @Test fun refreshRewritesEverySampleDocumentButLeavesWhatTheAdminCreatedAlone() = runTest {
+        val fs = adminFirestore()
+        val edited = "merchants/m_web_jade"                            // a sample document the admin edited: refresh overwrites it
+        val editedJson = fs.docs.getValue(edited)["json"]!!.replace("Jade Café", "Jade Café (edited by the admin)")
+        fs.put(edited, "json" to editedJson)
+        val gone = fs.docs.keys.filter { "pfchangs" in it || "aylanto" in it }       // sample documents deleted by hand: refresh brings them back
+        assertTrue(gone.size >= 5, "$gone")
+        gone.forEach { fs.docs.remove(it) }
+        val own = "offers/o_my_own_post"                                // something the admin created under an id the sample does not use
+        val ownJson = fs.docs.getValue("offers/o_bank_barbq")["json"]!!.replace("o_bank_barbq", "o_my_own_post")
+        fs.put(own, "json" to ownJson)
+        val b = backend(fs)
+        suspend fun refresh(token: String?) = b.handle("POST", listOf("admin", "sample-data"), mapOf("refresh" to "1"), "", token)
+
+        assertEquals(401, refresh(null).status); assertEquals(403, refresh(shopperToken).status)
+        assertTrue(gone.none { it in fs.docs } && "edited by the admin" in fs.docs.getValue(edited)["json"]!!, "and neither wrote anything")
+
+        val r = refresh(adminToken)
+        assertEquals(200, r.status, r.body)
+        assertTrue(AppJson.decodeFromString(SampleDataResult.serializer(), r.body!!).documents >= gone.size + 1, "at least what was deleted and what was edited")
+        assertTrue(gone.all { it in fs.docs }, "the deleted sample documents are back")
+        assertTrue("edited by the admin" !in fs.docs.getValue(edited)["json"]!! && "Jade Café" in fs.docs.getValue(edited)["json"]!!, "the edit was overwritten")
+        assertEquals(ownJson, fs.docs.getValue(own)["json"], "what the admin created is untouched")
+        assertEquals(409, b.call("POST", "admin/sample-data", adminToken).status, "the plain button still refuses a database that has data")
+        assertEquals(200, refresh(adminToken).status, "and it can be tapped again")
+    }
+
     @Test fun theRoleComesFromTheUsersDocumentAtEachSignIn() = runTest {
         val fs = adminFirestore(); val b = backend(fs)
         assertEquals("admin", AppJson.parseToJsonElement(b.call("POST", "auth/session", adminToken).body!!).jsonObject["role"]!!.jsonPrimitive.content)
