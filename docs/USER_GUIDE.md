@@ -113,7 +113,7 @@ radius, interests, **My bank cards** (tick the banks you hold a card from; their
 (System / Light / Dark), language (English / اردو, with right-to-left layout), *How DealRadar works*, **Delete my data**, and the demo
 tools and merchant/admin entries.
 
-**Privacy policy** (when DealRadar is connected to its real service) opens the policy in your browser. **Delete my data** deletes your account. Signed in, it first asks DealRadar's server to erase your unused codes and the reports you filed, to unlink codes you already used at a shop (the shop keeps its own record, without your name), and to remove your sign-in; then it clears your saved deals, watchlist, alerts and settings from the phone. If the phone can't reach DealRadar, **nothing is deleted** and you're told to try again. Signed out, it only clears the phone. You can also delete your account **without the app**, on the web page `/delete-account` of DealRadar's website: enter your number, type the code we text you, tick the box and press Delete. That page does not clear what the app saved on your phone. If you are a merchant's only sign-in number, your business stays on DealRadar but is suspended until the team gives it a new owner. It can't be undone.
+**Privacy policy** (when DealRadar is connected to its real service) opens the policy in your browser. **Delete my data** deletes your account. Signed in, it first asks DealRadar's server to erase your unused codes and the reports you filed, to unlink codes you already used at a shop (the shop keeps its own record, without your name), and to remove your sign-in; then it clears your saved deals, watchlist, alerts and settings from the phone. If the phone can't reach DealRadar, **nothing is deleted** and you're told to try again. Signed out, it only clears the phone. You can also delete your account **without the app**, on the web page `/delete-account` of DealRadar's website: enter your number and the code we text you, or press **Continue with Google**, then tick the box and press Delete. (An Apple account is deleted in the app.) That page does not clear what the app saved on your phone. If you are a merchant's only sign-in number, your business stays on DealRadar but is suspended until the team gives it a new owner. It can't be undone.
 
 ## Merchant tools (demo)
 
@@ -205,7 +205,7 @@ A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves different
 - **Admins** get a *DealRadar team* card in **Me**: *Admin review queue*, *Merchants*, *Products* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
 - Reporting an offer needs you to be signed in, and one account counts once per offer.
 - If the server cannot save a change it says so and nothing has changed; try again.
-- Desktop builds stay in demo mode: Firebase phone sign-in needs a phone.
+- Desktop builds stay in demo mode: Firebase sign-in (phone, Google, Apple) needs a phone.
 
 ## Five-minute demo script
 

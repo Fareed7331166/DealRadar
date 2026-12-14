@@ -11,7 +11,7 @@ Visibility is **derived from lifecycle state and time**, never stored as a flag:
 | Result | When |
 |---|---|
 | `Paused` | state is `Paused` |
-| `Hidden` | state is not `Approved`/`Active`, **or** the offer has ≥ 3 open reports (`FLAG_SUSPEND_THRESHOLD`). On the **real backend** a report needs a signed-in phone and one phone counts once per offer, so a single person cannot hide a competitor's offer; reports are also limited to 3 a minute per person |
+| `Hidden` | state is not `Approved`/`Active`, **or** the offer has ≥ 3 open reports (`FLAG_SUSPEND_THRESHOLD`). On the **real backend** a report needs a signed-in account and one account counts once per offer, so a single person cannot hide a competitor's offer; reports are also limited to 3 a minute per person |
 | `Ended` | now ≥ expiry |
 | `Scheduled` | now < start |
 | `Live` | everything else |
@@ -219,7 +219,7 @@ The same validator and the same "admin only, all or nothing" rules apply as when
 
 Two public pages, `/privacy` and `/delete-account`, served by `:server` (`LegalPages.kt`, text in `server/src/main/resources/web`).
 
-- **The policy states what the code does, nothing more.** It is a list of facts that must stay true: a phone number is collected only at sign-in; codes and reports are
+- **The policy states what the code does, nothing more.** It is a list of facts that must stay true: a phone number, or the email of a Google or Apple sign-in, is collected only at sign-in; codes and reports are
   linked to it; the ad request carries only the city, the search words, the categories and a random install id; location never leaves the phone; the banks a person holds cards from stay on the phone (only banks picked in a search filter are sent, with that search), and no card number is ever asked for; merchants see a code and an offer
   but never a phone number; owner numbers are visible to admins only; the database can be reached only through the server; the Android and iOS apps contain no analytics, advertising or crash-reporting
   software of other companies **unless the server has `ADMOB_ENABLED=true`**, in which case the policy instead discloses Google's ad software (§10 "Network fill") and
@@ -306,7 +306,7 @@ A document or owner number never outranks the admin list, and an owner number ne
 
 ### 18.4 What is not covered
 
-- No finer roles (read-only admin, a second user for a merchant, staff who can redeem but not edit): a merchant is one phone number.
+- No finer roles (read-only admin, a second user for a merchant, staff who can redeem but not edit): a merchant is one account (a phone number, or an email through a `users` document).
 - Nothing records a role change made by hand in Firestore. The activity log covers admin actions inside the app.
 - A Firebase sign-in token stays valid for up to an hour; the role is looked up on each request, so a removed admin loses access within the cache time even while the token is still valid.
 - Tested on the emulators and with fakes, never against a live Firebase project.

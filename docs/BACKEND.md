@@ -1,4 +1,4 @@
-# The real backend: Firebase Hosting, Cloud Run, Firestore and phone sign-in
+# The real backend: Firebase Hosting, Cloud Run, Firestore and phone, Google and Apple sign-in
 
 The app can run in two modes:
 
@@ -31,12 +31,12 @@ visibility, review, ownership, single-use codes, ad billing) behind real HTTP. T
 
 **Sign-in flow.** The app asks Firebase to text a code (`PhoneAuth.sendCode`), the person types it
 (`PhoneAuth.confirmCode`), Firebase signs them in on the device, and the app then calls `POST /v1/auth/session`. The
-server checks the Firebase ID token, looks up what that phone number is allowed to do, and answers with the role
+server checks the Firebase ID token, looks up what that account (a phone number, or a verified Google or Apple email) is allowed to do, and answers with the role
 (`consumer`, `merchant` or `admin`). Every later request carries a fresh ID token (the Firebase SDK refreshes it; the
 server checks it every time). The server never sends or checks SMS codes itself: Firebase does, and it proves the
 app is genuine (Play Integrity on Android; silent push or reCAPTCHA on iOS) before it sends anything.
 
-**Roles.** Sign-in proves a phone number. What it may do comes from the server only:
+**Roles.** Sign-in proves an account: a phone number, or the email of a Google or Apple sign-in. What it may do comes from the server only:
 
 - **admin**: any number listed in the `ADMIN_PHONES` environment variable (comma separated, `+923001234567` form), or an email in `ADMIN_EMAILS` (Google or Apple sign-in), or a
   Firestore document `users/+923001234567` (or `users/you@example.com`, lower case) with `{ role: "admin" }`.
@@ -77,6 +77,7 @@ pay-as-you-go plan). Check the live pages before you decide ([Firestore quotas](
 |---|---|---|
 | **Firestore** (the database) | **Yes.** No-cost quota per day: 1 GiB stored, 50,000 document reads, 20,000 writes, 20,000 deletes, for one database per project. | The server reads **every document each time it starts**, so each restart costs as many reads as there are documents (the sample catalogue is 342). Writing the sample catalogue once is 342 writes. |
 | **Phone sign-in with real SMS** | **No.** Google's limits page says verification SMS is on the Blaze plan only. | **Fictional test numbers** (Authentication → Sign-in method → Phone → *Phone numbers for testing*) send no SMS, and Firebase suggests them for testing. I could not check in a console whether they are offered on Spark. |
+| **Google and Apple sign-in** | **Not checked.** Neither sends an SMS, and SMS is the part Google's limits page lists as Blaze-only; I did not find or read a page that prices these two providers, so confirm it in your console before relying on it. | Apple sign-in also needs an Apple Developer account for the iOS app, which I have not looked into. |
 | **Cloud Run** (the server) and Cloud Build | **No: it needs a billing account.** Its own free tier is generous at low traffic. | I did not find Google's page stating this in my search; confirm it on the Cloud Run and Firebase pricing pages. |
 | **Hosting** | Has a free quota; the rewrite to Cloud Run in `firebase.json` is a Cloud Run feature. | |
 
@@ -190,7 +191,7 @@ deleted without installing the app**. The server serves both, so there is nothin
 | `https://YOUR_PROJECT_ID.web.app/privacy` | The privacy policy. |
 | `https://YOUR_PROJECT_ID.web.app/delete-account` | Delete my account: confirm the number with a one-time code, tick a box, delete. |
 
-How the delete page works: it loads Firebase's own phone sign-in (the same SMS code as the app), shows the number back, and only after the person ticks
+How the delete page works: it loads Firebase's own sign-in (the same SMS code as the app, or a Google pop-up), shows the number or email back, and only after the person ticks
 *I understand this cannot be undone* calls `DELETE /v1/me` with their sign-in token: the same call, with the same rules, as **Me → Delete my data** in the
 app (see "Limits"). It then shows what was removed. If the Firebase scripts can't load, or `FIREBASE_WEB_API_KEY` isn't set, the form is replaced by an
 "email us" notice.
@@ -210,7 +211,7 @@ The server logs a warning at start-up for each one that is missing.
 **In Google Play Console** (I can't see your console, so check each against what it shows today):
 
 1. **Store listing / App content → Privacy policy:** enter the `/privacy` address.
-2. **App content → Data safety:** answer the form from the table in the policy. In short: *phone number* is collected (to create the account and keep
+2. **App content → Data safety:** answer the form from the table in the policy. In short: *phone number* is collected when someone signs in with a code, and *email address* (and, for Google, possibly the name and profile picture address) when they continue with Google or Apple (Apple may give a hidden relay address): each to create the account and keep
    codes yours; not shared; required to sign in); a *random install ID* and the *city and search words* are sent with ad requests (to choose an ad and
    limit repeats; not stored per person); *location* never leaves the phone, so it is not collected; data is encrypted in transit; people can ask for
    deletion. Where it asks for a way to request deletion, enter the `/delete-account` address.
@@ -383,7 +384,7 @@ emulators, `FIREBASE_AUTH_EMULATOR_HOST` also makes the delete page talk to the 
   views and taps. That under-bills; it never over-charges and never loses a balance.
 - **No demo shortcuts.** The fixed code, the demo accounts, the simulation endpoints (`/v1/dev/*`), self-serve top-ups and
   the pretend campaigns do not exist on the server.
-- **Reports can hide an offer, so they need a signed-in phone, and one phone counts once per offer.** Reporting is also rate
+- **Reports can hide an offer, so they need a signed-in account, and one account counts once per offer** (so someone with a phone number and a Google account counts twice; see "Two accounts, not one"). Reporting is also rate
   limited per person (3 a minute).
 - **Redemption codes are random** from a cryptographic source, and a new code can never overwrite an existing one.
 - Request bodies over 64 KB are refused. Responses carry `Cache-Control: no-store`.
