@@ -17,8 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.Icon
@@ -35,14 +37,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dealradar.data.remote.AppMode
 import com.dealradar.data.remote.MockBackend
+import com.dealradar.data.remote.SocialProvider
 import com.dealradar.presentation.AuthStep
 import com.dealradar.presentation.AuthViewModel
 import com.dealradar.presentation.Navigator
 import com.dealradar.ui.common.Banner
 import com.dealradar.ui.common.DrTextField
+import com.dealradar.ui.common.Divider
 import com.dealradar.ui.common.DrTopBar
 import com.dealradar.ui.common.GhostButton
 import com.dealradar.ui.common.PrimaryButton
+import com.dealradar.ui.common.SecondaryButton
 import com.dealradar.ui.common.Tone
 import com.dealradar.ui.common.koinGet
 import com.dealradar.ui.common.koinVm
@@ -62,7 +67,12 @@ fun SignInScreen(reason: String?) {
     Column(Modifier.fillMaxSize().imePadding()) {
         DrTopBar(tr("Sign in"), { nav.back() })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Sp.l, vertical = Sp.m), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(if (s.step == AuthStep.Phone) tr("What's your mobile number?") else tr("Enter the 6-digit code"), style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
+            val headline = when {
+                s.step == AuthStep.Code -> tr("Enter the 6-digit code")
+                s.socialProviders.isNotEmpty() -> tr("Sign in or create an account")
+                else -> tr("What's your mobile number?")
+            }
+            Text(headline, style = MaterialTheme.typography.headlineMedium, color = Dr.c.text)
             Text(
                 reason ?: if (s.step == AuthStep.Phone) tr("We only ask when you need a one-time code. Browsing never needs an account.") else tr("We sent a code to {p}.", "p" to s.phone),
                 style = MaterialTheme.typography.bodyLarge, color = Dr.c.textDim,
@@ -70,6 +80,19 @@ fun SignInScreen(reason: String?) {
             if (s.step == AuthStep.Phone) {
                 DrTextField(s.phone, vm::onPhone, tr("Mobile number"), leading = Icons.Rounded.Phone, keyboardType = KeyboardType.Phone, prefix = "", placeholder = "0300 1234567", error = s.error)
                 PrimaryButton(tr("Send code"), vm::sendCode, Modifier.fillMaxWidth(), icon = Icons.Rounded.Sms, enabled = s.phoneValid, loading = s.busy)
+                if (s.socialProviders.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Divider(Modifier.weight(1f))
+                        Text(tr("or"), style = MaterialTheme.typography.labelLarge, color = Dr.c.textFaint)
+                        Divider(Modifier.weight(1f))
+                    }
+                    s.socialProviders.forEach { provider ->
+                        when (provider) {
+                            SocialProvider.Google -> SecondaryButton(tr("Continue with Google"), { vm.signInWith(provider) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountCircle, enabled = !s.busy)
+                            SocialProvider.Apple -> SecondaryButton(tr("Continue with Apple"), { vm.signInWith(provider) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Person, enabled = !s.busy)
+                        }
+                    }
+                }
             } else {
                 DrTextField(s.code, vm::onCode, tr("Code"), leading = Icons.Rounded.Lock, keyboardType = KeyboardType.NumberPassword, placeholder = "123456", error = s.error)
                 PrimaryButton(tr("Verify"), vm::verify, Modifier.fillMaxWidth(), icon = Icons.Rounded.CheckCircle, enabled = s.codeValid, loading = s.busy)

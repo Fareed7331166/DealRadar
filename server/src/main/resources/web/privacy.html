@@ -7,7 +7,7 @@
   <h2 style="margin-top:0">The short version</h2>
   <ul>
     <li>You can browse DealRadar without an account.</li>
-    <li>If you sign in, we use your mobile number to recognise you and to keep your redemption codes yours.</li>
+    <li>If you sign in, we use your mobile number, or your email address if you choose Google or Apple, to recognise you and to keep your redemption codes yours.</li>
 <!--if-no-admob-->    <li>We don't sell your information. The app has no advertising or analytics software from other companies in it.</li><!--end-if-->
 <!--if-admob-->    <li>We don't sell your information. Merchant ads are chosen using only your city, your searches and your filters. The app may also show non-personalised ads from Google AdMob in its ad spots, and Google's ad software can collect some device information (see section 1 and section 2). The app has no other analytics software.</li><!--end-if-->
     <li>Your location is optional and stays on your phone.</li>
@@ -20,6 +20,7 @@
   <thead><tr><th>Information</th><th>When</th><th>Why</th><th>Where it is kept</th></tr></thead>
   <tbody>
     <tr><td>Your mobile number</td><td data-label="When">When you sign in</td><td data-label="Why">To text you a one-time code, to recognise you next time, and to keep your redemption codes yours.</td><td data-label="Where">Firebase Authentication and our database (Google).</td></tr>
+    <tr><td>Your email address</td><td data-label="When">Only if you choose &ldquo;Continue with Google&rdquo; or &ldquo;Continue with Apple&rdquo;</td><td data-label="Why">To recognise you next time instead of a mobile number, to keep your redemption codes yours, and to give the DealRadar team its access.</td><td data-label="Where">Firebase Authentication and our database (Google). Apple may give us a private relay address instead of your real one. Firebase may also keep the name, and for Google the profile picture address, that Google or Apple shares as part of your sign-in record. We don't use them.</td></tr>
     <tr><td>Redemption codes you create</td><td data-label="When">When you get a code for an offer</td><td data-label="Why">So you can show it at the shop, and so the merchant can check it once.</td><td data-label="Where">Our database. Each code is linked to your number. It records the offer, the merchant and branch, the code, its status and its times.</td></tr>
     <tr><td>Offers you report</td><td data-label="When">When you report a wrong or expired offer</td><td data-label="Why">To keep wrong offers off the app, and so each person counts once.</td><td data-label="Where">Our database. We keep which offer you reported and your number.</td></tr>
     <tr><td>What the ad service sees</td><td data-label="When">When the app asks for an ad</td><td data-label="Why">To choose an ad and to limit how often you see the same one.</td><td data-label="Where">Your city, the words you search and the categories you filter by, and a random number the app makes for this install. The per-device counters stay briefly in the server's memory. Ad views and taps are added up per day for each ad, for billing, and are not tied to a person.</td></tr>
@@ -29,13 +30,14 @@
     <tr><td>Your location (optional)</td><td data-label="When">Only if you allow it</td><td data-label="Why">To sort deals by distance.</td><td data-label="Where">On your phone only. We never receive it. Ads use your city, not your location.</td></tr>
   </tbody>
 </table>
-<!--if-no-admob--><p>We don't ask for your name, email address, contacts or photos, and the app doesn't use your phone's advertising ID.</p><!--end-if-->
-<!--if-admob--><p>We don't ask for your name, email address, contacts or photos. Google's ad software in the app may use your phone's advertising ID on Android, which you can reset or delete in your phone's Settings. On iPhone the app doesn't ask to track you across other apps.</p><!--end-if-->
+<!--if-no-admob--><p>We don't ask for your contacts or photos, we don't use your name, and the app doesn't use your phone's advertising ID. We receive an email address only if you choose Google or Apple to sign in.</p><!--end-if-->
+<!--if-admob--><p>We don't ask for your contacts or photos, we don't use your name, and we receive an email address only if you choose Google or Apple to sign in. Google's ad software in the app may use your phone's advertising ID on Android, which you can reset or delete in your phone's Settings. On iPhone the app doesn't ask to track you across other apps.</p><!--end-if-->
 <p><strong>If you are a merchant.</strong> Your business name, branches, products, offers and prices are shown to everyone. The mobile number you sign in with is visible only to the DealRadar team. The team's changes to merchants, products and payments are kept in an activity log that shows which team member did what and when.</p>
 
 <h2 id="share">2. Who handles your information</h2>
 <ul>
-  <li><strong>Google.</strong> We use Google Firebase and Google Cloud (Authentication, Firestore database, Cloud Run and Hosting) to run DealRadar. Google processes your information for us, including sending the SMS with your one-time code, and may do so in other countries. Mobile networks carry the SMS.</li>
+  <li><strong>Google.</strong> We use Google Firebase and Google Cloud (Authentication, Firestore database, Cloud Run and Hosting) to run DealRadar. Google processes your information for us, including sending the SMS with your one-time code, and may do so in other countries. Mobile networks carry the SMS. If you choose &ldquo;Continue with Google&rdquo;, Google also tells us your email address.</li>
+  <li><strong>Apple.</strong> If you choose &ldquo;Continue with Apple&rdquo;, Apple handles that sign-in under its own policies and tells us your email address, which may be a private relay address Apple makes for you.</li>
   <li><strong>Merchants.</strong> A merchant who checks one of your codes sees the code and the offer. They are not shown your mobile number.</li>
 <!--if-admob-->  <li><strong>Google AdMob (advertising).</strong> The app shows ads from Google AdMob in its ad spots. Google runs them and decides, under its own policies, how it uses the information it collects (section 1). We can't see that information.</li>
 <!--end-if-->
@@ -49,6 +51,7 @@
 <h2 id="choices">4. Your choices</h2>
 <ul>
   <li><strong>Browse without an account.</strong> Signing in is only needed for things like redemption codes.</li>
+  <li><strong>Google and Apple.</strong> They keep their own record that you signed in to DealRadar. You can remove it in your Google account's security settings, or in your Apple ID's &ldquo;Sign in with Apple&rdquo; list. That is separate from deleting your DealRadar account.</li>
   <li><strong>Bank cards.</strong> The app never asks for a card number. The list of banks you say you hold a card from stays on your phone. If you filter deals by bank, the banks you pick are sent with that search, like the other filters.</li>
 <!--if-admob-->  <li><strong>Ads.</strong> Every ad is marked &ldquo;Ad&rdquo;. On a merchant's ad, tap the &#8942; menu to see why you're seeing it or to hide it. On Android you can reset or delete your advertising ID in your phone's Settings.</li>
 <!--end-if-->  <li><strong>Location and notifications</strong> are optional. You can turn either off at any time in your phone's settings.</li>
@@ -62,7 +65,7 @@
 <p>The app and these pages talk to our server over an encrypted connection. Your sign-in is checked by Firebase. The database can't be read or written from the app or the web: only our server can reach it. No system is perfectly secure, so we can't promise that nothing will ever go wrong.</p>
 
 <h2 id="children">6. Children</h2>
-<p>DealRadar is not made for children and we don't knowingly collect their information. If you think a child has given us their number, email {{contact}} and we will delete it.</p>
+<p>DealRadar is not made for children and we don't knowingly collect their information. If you think a child has given us their number or email address, email {{contact}} and we will delete it.</p>
 
 <h2 id="changes">7. Changes to this policy</h2>
 <p>If we change this policy we will update the date at the top of this page.</p>

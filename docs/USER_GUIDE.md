@@ -199,10 +199,11 @@ Every form lists all its problems at once and saves nothing until it is valid. I
 A build given a backend address (see [BACKEND.md](BACKEND.md)) behaves differently from the demo. None of this has been run on a device.
 
 - **Sign-in sends a real SMS code** (Firebase checks it). `123456` does not work, and there are no demo merchant or admin buttons, no demo banner and no developer tools.
-- **Your role comes from the server.** A phone number is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again. A number is one role at a time: an admin cannot use the merchant screens, and a merchant cannot use the team's, so someone who is both needs two numbers. A merchant sees only its own business. The full table of who may do what is in [PRODUCT_RULES.md](PRODUCT_RULES.md) §18.
+- **Continue with Google / Continue with Apple.** Below *Send code* on the sign-in screen: Android offers Google, iOS offers Apple, with no code to type. Closing the sheet changes nothing. Your email is then shown (partly hidden) in **Me** instead of your number. **A number and a Google or Apple account are different accounts**: your codes and saved items do not carry over from one to the other. The demo build shows neither button.
+- **Your role comes from the server.** A phone number (or the email of a Google or Apple account) is a merchant only if the team has linked it to a merchant (by adding the merchant in the app, or in the database), and an admin only if it is on the admin list. If your role changes, sign out and in again. A number is one role at a time: an admin cannot use the merchant screens, and a merchant cannot use the team's, so someone who is both needs two numbers. A merchant sees only its own business. The full table of who may do what is in [PRODUCT_RULES.md](PRODUCT_RULES.md) §18.
 - **Merchants cannot top up their own ad balance.** The ad-balance screen explains how to pay (bank transfer, Raast, JazzCash or Easypaisa) and to send the payment reference to DealRadar support. Once the money arrives, an admin adds it.
 - **Admins** get a *DealRadar team* card in **Me**: *Admin review queue*, *Merchants*, *Products* and *Ad revenue*, where **Record a payment** (merchant id, amount, bank reference) credits a merchant. Typing the same reference again adds nothing.
-- Reporting an offer needs a signed-in phone, and one phone counts once per offer.
+- Reporting an offer needs you to be signed in, and one account counts once per offer.
 - If the server cannot save a change it says so and nothing has changed; try again.
 - Desktop builds stay in demo mode: Firebase phone sign-in needs a phone.
 

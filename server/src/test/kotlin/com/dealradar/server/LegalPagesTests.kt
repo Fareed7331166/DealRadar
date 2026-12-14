@@ -109,6 +109,20 @@ class LegalPagesTests {
         assertTrue("Me &rarr; Delete my data" in del, "it says the phone's own data needs the in-app step")
     }
 
+    @Test fun theDeletePageOffersGoogleAndThePolicyDisclosesTheEmailAndTheAppleAndGoogleSignIns() = testApplication {
+        pagesFor(READY)
+        val del = page("/delete-account").bodyAsText(); val pol = page("/privacy").bodyAsText()
+        assertTrue("""<button type="button" id="google">Continue with Google</button>""" in del, "people who signed in with Google can delete without a phone")
+        assertTrue("Apple" in del && "Me &rarr; Delete my data" in del, "Apple accounts are sent to the in-app step")
+        assertTrue("Your email address" in pol, "the table of what is collected has a row for the email")
+        assertTrue("Apple" in pol && "private relay" in pol.lowercase(), "Apple's hidden address is explained")
+        assertTrue("Continue with Google" in pol || "Google or Apple" in pol, "the policy says where the email comes from")
+        // the page's script wires the button, and a closed pop-up is not shown as an error
+        val js = page("/assets/delete-account.js").bodyAsText()
+        assertTrue("signInWithPopup" in js && "GoogleAuthProvider" in js)
+        assertTrue("auth/popup-closed-by-user" in js)
+    }
+
     @Test fun anAuthEmulatorIsOnlyEverPassedToThePageWhenOneIsConfigured() = testApplication {
         pagesFor(READY.copy(authEmulatorHost = "127.0.0.1:9099"))
         assertTrue(""""authEmulator":"http://127.0.0.1:9099"""" in page("/delete-account").bodyAsText())

@@ -86,6 +86,13 @@ interface DealRadarApi {
     suspend fun requestOtp(phone: String)
     suspend fun verifyOtp(phone: String, code: String): Session
 
+    /**
+     * Real backend only: signs in with Google or Apple (the platform's own sheet, then Firebase) and asks the server who that is. Null when the
+     * person closed the sheet without choosing. The demo server has no such sign-in, so it answers 503.
+     */
+    suspend fun signInWithProvider(provider: SocialProvider): SocialSession? =
+        throw ApiException.Http(503, ApiError("auth_unavailable", "Sign-in with ${provider.name} isn't available in this build."))
+
     suspend fun merchantOffers(): List<Offer>
     suspend fun merchantStats(): MerchantStats
     suspend fun saveDraft(input: OfferDraftInput): Offer

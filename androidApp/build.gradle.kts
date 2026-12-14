@@ -87,6 +87,12 @@ dependencies {
     implementation(libs.androidx.foundation.layout)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
+    // "Continue with Google": Credential Manager shows the account chooser; the Google ID library parses its answer. UNVERIFIED versions
+    // (Google Maven could not be reached to check): bump to the newest on https://developer.android.com/jetpack/androidx/releases/credentials
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
     // Google AdMob banners. Google now calls this artifact "legacy" and offers a successor (the "GMA Next-Gen SDK",
     // com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk); migrate when you are ready, see docs/MONETIZATION.md section 8.
     // Check https://developers.google.com/admob/android/rel-notes for the newest version.

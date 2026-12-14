@@ -4,6 +4,8 @@ import android.app.Activity
 import com.dealradar.data.remote.PhoneAuth
 import com.dealradar.data.remote.PhoneAuthException
 import com.dealradar.data.remote.PhoneAuthException.Kind
+import com.dealradar.data.remote.SocialAccount
+import com.dealradar.data.remote.SocialProvider
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
@@ -74,6 +76,15 @@ class FirebasePhoneAuth : PhoneAuth {
     }
 
     override fun signOut() { auth.signOut(); verificationId = null; resendToken = null; instantCredential = null }
+
+    /** Google only: Apple's own sign-in belongs to iOS (and the web), and Android would have to use a browser flow for it. */
+    override val socialProviders: List<SocialProvider> = listOf(SocialProvider.Google)
+
+    override suspend fun signInWith(provider: SocialProvider): SocialAccount {
+        if (provider != SocialProvider.Google) throw PhoneAuthException(Kind.NotConfigured, "Only Google sign-in is offered on Android.")
+        val activity = currentActivity?.get() ?: throw PhoneAuthException(Kind.Failed, "No visible screen to sign in from.")
+        return GoogleSignIn.signIn(activity, auth)
+    }
 
     private fun map(e: Exception): PhoneAuthException = when {
         e is FirebaseTooManyRequestsException -> PhoneAuthException(Kind.TooManyRequests, e.message.orEmpty(), e)

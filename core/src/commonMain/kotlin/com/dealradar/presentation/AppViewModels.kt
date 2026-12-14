@@ -1,5 +1,6 @@
 package com.dealradar.presentation
 
+import com.dealradar.data.remote.SocialProvider
 import com.dealradar.data.remote.ApiException
 import com.dealradar.data.remote.NetworkConditions
 import com.dealradar.data.repo.AccountRepository
@@ -166,13 +167,15 @@ data class AuthState(
     val error: String? = null,
     val resendIn: Int = 0,
     val done: Session? = null,
+    /** Google / Apple, when this build offers them (a real backend on a platform that supports them). */
+    val socialProviders: List<SocialProvider> = emptyList(),
 ) {
     val phoneValid get() = AuthViewModel.normalizePhone(phone) != null
     val codeValid get() = code.length == 6
 }
 
 class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : ViewModel(scope) {
-    private val _state = MutableStateFlow(AuthState())
+    private val _state = MutableStateFlow(AuthState(socialProviders = auth.socialProviders))
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
     fun onPhone(v: String) = _state.update { it.copy(phone = v.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16), error = null) }
@@ -204,6 +207,18 @@ class AuthViewModel(scope: CoroutineScope, private val auth: AuthRepository) : V
     }
 
     fun editPhone() = _state.update { it.copy(step = AuthStep.Phone, code = "", error = null) }
+
+    /** Google or Apple: the provider's own sheet, no code to type. Closing the sheet is not an error. */
+    fun signInWith(provider: SocialProvider) {
+        if (_state.value.busy) return
+        scope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            try {
+                val session = auth.signInWith(provider)
+                _state.update { it.copy(busy = false, done = session ?: it.done) }
+            } catch (e: Exception) { _state.update { it.copy(busy = false, error = e.userMessage()) } }
+        }
+    }
 
     companion object {
         /** "0300 1234567", "+92 300 1234567", "923001234567" -> "+923001234567"; null if not a PK mobile number. */

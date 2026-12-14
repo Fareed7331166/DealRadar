@@ -133,7 +133,7 @@ fun MeScreen() {
                         Box(Modifier.size(56.dp).clip(CircleShape).background(Dr.c.heroGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(p.phone?.let { maskPhone(it) } ?: tr("Guest"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
+                            Text(p.phone?.let { maskPhone(it) } ?: p.email?.let { maskEmail(it) } ?: tr("Guest"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
                             Text(if (p.signedIn) tr("Signed in · {role}", "role" to (s.role ?: "consumer")) else tr("Browse freely. Sign in only to get codes."), style = MaterialTheme.typography.bodySmall, color = Dr.c.textDim)
                         }
                         if (p.signedIn) SecondaryButton(tr("Sign out"), vm::signOut, Modifier.height(44.dp)) else PrimaryButton(tr("Sign in"), { nav.push(Route.SignIn(null)) }, Modifier.height(44.dp))
@@ -282,6 +282,12 @@ fun MeScreen() {
 }
 
 private fun maskPhone(p: String): String { val d = p.filter(Char::isDigit); return if (d.length >= 4) "+92 ••• ••• " + d.takeLast(4) else p }
+
+/** "freed@gmail.com" -> "f••••@gmail.com": enough to recognise your own account on a shared screen. */
+private fun maskEmail(e: String): String {
+    val at = e.indexOf('@')
+    return if (at <= 0) "••••" else e.first() + "••••" + e.substring(at)
+}
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {

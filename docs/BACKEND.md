@@ -38,8 +38,8 @@ app is genuine (Play Integrity on Android; silent push or reCAPTCHA on iOS) befo
 
 **Roles.** Sign-in proves a phone number. What it may do comes from the server only:
 
-- **admin**: any number listed in the `ADMIN_PHONES` environment variable (comma separated, `+923001234567` form), or a
-  Firestore document `users/+923001234567` with `{ role: "admin" }`.
+- **admin**: any number listed in the `ADMIN_PHONES` environment variable (comma separated, `+923001234567` form), or an email in `ADMIN_EMAILS` (Google or Apple sign-in), or a
+  Firestore document `users/+923001234567` (or `users/you@example.com`, lower case) with `{ role: "admin" }`.
 - **merchant**: a document `users/+923001234567` with `{ role: "merchant", merchantId: "m_karahi" }`, where
   `merchants/m_karahi` exists. A `merchantId` that names no merchant grants nothing.
 - **merchant, added in the app**: the owner number an admin enters in **Me → DealRadar team → Merchants → Add a merchant** is stored in the
@@ -111,6 +111,7 @@ addresses by default and the app has no debug exception for it. I have not built
 6. Follow Firebase's phone-auth pages for each platform for the parts only the console can do: on Android enable the
    **Play Integrity API** for the project; on iOS upload an **APNs authentication key** (Project settings → Cloud
    Messaging) and add the `REVERSED_CLIENT_ID` from the plist as a URL scheme (`iosApp/project.yml`).
+7. For **Continue with Google** and **Continue with Apple**, follow "Google and Apple sign-in" below. Enable only the sign-in methods the app uses (Phone, Google, Apple): the server refuses emails from any other method, but a method you don't use is a door you don't need.
 
 ### 2. Deploy the server (Cloud Run)
 
@@ -224,6 +225,24 @@ check it against Pakistani law or Google's current policy text. It is in English
 
 Pages are cached for about 5 minutes in browsers and 15 minutes at Hosting's CDN, so a change can take that long to show.
 
+## Google and Apple sign-in
+
+Besides the phone code, people can **Continue with Google** (Android, and the web delete page) or **Continue with Apple** (iOS; Apple's rules require it once an iOS app offers Google). The app signs in with the provider, Firebase turns that into the same kind of ID token as a phone sign-in, and the server's `POST /v1/auth/session` answers who it is. Nothing else about the flow changes. The demo build has no Firebase and shows neither button.
+
+**What the server trusts.** The account key is the phone number, or, for Google and Apple, the **lower-case email address**. An email counts only when Firebase says the sign-in came from `google.com` or `apple.com` **and** the provider marked the address verified. Anything else (an email and password user, an unverified address) is treated as a visitor, so nobody can sign up with an admin's address and inherit the role. A phone number in the token wins over an email.
+
+**Set-up, once (none of it can be done from the repository):**
+
+1. **Firebase console → Authentication → Sign-in method:** enable **Google** (give it a support email) and, for iOS, **Apple**. Leave email/password and the other methods off.
+2. **Android:** the Google sign-in needs your app's **SHA-1 and SHA-256** under Project settings → Your apps (step 1.4 above) **and a fresh `google-services.json`** downloaded after you enabled Google. The file then contains the web client ID the app reads (`default_web_client_id`). If it doesn't, the button reports "Google sign-in isn't set up".
+3. **iOS:** in Xcode (or via `iosApp/project.yml`, which already lists it) add the **Sign in with Apple** capability to the app, and enable it for the App ID in your Apple Developer account. In Firebase's Apple provider, follow its page for the Services ID and key. Apple also expects an app that offers sign-in to revoke the Apple token when the person deletes their account: **that is not built** (see the limits below).
+4. **Web delete page:** **Authentication → Settings → Authorized domains** must list the domain the page is served from (`YOUR_PROJECT_ID.web.app` is by default), or Google's pop-up is refused.
+5. **Admin by email:** see the next section.
+
+**Two accounts, not one.** A person who signs in with their number on one day and with Google on another has **two accounts**: separate codes, saved items and (for a merchant) separate roles. Nothing links them. A merchant is added by phone number in the app, so a merchant who wants Google sign-in needs a `users/their@email` document with `role` = `merchant` and a `merchantId` (the same as for a number).
+
+**Apple's private relay.** If a person hides their email, Apple gives the app an address ending `@privaterelay.appleid.com`. That is their account key from then on.
+
 ## Making yourself an admin
 
 Nothing makes anyone an admin until you do it. Besides the `ADMIN_PHONES` setting and adding the `users` document by hand in the console, a command does the second one for you, from your own computer, with the same credentials as `seed-demo`:
@@ -234,9 +253,11 @@ export GOOGLE_APPLICATION_CREDENTIALS=/full/path/to/service-account-key.json   #
 ./gradlew :server:run --args="set-admin 03001234567"       # from the packaged server: dealradar-server set-admin 03001234567
 ```
 
+**By email, if you sign in with Google or Apple:** run `./gradlew :server:run --args="set-admin you@example.com"` instead (the `ADMIN_PHONE` variable holds either kind). It writes `users/you@example.com` (lower case) with `role` = `admin`. You can also set `ADMIN_EMAILS=you@example.com` on the Cloud Run service (comma separated; it needs a redeploy), or create the document by hand. Then continue with Google or Apple **using that same address**.
+
 Write the number the way you like (`03001234567`, `+92 300 1234567`, `923001234567`): it is turned into `+923001234567` and written as the document `users/+923001234567` with `role` = `admin`. Where quoting arguments is awkward (PowerShell, for one), put the number in the `ADMIN_PHONE` environment variable and run `./gradlew :server:run --args=set-admin`. A running server picks the change up within about a minute and needs no restart; sign in to the app with that number (a real SMS code on a live project). If the app still treats you as an ordinary user, sign out and in again.
 
-Exit codes: `0` the number is now an admin (or already was; running it twice is harmless); `1` Firestore could not be reached; `2` the number is a **merchant** in `users` and nothing was written, because an admin cannot also sign in as that merchant, so it would take its merchant access away (add `--force` if you mean it); `3` no number was given, or it is not a Pakistani mobile number. It never touches any other number and keeps any other fields on the document. To remove admin rights, delete the document in the Firebase console (Firestore Database → `users`) or set `role` to `consumer`. It is the same write you could make by hand, so anyone who can run it already has write access to your Firestore.
+Exit codes: `0` the number is now an admin (or already was; running it twice is harmless); `1` Firestore could not be reached; `2` the number is a **merchant** in `users` and nothing was written, because an admin cannot also sign in as that merchant, so it would take its merchant access away (add `--force` if you mean it); `3` nothing was given, or it is neither a Pakistani mobile number nor a plausible email address. It never touches any other number and keeps any other fields on the document. To remove admin rights, delete the document in the Firebase console (Firestore Database → `users`) or set `role` to `consumer`. It is the same write you could make by hand, so anyone who can run it already has write access to your Firestore.
 
 ## Putting data in
 
@@ -348,7 +369,7 @@ export FIREBASE_PROJECT_ID=demo-dealradar ADMIN_PHONES=+923009990000 SEED_DEMO_D
 ./gradlew :server:run            # or: ./gradlew :server:installDist && server/build/install/dealradar-server/bin/dealradar-server
 ```
 
-Environment variables: `FIREBASE_PROJECT_ID` (required), `PORT` (8080), `ADMIN_PHONES`, `SEED_DEMO_DATA` (false),
+Environment variables: `FIREBASE_PROJECT_ID` (required), `PORT` (8080), `ADMIN_PHONES`, `ADMIN_EMAILS`, `SEED_DEMO_DATA` (false),
 `FLUSH_INTERVAL_MS` (2000), and for the policy and delete page `OPERATOR_NAME`, `CONTACT_EMAIL`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `ADMOB_ENABLED`. With the
 emulators, `FIREBASE_AUTH_EMULATOR_HOST` also makes the delete page talk to the Auth emulator: set `FIREBASE_WEB_API_KEY=anything` and open `http://localhost:8081/delete-account` (your browser still needs the internet to load Firebase's script; the codes show in the emulator UI). Credentials come from the platform (Application Default Credentials); there are no secrets in the repo.
 
@@ -382,16 +403,19 @@ Read these before you launch.
   with customer or ad-money history can be suspended but not deleted. Offers are created by merchants in the app.
 - **Alerts are still evaluated on the device** (watchlist and price drops). Server-side evaluation and push notifications are not built.
 - **Account deletion is in the app and on the server, with limits.** **Me → Delete my data** calls `DELETE /v1/me` first (when signed in), then wipes the phone. The server erases the person's
-  unused and expired codes and their reports, unlinks the codes they already used (those stay as the merchant's record), deletes their `users/{phone}` role document and their Firebase user, and shows a deleted admin as "former team member" in the activity log.
+  unused and expired codes and their reports, unlinks the codes they already used (those stay as the merchant's record), deletes their `users/{phone or email}` role document and their Firebase user, and shows a deleted admin as "former team member" in the activity log.
   What it keeps: money records, ad statistics, offers' report counts. Limits: (1) a merchant onboarded **by hand** with a `users` document is not suspended automatically when its owner deletes their account (the document goes, so that number can no longer manage it: give the business a new owner in the app);
   (2) after deletion the person's ID token may keep verifying until it expires (up to an hour) on a live project, because the server does not check revocation on every request, so someone holding it could create new records meanwhile (the Auth emulator refused it at once; a live project is untested);
-  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) the **web delete page** (step 6) covers people who can still receive an SMS code; there is **no tool for an admin to delete someone else's account**, so a person who has lost their number and emails you has to be handled by hand in the Firebase console and Firestore (and the server restarted afterwards, because it does not notice hand edits while it runs). Decide how you will verify such a person before you publish; the page only says it may not be able to help.
+  (3) Firestore backups or exports you take yourself, and Google's own logs, are not touched; (4) the **web delete page** (step 6) covers people who can still receive an SMS code or sign in with Google (an Apple-only account deletes in the app); there is **no tool for an admin to delete someone else's account**, so a person who has lost their number and emails you has to be handled by hand in the Firebase console and Firestore (and the server restarted afterwards, because it does not notice hand edits while it runs). Decide how you will verify such a person before you publish; the page only says it may not be able to help.
 - **The privacy policy and the delete page are written, not legally reviewed, and untested on live Google services.** Policy text is English only. The page loads Firebase's script from `gstatic.com` (pinned to `LegalPages.FIREBASE_JS_VERSION`; bump it now and then). Against the emulators I drove the whole flow in a real browser, but on a live project I have not tried: that `gstatic.com` serves that exact version (it is Google's documented address pattern and the version exists on npm, but my network blocked the host; open the page once and check the browser console), the real reCAPTCHA check, the *Authorized domains* check, a Hosting rewrite for these three paths, or a real SMS. The delete page is another place a phone number can be sent a code, so use the SMS region policy (step 1) and add App Check.
 - **The activity log is a team record, not an audit-grade one.** It is capped at the newest 5,000 entries, has no search, filter or export, records only admin actions, and can be edited by anyone with access to the database.
 - **Anonymous ad events are trusted by `deviceId`**, which anyone can change. Use [Firebase App Check](https://firebase.google.com/docs/app-check)
   and invalid-traffic checks before ad spend matters (see [MONETIZATION.md](MONETIZATION.md) §7).
 - **Rate limits are in memory** and reset on restart; there is no per-IP limit on reading.
 - **Revoked users:** a Firebase user you disable keeps working until their ID token expires (up to an hour); the server does not check revocation on each request (that costs a network call).
+- **Google and Apple sign-in were never run.** The server side (the email rule, the admin lookup, deletion) was tested on the Auth emulator with fake Google and Apple tokens. The **Android** (Credential Manager) and **iOS** (AuthenticationServices) code was written without being compiled (no Android SDK or Xcode here, and Google's Maven was out of reach), so expect small fixes on the first build, in particular the three `androidx.credentials` / `googleid` versions in `androidApp/build.gradle.kts`. The buttons are plain, not Google's and Apple's **official branded buttons**, which both store reviews may expect: replace them before you submit.
+- **Apple token revocation is not built.** Apple requires an app with Sign in with Apple to revoke the person's token when they delete their account (`Auth.auth().revokeToken(withAuthorizationCode:)` on the device). Until it is added, deleting an Apple account removes DealRadar's data but leaves Apple's grant in place; do this before an iOS release.
+- **Phone and email accounts are separate**, and there is no account linking or merging.
 - **Session token storage** on the device is still the app database, not Keystore/Keychain.
 - Hosting serves a small landing page (`firebase/public/index.html`) that links to the policy and the delete page. Replace it with your own if you like.
 
@@ -399,16 +423,16 @@ Read these before you launch.
 
 Verified here, by running it:
 
-- **88 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 77 run and pass: every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
+- **108 server tests** (`./gradlew :server:test`), 0 failures. Without emulators 95 run and pass (including Google and Apple tokens read by the server, the admin-by-email rule and `set-admin` with an email): every route through the app's own API client; roles and `403`/`401`; no demo endpoints;
   self-serve top-up refused and admin credit idempotent; a whole boost lifecycle where cash in = balance + revenue; reports; oversized and
   garbage requests; persistence across a restart; a failed write rolling back with `503`; background and shutdown flushes; corrupt
   documents; a real Netty server over TCP called by the desktop HTTP engine; and the Admin SDK in its **real mode** refusing unsigned and self-signed tokens that claim an admin's number.
-- **11 of the 88 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
+- **13 of the 108 need Google's emulators** (set the two `*_EMULATOR_HOST` variables; otherwise they are skipped): the real **Firestore** adapter (batches, atomicity, restart), and the real
   **Firebase Admin SDK** verifying ID tokens from a **real phone OTP flow** (wrong code refused, right code accepted, role from Firestore,
   admin from `ADMIN_PHONES`, a token for another project refused). With the emulators on, 87 run and pass; the real-mode forged-token test is skipped, because emulator mode relaxes signature checks.
 - The packaged server (`installDist`, what the Docker image runs) started against the emulators, imported sample data, served requests with real phone
   tokens, wrote to Firestore, and came back after a restart with the same wallet.
-- **271 core tests** (the app side: the Live API wiring, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
+- **283 core tests** (the app side: the Live API wiring, Google and Apple sign-in, sign-out, manual payments, snapshots, production rules, merchant and product creation, editing, suspension and deletion, the activity log, account deletion, the policy links, and the sample catalogue's integrity).
 - **Adding, editing, suspending and deleting merchants and products** on the real server: routes, admin-only access, saved before the reply, rollback on a failed save, the new owner signing in as the merchant immediately and after a
   restart, a changed owner number taking effect (and the old one stopping), suspension and deletes surviving a restart, and owner numbers never appearing in public responses (`CatalogAdminServerTests`), plus two emulator tests over real Firestore: one adds a merchant and signs its owner in with a real one-time code,
   the other edits, suspends and deletes through the API and checks that the Firestore documents change and the deleted ones are gone after a restart. The screens that use these routes have never been run.

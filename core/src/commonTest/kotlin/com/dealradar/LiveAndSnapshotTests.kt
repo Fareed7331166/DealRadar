@@ -11,6 +11,8 @@ import com.dealradar.data.remote.KtorDealRadarApi
 import com.dealradar.data.remote.LiveDealRadarApi
 import com.dealradar.data.remote.PhoneAuth
 import com.dealradar.data.remote.PhoneAuthException
+import com.dealradar.data.remote.SocialAccount
+import com.dealradar.data.remote.SocialProvider
 import com.dealradar.data.remote.Principal
 import com.dealradar.data.remote.SeedData
 import com.dealradar.data.remote.Session
@@ -49,6 +51,16 @@ private class FakePhoneAuth : PhoneAuth {
     override suspend fun confirmCode(code: String) { failConfirm?.let { throw it }; confirmedWith = code; token = "id-token-1" }
     override suspend fun idToken(): String? { tokenAsked++; return token }
     override fun signOut() { token = null }
+
+    var providers: List<SocialProvider> = emptyList()
+    var failSocial: PhoneAuthException? = null
+    val socialAsked = mutableListOf<SocialProvider>()
+    override val socialProviders: List<SocialProvider> get() = providers
+    override suspend fun signInWith(provider: SocialProvider): SocialAccount {
+        failSocial?.let { throw it }
+        socialAsked += provider; token = "id-token-social"
+        return SocialAccount("ana@example.com", "Ana")
+    }
 }
 
 private val JSON = headersOf(HttpHeaders.ContentType, "application/json")
@@ -95,6 +107,43 @@ class LiveApiTests {
         assertEquals(HttpMethod.Post, method)
         assertEquals("https://api.example.test/v1/auth/session", url)
         assertEquals("Bearer id-token-1", auth, "the ID token Firebase issued is what the server checks")
+    }
+
+    @Test fun afterGoogleOrAppleSignsInTheServerIsAskedWhoYouAre() = runTest {
+        val a = api(reply = { AppJson.encodeToString(Session("id-token-social", "consumer", null)) })
+        val r = a.signInWithProvider(SocialProvider.Google)!!
+        assertEquals(listOf(SocialProvider.Google), phone.socialAsked)
+        assertEquals("consumer", r.session.role); assertEquals("ana@example.com", r.account.email)
+        val (method, url, auth) = seen.single()
+        assertEquals(HttpMethod.Post, method)
+        assertEquals("https://api.example.test/v1/auth/session", url)
+        assertEquals("Bearer id-token-social", auth, "the Firebase token from the Google or Apple sign-in is what the server checks")
+    }
+
+    @Test fun closingTheGoogleSheetIsNotAnErrorAndAsksTheServerNothing() = runTest {
+        phone.failSocial = PhoneAuthException(PhoneAuthException.Kind.Cancelled, "closed")
+        assertNull(api().signInWithProvider(SocialProvider.Google))
+        assertTrue(seen.isEmpty(), "the server was not called")
+    }
+
+    @Test fun everySocialFailureBecomesAMessageAPersonCanAct() = runTest {
+        for ((kind, status) in listOf(
+            PhoneAuthException.Kind.NoAccount to 422, PhoneAuthException.Kind.NotConfigured to 503, PhoneAuthException.Kind.Failed to 502,
+            PhoneAuthException.Kind.TooManyRequests to 429,
+        )) {
+            phone.failSocial = PhoneAuthException(kind, "raw SDK text that must not reach the screen")
+            val e = assertFailsWith<ApiException.Http> { api().signInWithProvider(SocialProvider.Apple) }
+            assertEquals(status, e.status, "$kind")
+            assertTrue("raw SDK" !in e.message.orEmpty(), "$kind")
+        }
+        phone.failSocial = PhoneAuthException(PhoneAuthException.Kind.Network, "x")
+        assertFailsWith<ApiException.Network> { api().signInWithProvider(SocialProvider.Google) }
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test fun theDemoServerHasNoGoogleOrAppleSignIn() = runTest {
+        val demo = KtorDealRadarApi(liveHttpClient("https://api.example.test", MockEngine { respond("{}", HttpStatusCode.OK, JSON) }), token = { null })
+        assertEquals(503, assertFailsWith<ApiException.Http> { demo.signInWithProvider(SocialProvider.Google) }.status)
     }
 
     @Test fun theTokenIsFetchedPerRequestSoRefreshedOnesAreUsedAndSignedOutSendsNone() = runTest {

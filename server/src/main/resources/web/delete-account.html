@@ -1,5 +1,5 @@
 <h1>Delete your DealRadar account</h1>
-<p class="meta">You don't need the app for this. We'll text a one-time code to your mobile number to confirm it is yours.</p>
+<p class="meta">You don't need the app for this. To confirm the account is yours, sign in with Google, or let us text a one-time code to your mobile number.</p>
 
 <div class="card">
   <h2 style="margin-top:0">What deleting does</h2>
@@ -14,6 +14,12 @@
 </div>
 
 <section id="flow" {{flow_hidden}}>
+  <div class="card" id="google-box">
+    <p style="margin-top:0"><strong>Did you sign in with Google?</strong> Sign in with the same Google account to confirm it is yours. (If you used Apple on an iPhone, delete your account in the app under Me &rarr; Delete my data.)</p>
+    <button type="button" id="google">Continue with Google</button>
+  </div>
+  <p class="hint">Otherwise confirm with your mobile number:</p>
+
   <form id="step-phone" novalidate>
     <label for="phone">Your mobile number</label>
     <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567" aria-describedby="phone-hint">
@@ -52,4 +58,4 @@
 </section>
 
 <h2>Can't get the code?</h2>
-<p>If you no longer have the number, or the code doesn't arrive, email {{contact}}. We may not be able to confirm that an account is yours without access to its number.</p>
+<p>If you no longer have the number, or the code doesn't arrive, email {{contact}}. We may not be able to confirm that an account is yours without access to its number or its Google account.</p>

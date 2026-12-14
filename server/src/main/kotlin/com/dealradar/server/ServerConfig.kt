@@ -7,8 +7,10 @@ data class ServerConfig(
     val port: Int = 8080,
     /** The Firebase project; tokens are only accepted when issued for it. */
     val projectId: String,
-    /** Phone numbers (E.164) that are always admins. Everyone else's role comes from their `users/{phone}` document. */
+    /** Phone numbers (E.164) that are always admins. Everyone else's role comes from their `users/{account}` document. */
     val adminPhones: Set<String> = emptySet(),
+    /** Email addresses that are always admins when they sign in with Google or Apple (lower case). Never put these in the repository: it is public. */
+    val adminEmails: Set<String> = emptySet(),
     /** Load the made-up Lahore sample data when the database is empty. For a staging project only. */
     val seedDemoData: Boolean = false,
     /** How often changes that don't need to be durable before answering (ad metering) are written. */
@@ -16,6 +18,9 @@ data class ServerConfig(
     /** Who runs the service, and what the privacy-policy and delete-account pages need. */
     val site: SiteConfig = SiteConfig(),
 ) {
+    /** Every account that is always an admin: phone numbers and email addresses together. */
+    val adminAccounts: Set<String> get() = adminPhones + adminEmails
+
     /** The rules the engine runs with: production settings, and the admin numbers can't be handed to a new merchant as its sign-in. */
     fun engineConfig(): EngineConfig =
         EngineConfig.Production.copy(reservedOwnerPhones = adminPhones.map { p -> p.filter { it.isDigit() } }.toSet())
@@ -28,6 +33,7 @@ data class ServerConfig(
                 port = env["PORT"]?.toIntOrNull() ?: 8080,
                 projectId = project,
                 adminPhones = env["ADMIN_PHONES"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+                adminEmails = env["ADMIN_EMAILS"].orEmpty().split(',').mapNotNull { AccountKeys.email(it) }.toSet(),
                 seedDemoData = env["SEED_DEMO_DATA"].equals("true", ignoreCase = true),
                 flushIntervalMs = env["FLUSH_INTERVAL_MS"]?.toLongOrNull() ?: 2_000,
                 site = SiteConfig.fromEnv(env, project),

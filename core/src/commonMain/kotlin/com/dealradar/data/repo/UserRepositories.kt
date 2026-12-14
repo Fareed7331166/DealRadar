@@ -89,11 +89,22 @@ class AuthRepository(
     suspend fun verify(phone: String, code: String): Session {
         val s = api.verifyOtp(phone, code)
         holder.set(s)
-        prefs.update { it.copy(phone = phone) }
+        prefs.update { it.copy(phone = phone, email = null) }
         return s
     }
 
-    fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null) } }
+    /** The other sign-in methods this build offers (Google, Apple); empty in the demo build, which has no Firebase. */
+    val socialProviders: List<com.dealradar.data.remote.SocialProvider> get() = phoneAuth?.socialProviders.orEmpty()
+
+    /** Signs in with Google or Apple. Null when the person closed the sheet: nothing changed and there is nothing to report. */
+    suspend fun signInWith(provider: com.dealradar.data.remote.SocialProvider): Session? {
+        val r = api.signInWithProvider(provider) ?: return null
+        holder.set(r.session)
+        prefs.update { it.copy(phone = null, email = r.account.email?.trim()?.takeIf { e -> e.isNotEmpty() }) }
+        return r.session
+    }
+
+    fun signOut() { phoneAuth?.signOut(); holder.set(null); prefs.update { it.copy(phone = null, email = null) } }
 }
 
 // ------------------------------------------------------------------------------------------------------------------

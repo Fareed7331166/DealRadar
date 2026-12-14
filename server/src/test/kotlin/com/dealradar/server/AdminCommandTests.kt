@@ -13,14 +13,14 @@ import kotlin.test.assertTrue
 private class FakeUsers(initial: Map<String, Map<String, Any?>> = emptyMap()) : UserRoleStore {
     val docs = initial.mapValues { it.value.toMutableMap() }.toMutableMap()
     val writes = mutableListOf<Pair<String, Map<String, Any?>>>()
-    override suspend fun read(phone: String): Map<String, Any?>? = docs[phone]?.toMap()
-    override suspend fun merge(phone: String, fields: Map<String, Any?>) {
-        writes += phone to fields
-        docs.getOrPut(phone) { mutableMapOf() }.putAll(fields)
+    override suspend fun read(account: String): Map<String, Any?>? = docs[account]?.toMap()
+    override suspend fun merge(account: String, fields: Map<String, Any?>) {
+        writes += account to fields
+        docs.getOrPut(account) { mutableMapOf() }.putAll(fields)
     }
 }
 
-/** The `set-admin` command: it writes the same `users/{phone}` document you could add by hand in the Firebase console. */
+/** The `set-admin` command: it writes the same `users/{phone or email}` document you could add by hand in the Firebase console. */
 class AdminCommandTests {
     private val me = "+923001112223"
 
@@ -28,14 +28,14 @@ class AdminCommandTests {
         for (typed in listOf("03001112223", "+923001112223", "923001112223", "0300 1112223", "+92 300 1112223", "300-1112223")) {
             val store = FakeUsers()
             val r = assertIs<AdminCommand.Outcome.Set>(AdminCommand.setAdmin(store, typed), "typed as '$typed'")
-            assertEquals(me, r.phone)
+            assertEquals(me, r.account)
             assertEquals(listOf(me to mapOf<String, Any?>("role" to "admin")), store.writes, "exactly one write, to users/$me, of role = admin and nothing else")
             assertNull(r.before)
         }
     }
 
     @Test fun aNumberThatIsNotAPakistaniMobileWritesNothing() = runBlocking {
-        for (typed in listOf("", "   ", "12345", "+1 202 555 0100", "0306733116", "042 1234567", "+923001112223999", "abc")) {
+        for (typed in listOf("", "   ", "12345", "+1 202 555 0100", "030011122", "042 1234567", "+923001112223999", "abc")) {
             val store = FakeUsers()
             assertEquals(AdminCommand.Outcome.InvalidNumber, AdminCommand.setAdmin(store, typed), "'$typed'")
             assertTrue(store.writes.isEmpty(), "nothing written for '$typed'")
@@ -94,5 +94,36 @@ class AdminCommandTests {
         assertEquals(Principal.Role.Merchant, directory.lookup(merchant).role, "refused: still a merchant")
         assertIs<AdminCommand.Outcome.Set>(AdminCommand.setAdmin(store, merchant, force = true))
         assertEquals(Principal.Role.Admin, directory.lookup(merchant).role, "forced: now an admin")
+    }
+
+    private val boss = "boss@example.com"
+
+    @Test fun anEmailBecomesTheAdminDocumentKeyedByItsLowerCaseForm() = runBlocking {
+        for (typed in listOf("boss@example.com", "Boss@Example.COM", "  boss@example.com  ")) {
+            val store = FakeUsers()
+            val r = assertIs<AdminCommand.Outcome.Set>(AdminCommand.setAdmin(store, typed), "typed as '$typed'")
+            assertEquals(boss, r.account)
+            assertEquals(listOf(boss to mapOf<String, Any?>("role" to "admin")), store.writes, "one write, to users/$boss, of role = admin and nothing else")
+        }
+    }
+
+    @Test fun somethingWithAnAtSignThatIsNotAUsableEmailWritesNothing() = runBlocking {
+        for (typed in listOf("boss@", "@example.com", "boss@example", "bo ss@example.com", "boss@exa mple.com", "a@b@c.com", "boss/x@example.com", "boss@@example.com")) {
+            val store = FakeUsers()
+            assertEquals(AdminCommand.Outcome.InvalidEmail, AdminCommand.setAdmin(store, typed), "'$typed'")
+            assertTrue(store.writes.isEmpty(), "nothing written for '$typed'")
+        }
+    }
+
+    @Test fun anEmailAdminIsLeftAloneAndAnEmailMerchantNeedsForce() = runBlocking {
+        val admin = FakeUsers(mapOf(boss to mapOf("role" to "admin")))
+        assertEquals(AdminCommand.Outcome.AlreadyAdmin(boss), AdminCommand.setAdmin(admin, "BOSS@example.com"))
+        assertTrue(admin.writes.isEmpty())
+        val merchant = FakeUsers(mapOf(boss to mapOf("role" to "merchant", "merchantId" to "m_karahi")))
+        assertIs<AdminCommand.Outcome.IsMerchant>(AdminCommand.setAdmin(merchant, boss))
+        assertTrue(merchant.writes.isEmpty())
+        assertIs<AdminCommand.Outcome.Set>(AdminCommand.setAdmin(merchant, boss, force = true))
+        assertEquals("admin", merchant.docs[boss]!!["role"])
+        assertEquals("m_karahi", merchant.docs[boss]!!["merchantId"], "other fields are kept")
     }
 }

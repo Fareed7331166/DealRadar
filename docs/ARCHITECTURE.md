@@ -220,9 +220,9 @@ It builds the data graph first, reads `onboardingDone` from saved preferences, t
 
 `:server` is a JVM-only module (Ktor + Netty) that hosts the same `ApiRouter` and `BackendEngine` as the demo, so the contract and the rules are shared, not copied. It adds three things:
 
-- **Identity.** `FirebaseTokenVerifier` checks each Bearer token with the Firebase Admin SDK; `UserDirectory` (Firestore `users/{phone}` plus the `ADMIN_PHONES` variable, cached for a minute, then the owner phones admins attached to merchants, looked up fresh each time)
+- **Identity.** `FirebaseTokenVerifier` checks each Bearer token with the Firebase Admin SDK; `AccountKeys` turns the token into the account key (the phone number, or the lower-case email only for a verified `google.com` / `apple.com` sign-in); `UserDirectory` (Firestore `users/{account}` plus the `ADMIN_PHONES` and `ADMIN_EMAILS` variables, cached for a minute, then the owner phones admins attached to merchants, looked up fresh each time)
   turns the verified phone number into a role. An invalid token, or one without a phone number, is anonymous. On the device, the platform's Firebase SDK sends and checks the SMS code behind the
-  common `PhoneAuth` interface (`sendCode`, `confirmCode`, `idToken`, `signOut`); `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in.
+  common `PhoneAuth` interface (`sendCode`, `confirmCode`, `idToken`, `signOut`, and `socialProviders` / `signInWith` for Google on Android and Apple on iOS; Firebase holds the session either way, so `idToken` serves every sign-in method; the demo build has no `PhoneAuth` and offers no social buttons); `LiveDealRadarApi` wraps the Ktor client and calls `POST /v1/auth/session` after sign-in.
 - **Persistence.** `PersistentEngine` is a single-writer, write-through wrapper. The engine's state lives in memory behind one mutex; `EngineSnapshot` splits it into one document per entity
   (`{json, updatedAt}` at `collection/id`). A change to money, accounts, offers or codes is written to the database in one atomic batch (at most 450 writes) **before** the reply; if the write fails,
   memory rolls back to the last committed documents and the caller gets 503. Ad events and reports are flushed in the background every 2 seconds and on shutdown. Each start loads every document.

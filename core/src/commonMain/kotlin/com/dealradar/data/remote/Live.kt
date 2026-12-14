@@ -26,9 +26,19 @@ class AppMode(val live: Boolean) {
     val demo: Boolean get() = !live
 }
 
-/** Why a phone sign-in step failed, in terms the UI can word kindly. */
+/** The sign-in methods besides a phone number. Google is offered on Android, Apple on iOS (Apple requires it next to any other social sign-in there). */
+enum class SocialProvider { Google, Apple }
+
+/** What the provider told the device about the person: shown in the Me screen. The server never trusts this, it reads the verified Firebase token. */
+data class SocialAccount(val email: String?, val displayName: String? = null)
+
+/** A finished Google or Apple sign-in: the server's answer, and who the provider said it was. */
+data class SocialSession(val session: Session, val account: SocialAccount)
+
+/** Why a sign-in step failed, in terms the UI can word kindly. */
 class PhoneAuthException(val kind: Kind, message: String, cause: Throwable? = null) : Exception(message, cause) {
-    enum class Kind { InvalidPhone, TooManyRequests, InvalidCode, ExpiredCode, Network, NotConfigured, Failed }
+    /** [Cancelled]: the person closed the Google or Apple sheet. [NoAccount]: no Google account on the device. */
+    enum class Kind { InvalidPhone, TooManyRequests, InvalidCode, ExpiredCode, Network, NotConfigured, Failed, Cancelled, NoAccount }
 }
 
 /**
@@ -47,6 +57,16 @@ interface PhoneAuth {
     suspend fun idToken(): String?
 
     fun signOut()
+
+    /** The other sign-in methods this platform can offer. Empty unless the platform implements [signInWith]. */
+    val socialProviders: List<SocialProvider> get() = emptyList()
+
+    /**
+     * Shows the provider's own sign-in sheet and signs in to Firebase with the result. Firebase then holds the session, so [idToken] works as for a
+     * phone sign-in. Throws [PhoneAuthException] ([PhoneAuthException.Kind.Cancelled] when the person backs out).
+     */
+    suspend fun signInWith(provider: SocialProvider): SocialAccount =
+        throw PhoneAuthException(PhoneAuthException.Kind.NotConfigured, "${provider.name} sign-in isn't available on this platform.")
 }
 
 /**
@@ -60,6 +80,16 @@ class LiveDealRadarApi(private val http: KtorDealRadarApi, private val phoneAuth
     override suspend fun verifyOtp(phone: String, code: String): Session {
         translate { phoneAuth.confirmCode(code) }
         return http.createSession()
+    }
+
+    override suspend fun signInWithProvider(provider: SocialProvider): SocialSession? {
+        val account = try {
+            translate { phoneAuth.signInWith(provider) }
+        } catch (e: ApiException) {
+            if (e is ApiException.Http && e.error.code == "cancelled") return null
+            throw e
+        }
+        return SocialSession(http.createSession(), account)
     }
 
     // The simulation hooks only exist on the demo server.
@@ -77,6 +107,8 @@ class LiveDealRadarApi(private val http: KtorDealRadarApi, private val phoneAuth
             PhoneAuthException.Kind.Network -> ApiException.Network(e)
             PhoneAuthException.Kind.NotConfigured -> ApiException.Http(503, ApiError("auth_unavailable", "Sign-in isn't available in this build yet."))
             PhoneAuthException.Kind.Failed -> ApiException.Http(502, ApiError("auth_failed", "We couldn't sign you in. Please try again."))
+            PhoneAuthException.Kind.Cancelled -> ApiException.Http(499, ApiError("cancelled", "Sign-in was cancelled."))
+            PhoneAuthException.Kind.NoAccount -> ApiException.Http(422, ApiError("no_account", "No Google account was found on this device. Add one in your phone's settings and try again."))
         }
     }
 }

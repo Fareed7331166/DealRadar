@@ -6,6 +6,20 @@ import Shared
 // Error kinds are the names of PhoneAuthException.Kind in the shared code.
 final class FirebasePhoneAuthBridge: IosPhoneAuthBridge {
     private var verificationID: String?
+    private var apple: AppleSignInRunner?
+
+    // Apple only: the other social sign-in (Google) is offered on Android, and Apple requires its own button next to any other social sign-in.
+    var socialProviders: [String] { ["Apple"] }
+
+    func signInWith(provider: String, done: @escaping (String?, String?) -> Void) {
+        guard provider == "Apple" else { done("NotConfigured", nil); return }
+        let runner = AppleSignInRunner()
+        apple = runner
+        runner.start { [weak self] kind, email in
+            self?.apple = nil
+            done(kind, email)
+        }
+    }
 
     func sendCode(phoneE164: String, done: @escaping (String?) -> Void) {
         PhoneAuthProvider.provider().verifyPhoneNumber(phoneE164, uiDelegate: nil) { [weak self] id, error in
@@ -34,7 +48,7 @@ final class FirebasePhoneAuthBridge: IosPhoneAuthBridge {
         verificationID = nil
     }
 
-    private static func kind(of error: Error) -> String {
+    static func kind(of error: Error) -> String {
         let ns = error as NSError
         guard ns.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: ns.code) else { return "Failed" }
         switch code {
@@ -43,6 +57,7 @@ final class FirebasePhoneAuthBridge: IosPhoneAuthBridge {
         case .invalidVerificationCode, .missingVerificationCode: return "InvalidCode"
         case .sessionExpired, .invalidVerificationID, .missingVerificationID: return "ExpiredCode"
         case .networkError: return "Network"
+        case .webContextCancelled: return "Cancelled"
         case .appNotAuthorized, .missingAppToken, .missingAppCredential, .invalidAppCredential, .captchaCheckFailed: return "NotConfigured"
         default: return "Failed"
         }

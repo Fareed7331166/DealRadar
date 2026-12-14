@@ -17,6 +17,11 @@ targets:
     type: application
     platform: iOS
     sources: [iosApp]
+    # "Continue with Apple" needs this capability; also enable "Sign in with Apple" for the app id in your Apple Developer account.
+    entitlements:
+      path: iosApp/iosApp.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
     dependencies:
       - package: Firebase
         product: FirebaseAuth

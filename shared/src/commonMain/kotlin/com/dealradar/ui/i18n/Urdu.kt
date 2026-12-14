@@ -10,6 +10,10 @@ package com.dealradar.ui.i18n
  * Placeholders like {n} must be kept exactly as they are.
  */
 val UrduStrings: Map<String, String> = mapOf(
+    "Sign in or create an account" to "سائن اِن کریں یا اکاؤنٹ بنائیں",
+    "or" to "یا",
+    "Continue with Google" to "گوگل کے ساتھ جاری رکھیں",
+    "Continue with Apple" to "ایپل کے ساتھ جاری رکھیں",
     "% off" to "% رعایت",
     "+{n} more at this place" to "اس جگہ پر مزید {n}",
     "1 day" to "1 دن",

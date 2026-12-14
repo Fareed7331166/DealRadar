@@ -64,7 +64,7 @@ fun main(args: Array<String>) {
     runBlocking { persistent.start(scope, seed = if (config.seedDemoData) DemoSeeding::snapshot else null) }
 
     val users = ResolvedUsers(
-        FirestoreUserDirectory(db), config.adminPhones,
+        FirestoreUserDirectory(db), config.adminAccounts,
         merchantExists = { id -> persistent.read { e -> e.directory("").merchants.any { it.id == id } } },
         ownerOf = { phone -> persistent.read { e -> e.merchantOwnedBy(phone) } },
     )
@@ -114,36 +114,41 @@ private fun seedDemoAds(db: com.google.cloud.firestore.Firestore, projectId: Str
 }
 
 /**
- * `set-admin <number> [--force]` (or the number in the ADMIN_PHONE environment variable, handy where quoting arguments is awkward):
- * exit code 0 = it is now an admin (or already was), 1 = Firestore could not be reached, 2 = the number is a merchant in `users` and
- * `--force` was not given (nothing written), 3 = no number, or not a Pakistani mobile number (nothing written).
+ * `set-admin <number or email> [--force]` (or the value in the ADMIN_PHONE environment variable, handy where quoting arguments is awkward):
+ * exit code 0 = it is now an admin (or already was), 1 = Firestore could not be reached, 2 = the account is a merchant in `users` and
+ * `--force` was not given (nothing written), 3 = nothing given, or not a Pakistani mobile number or a usable email address (nothing written).
  */
 private fun setAdminCommand(db: com.google.cloud.firestore.Firestore, projectId: String, emulated: Boolean, args: List<String>): Int {
     val force = "--force" in args
     val raw = args.firstOrNull { !it.startsWith("--") } ?: System.getenv("ADMIN_PHONE").orEmpty()
-    val usage = "Usage: ./gradlew :server:run --args=\"set-admin 03001234567\"   (add --force to turn a merchant's number into an admin)"
-    if (raw.isBlank()) { println("Nothing written: no phone number given.\n$usage"); return 3 }
+    val usage = "Usage: ./gradlew :server:run --args=\"set-admin 03001234567\"  or  --args=\"set-admin you@example.com\"   (add --force to turn a merchant into an admin)"
+    if (raw.isBlank()) { println("Nothing written: no phone number or email given.\n$usage"); return 3 }
     return try {
         val where = "project $projectId" + if (emulated) " (Firebase emulator)" else ""
-        println("Making the number an admin in Firestore, $where ...")
+        println("Making the account an admin in Firestore, $where ...")
         when (val r = runBlocking { AdminCommand.setAdmin(FirestoreUserRoleStore(db), raw, force) }) {
             is AdminCommand.Outcome.Set -> {
-                println("Done: users/${r.phone} now has role = admin" + (r.before?.let { " (it was \"$it\")." } ?: "."))
-                println("A running server picks this up within about a minute, with no restart. Sign in to the app with this number (a real SMS code on a live project).")
+                println("Done: users/${r.account} now has role = admin" + (r.before?.let { " (it was \"$it\")." } ?: "."))
+                val how = if (AccountKeys.isEmail(r.account)) "Sign in to the app or the web page with Google or Apple using this email." else "Sign in to the app with this number (a real SMS code on a live project)."
+                println("A running server picks this up within about a minute, with no restart. $how")
                 println("If the app still treats you as an ordinary user, sign out and sign in again. To remove admin rights later, delete that document in the Firebase console (Firestore Database -> users).")
                 0
             }
             is AdminCommand.Outcome.AlreadyAdmin -> {
-                println("Nothing to do: users/${r.phone} already has role = admin.")
+                println("Nothing to do: users/${r.account} already has role = admin.")
                 0
             }
             is AdminCommand.Outcome.IsMerchant -> {
-                println("Nothing written: users/${r.phone} is a merchant" + (r.merchantId?.let { " ($it)" } ?: "") + ". An admin can't also sign in as that merchant, so this would take its merchant access away.")
+                println("Nothing written: users/${r.account} is a merchant" + (r.merchantId?.let { " ($it)" } ?: "") + ". An admin can't also sign in as that merchant, so this would take its merchant access away.")
                 println("If that is what you want, run it again with --force.")
                 2
             }
             AdminCommand.Outcome.InvalidNumber -> {
-                println("Nothing written: that is not a Pakistani mobile number. Write it like 03001234567 or +923001234567.\n$usage")
+                println("Nothing written: that is not a Pakistani mobile number. Write it like 03001234567 or +923001234567, or give an email address.\n$usage")
+                3
+            }
+            AdminCommand.Outcome.InvalidEmail -> {
+                println("Nothing written: that is not a usable email address.\n$usage")
                 3
             }
         }

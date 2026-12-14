@@ -46,7 +46,7 @@ fun Application.dealRadarModule(deps: ServerDeps) {
     routing {
         get("/healthz") { call.respondText("ok") }
 
-        // The pages Google Play and the app's store listing link to. Public, no sign-in; the delete page signs the person in itself (Firebase phone code).
+        // The pages Google Play and the app's store listing link to. Public, no sign-in; the delete page signs the person in itself (a Firebase phone code, or Google).
         get("/privacy") { call.respondPage(LegalPages.privacy(deps.site)) }
         get("/delete-account") { call.respondPage(LegalPages.deleteAccount(deps.site)) }
         get("/assets/delete-account.js") {
@@ -57,8 +57,8 @@ fun Application.dealRadarModule(deps: ServerDeps) {
             post("/auth/session") {
                 val token = bearer(call) ?: return@post call.reply(error(401, "unauthenticated", "Please sign in."))
                 val user = deps.verifier.verify(token) ?: return@post call.reply(error(401, "unauthenticated", "Please sign in again."))
-                val phone = user.phone ?: return@post call.reply(error(401, "phone_required", "Sign in with a phone number."))
-                val rec = deps.users.lookup(phone)
+                val account = user.account ?: return@post call.reply(error(401, "account_required", NO_ACCOUNT))
+                val rec = deps.users.lookup(account)
                 val role = when (rec.role) { Principal.Role.Admin -> "admin"; Principal.Role.Merchant -> "merchant"; else -> "consumer" }
                 call.reply(ApiReply(200, AppJson.encodeToString(Session(token, role, rec.merchantId))))
             }
@@ -67,15 +67,15 @@ fun Application.dealRadarModule(deps: ServerDeps) {
             delete("/me") {
                 val token = bearer(call) ?: return@delete call.reply(error(401, "unauthenticated", "Please sign in."))
                 val user = deps.verifier.verify(token) ?: return@delete call.reply(error(401, "unauthenticated", "Please sign in again."))
-                val phone = user.phone ?: return@delete call.reply(error(401, "phone_required", "Sign in with a phone number."))
+                val account = user.account ?: return@delete call.reply(error(401, "account_required", NO_ACCOUNT))
                 try {
-                    val rec = deps.users.lookup(phone)
-                    val reply = deps.engine.handle(ApiCall("DELETE", listOf("me"), emptyMap(), "", Principal(rec.role, phone, rec.merchantId), clientAddress(call)))
+                    val rec = deps.users.lookup(account)
+                    val reply = deps.engine.handle(ApiCall("DELETE", listOf("me"), emptyMap(), "", Principal(rec.role, account, rec.merchantId), clientAddress(call)))
                         ?: error(404, "not_found", "No such endpoint: DELETE /v1/me")
                     if (reply.status !in 200..299) return@delete call.reply(reply)
                     // The engine's records are gone and saved. Now the sign-in itself; if that fails the app asks again, and every step repeats safely.
                     try {
-                        deps.eraser.erase(user.uid, phone)
+                        deps.eraser.erase(user.uid, account)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -140,16 +140,19 @@ private suspend fun ApplicationCall.reply(r: ApiReply) {
 private fun bearer(call: ApplicationCall): String? =
     call.request.header(HttpHeaders.Authorization)?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()?.takeIf { it.isNotEmpty() }
 
+private const val NO_ACCOUNT = "Sign in with your phone number, Google or Apple."
+
 /**
  * Who is calling. A missing, forged or expired token is simply anonymous: public endpoints still work and protected ones answer 401.
- * A verified token without a phone number (some other Firebase sign-in method) is also anonymous: only phone-verified people get accounts.
+ * A verified token that names no account we accept (see [AccountKeys.of]: a phone number, or a Google or Apple email the provider verified)
+ * is also anonymous.
  */
 private suspend fun principalOf(call: ApplicationCall, deps: ServerDeps): Principal {
     val token = bearer(call) ?: return Principal.ANON
     val user = deps.verifier.verify(token) ?: return Principal.ANON
-    val phone = user.phone ?: return Principal.ANON
-    val rec = deps.users.lookup(phone)
-    return Principal(rec.role, phone, rec.merchantId)
+    val account = user.account ?: return Principal.ANON
+    val rec = deps.users.lookup(account)
+    return Principal(rec.role, account, rec.merchantId)
 }
 
 /** The address of the caller as the front end saw it (used only to rate-limit anonymous callers). */
