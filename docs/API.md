@@ -105,7 +105,7 @@ Sections below marked *demo only* or *real backend only* say where the two diffe
 
 | Method & path | Body → response | Errors |
 |---|---|---|
-| `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `account_required` (a valid token that carries neither a phone number nor a verified Google or Apple email) |
+| `POST /v1/auth/session` | no body; `Authorization: Bearer <Firebase ID token>` → `Session{token, role, merchantId?}` (the token echoed back) | 401 `unauthenticated` (missing, forged, expired or wrong-project token), 401 `account_required` (a valid token that carries neither a phone number nor a verified Google or Apple email). In no-server mode only: 503 `role_unavailable` when Firestore refuses to show `users/{email}` (the security rules are not published), and 503 `offline` when it can't be reached; the role is never guessed as `consumer` in those cases |
 | `GET /healthz` | → `ok` (not under `/v1`; for health checks) | |
 | `GET /privacy` | → HTML | The privacy policy. Public, no sign-in. Served by `:server` from `resources/web`, filled in from `OPERATOR_NAME` and `CONTACT_EMAIL`. Cacheable (`public, max-age=300, s-maxage=900`); never framed (`X-Frame-Options: DENY`); `noindex` until the operator is set. |
 | `GET /delete-account` | → HTML | The web "delete my account" page. It signs the person in itself (a Firebase phone code or Continue with Google, in the browser), then calls `DELETE /v1/me` with their ID token. Same headers as `/privacy`. |

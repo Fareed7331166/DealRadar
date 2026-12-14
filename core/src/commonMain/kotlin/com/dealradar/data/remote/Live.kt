@@ -92,6 +92,8 @@ class LiveDealRadarApi(private val http: KtorDealRadarApi, private val phoneAuth
         return SocialSession(http.createSession(), account)
     }
 
+    override suspend fun currentSession(): Session = http.createSession()
+
     // The simulation hooks only exist on the demo server.
     override suspend fun devTick() {}
     override suspend fun devAdTraffic() {}

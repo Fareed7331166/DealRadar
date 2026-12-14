@@ -146,18 +146,44 @@ class DirectBackend(
         return Principal(rec.role, claims.email, rec.merchantId)
     }
 
-    private suspend fun userRecord(email: String, token: String, fresh: Boolean): UserRecord {
+    /** Why the last role lookup failed, for the screen to show. Null when the last lookup worked. */
+    var roleProblem: String? = null
+        private set
+    private val roleFailedAt = HashMap<String, Long>()
+
+    /**
+     * What `users/{email}` says about this person. A missing document is an ordinary shopper. A lookup that FAILS is not: it is never remembered as
+     * "shopper" (that once hid an admin behind the word "consumer" for five minutes), it is retried shortly, and when [strict] (signing in) it is
+     * reported, with the reason, instead of pretending.
+     */
+    private suspend fun userRecord(email: String, token: String, fresh: Boolean, strict: Boolean = false): UserRecord {
         val t = nowMs()
         roles[email]?.let { (at, rec) -> if (!fresh && t - at < ROLE_CACHE_MS) return rec }
+        if (!fresh && !strict) roleFailedAt[email]?.let { failed -> if (t - failed < ROLE_RETRY_MS) return roles[email]?.second ?: UserRecord(Principal.Role.Consumer, null) }
         val rec = try {
             val d = rest.get("users/$email", token)
-            val role = when (d?.strings?.get("role")?.lowercase()) { "admin" -> Principal.Role.Admin; "merchant" -> Principal.Role.Merchant; else -> Principal.Role.Consumer }
+            val role = when (d?.strings?.get("role")?.trim()?.lowercase()) { "admin" -> Principal.Role.Admin; "merchant" -> Principal.Role.Merchant; else -> Principal.Role.Consumer }
             UserRecord(role, d?.strings?.get("merchantId"))
-        } catch (_: FirestoreRestException) {
-            roles[email]?.second ?: UserRecord(Principal.Role.Consumer, null)   // offline: the last known role, else a plain shopper
+        } catch (e: FirestoreRestException) {
+            roleProblem = roleProblemText(e.status)
+            roleFailedAt[email] = t
+            if (strict) throw BackendError(503, if (e.status == 0) "offline" else "role_unavailable", roleProblem!!)
+            // Not remembered: the next request looks again. With no answer at all (offline, a 5xx) the last known role stands, so an admin who loses
+            // signal stays one; when Firestore explicitly REFUSES (401/403) nothing is assumed and the person is a shopper until it says otherwise.
+            if (e.status == 401 || e.status == 403) roles.remove(email)
+            return roles[email]?.second ?: UserRecord(Principal.Role.Consumer, null)
         }
+        roleProblem = null
+        roleFailedAt.remove(email)
         roles[email] = t to rec
         return rec
+    }
+
+    private fun roleProblemText(status: Int) = when (status) {
+        0 -> "Couldn't reach Firebase to check your account. Check your internet connection and try again."
+        401, 403 -> "Firebase would not let the app read your account's role, so it can't tell whether you are an admin. Publish the security rules from docs/NO_SERVER.md (Firebase console > Firestore Database > Rules), then open Me again."
+        404 -> "This Firebase project has no Firestore database yet. Create one in the Firebase console (Firestore Database > Create database)."
+        else -> "Firebase answered with an error ($status) while checking your account. Please try again."
     }
 
     // ---- the request path --------------------------------------------------------------------------------------
@@ -237,7 +263,7 @@ class DirectBackend(
         val claims = FirebaseClaims.parse(bearer, config.projectId)
             ?: return ApiReply.error(BackendError(401, "unauthenticated", "Please sign in again."))
         if (!claims.isSocial) return ApiReply.error(BackendError(401, "account_required", "Sign in with a Google or Apple account."))
-        val rec = userRecord(claims.email, bearer, fresh = true)
+        val rec = try { userRecord(claims.email, bearer, fresh = true, strict = true) } catch (e: BackendError) { return ApiReply.error(e) }
         arrive(bearer, rec.role)
         val role = when (rec.role) { Principal.Role.Admin -> "admin"; Principal.Role.Merchant -> "merchant"; else -> "consumer" }
         return ApiReply(200, AppJson.encodeToString(Session(bearer, role, rec.merchantId)))
@@ -261,5 +287,5 @@ class DirectBackend(
         else respond(reply.body!!, HttpStatusCode.fromValue(reply.status), headersOf(HttpHeaders.ContentType, "application/json"))
     }
 
-    private companion object { const val ROLE_CACHE_MS = 5 * 60_000L }
+    private companion object { const val ROLE_CACHE_MS = 5 * 60_000L; const val ROLE_RETRY_MS = 20_000L }
 }
