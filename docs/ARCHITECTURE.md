@@ -104,7 +104,7 @@ AdServer                                      data/remote/AdServer.kt    campaig
 AdsRepository                                 data/repo/AdsRepository    device side: hide, daily cap, offline event queue
 MerchantRepository (wallet, campaigns)        data/repo/                 merchant side
 AdsViewModel / BoostViewModel / AdWalletViewModel / AdminRevenueViewModel   presentation/AdsViewModels.kt
-AdCard, AdSlot, AdBanner, BannerAd, BoostScreen, WalletScreen, AdminRevenueScreen   shared/.../ui
+AdCard, AdSlot, BannerAd, BoostScreen, WalletScreen, AdminRevenueScreen   shared/.../ui
 ```
 
 ### Catalogue admin (merchants and products)

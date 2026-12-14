@@ -117,14 +117,14 @@ Added on top:
   with a suggested alert target.
 - **Transparent Radar Score** with its five components shown (discount depth, verification, freshness, closeness, popularity), and *honest-discount* rules (a headline "% off" is shown only when it can
   be derived honestly; sponsored listings are labelled and never boosted).
-- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots (cards on Home and in search, plus small one-line strips on
+- **Ads ("Boost") for revenue**: merchants pay to promote one live offer in labelled *Ad* spots (cards on Home and in search, plus ad strips on
   Explore, offer detail, Radar, Saved, Alerts, Compare, Me and the Deal Deck; on Home one card after every second section, up to five, and up to four in search; on Me one strip after every second settings card), from a
   prepaid ad balance (CPM or CPC, budget, daily limit, pause/stop with unused budget returned). Ads are contextual only (city,
   search words, category), never change ranking or the Radar Score, and can be hidden. An admin revenue screen separates
   earned revenue from cash held for merchants. **Payments are mocked**; [docs/MONETIZATION.md](docs/MONETIZATION.md) explains how to
   collect real revenue.
 - **Google AdMob banners on every ad spot.** Every page's ad strip (Explore, offer detail, Radar, Saved, Alerts, Compare, Me, the Deal Deck) shows the
-  same 320x100 Google banner Home shows, and a merchant's small one-line ad takes the strip only when Google has nothing for it or the build has no AdMob.
+  same 320x100 Google banner Home shows, and a merchant's ad, drawn as the same card Home uses, takes the strip only when Google has nothing for it or the build has no AdMob (the desktop app and the demo, since Google has no ad SDK for desktop).
   On Home's cards and in search results a merchant's ad still comes first and Google fills the leftover spots (at most 3 per screen; a banner Google can't
   fill collapses; each carries the app's own *Ad* label). It asks for
   non-personalised ads. The rule is tested; **the Android and iOS code has never been compiled or run** (no Android SDK, no Mac, no route to

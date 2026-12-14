@@ -32,7 +32,7 @@ re-review simply stops showing until it is live again.
 
 **Where it appears.** Home (at most 5 ads, one after every second section: Flash deals, Hot for you, Card discounts, Price drops, each collection and Near you, counted in the order they appear) and search results (at most 4:
 after the 3rd, 8th, 13th and 18th organic result; never first; none if there are fewer than 3 results). Those are full cards. On other
-consumer screens **ad strips** (the `Banner` placement) show a Google AdMob banner, the same size as Home's (section 8), and on a build with no AdMob, or when Google has nothing for a strip, a merchant's **small one-line ad** instead, each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view) and Saved (saved and watching tabs), three on Me (after every second settings card), and one on
+consumer screens **ad strips** (the `Banner` placement) show a Google AdMob banner, the same size as Home's (section 8), and on a build with no AdMob, or when Google has nothing for a strip, a merchant's ad instead (the same card Home uses), each strip a different one: two on Offer detail, Compare, Alerts, Radar (list view) and Saved (saved and watching tabs), three on Me (after every second settings card), and one on
 Explore's idle page and the Deal Deck (under the top bar, away from the swipe card and its buttons). They are not shown on the codes tab,
 the pass, sign-in, onboarding, About, city picker, or any merchant, admin, boost or money screen, because those are
 screens where an ad is distracting, risky (a QR shown at a counter) or aimed at the wrong person (a merchant looking at their own
@@ -97,7 +97,7 @@ The real limit is **demand** (merchants willing to pay), not slots. The sums bel
 
 - One counted view at the default CPM costs Rs 0.25. One counted tap at the default CPC costs Rs 15; at a 2 % tap rate that is Rs 0.30
   per view, about Rs 300 per 1,000 views.
-- 10,000 daily users who each see 3 counted ad views (more now that the small strip is on many screens) = 30,000 views a day. If *every* one were sold at Rs 250 CPM that is Rs 7,500 a
+- 10,000 daily users who each see 3 counted ad views (more now that the ad strip is on many screens) = 30,000 views a day. If *every* one were sold at Rs 250 CPM that is Rs 7,500 a
   day. Selling half of them is half of that. A new marketplace in one city will start far below this.
 - A merchant spending the default Rs 2,000 budget over 7 days buys about 8,000 views at Rs 250 CPM.
 
@@ -203,10 +203,11 @@ balance and managing campaigns. Read the current policies before submitting.
 paid. There are two rules, both pure functions in `core/.../domain/logic/AdEngine.kt`, tested in `AdTests.kt`.
 
 **Strips (every consumer page except Home's cards and search): Google first.** `AdPolicy.stripFill`: a strip shows the Google banner, the same
-320x100 size as Home's, whatever merchant ads exist. A merchant's small one-line ad takes the strip only when this build has no AdMob (the demo, the
+320x100 size as Home's, whatever merchant ads exist. A merchant's ad, drawn as the same card Home uses, takes the strip only when this build has no AdMob (the demo, the
 desktop build, a release build with no unit id) or Google reported no fill for that strip. Two strips on one page take different merchant ads. Only
 the first 3 strips of a screen can be banners. **The effect on merchants:** where an AdMob build is live, a merchant's Boost reaches shoppers on
 Home and in search; the strips show a merchant only as a fallback, so the strips will serve far fewer merchant views than the demo suggests.
+**Desktop.** Google has no AdMob SDK for desktop apps (AdMob covers Android, iOS, Unity and Flutter) and AdSense is for websites, which DealRadar does not have, so the desktop app never shows a Google banner. It shows the merchant ad card in the same place and size instead. A real website build with AdSense would be a separate project (and AdSense must approve the site).
 
 **Home's cards and search results: merchants first.** `AdPolicy.fill`:
 

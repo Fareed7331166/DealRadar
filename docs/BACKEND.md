@@ -293,7 +293,7 @@ The server starts with whatever Firestore holds. A new project is empty. Four wa
 
   It adds eight sponsored campaigns on the sample merchants' offers (TechNest, Smash House, FitHub, Brew & Co, Playdome Arcade, Slice Society, Kulfa Corner and Gulberg Threads)
   and the wallet entries behind them: 24 documents in `campaigns` and `ledger`, in one atomic batch (all of it or none of it). Then **restart the server**, because it
-  loads Firestore only when it starts; Home, search and the small strips fill from the sample campaigns (Home five, search four, strips four, never two from one merchant).
+  loads Firestore only when it starts; Home, search and the ad strips fill from the sample campaigns (Home five, search four, strips four, never two from one merchant).
   Exit codes: `0` written; `2` Firestore already holds campaigns or wallet entries (nothing written; it never mixes with real ads or money); `3` it holds none of the sample offers
   (run `seed-demo` first; a campaign is skipped when its offer or merchant isn't in your database, so an older or edited catalogue gets the ones that fit); `1` Firestore could not be reached.
   **The money is made up.** Each merchant gets a pretend Rs 5,000 credit (Rs 40,000 in all). In the admin **Ad revenue** screen it shows as *cash collected*, and the views and taps the sample ads
