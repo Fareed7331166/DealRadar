@@ -132,8 +132,11 @@ interface DealRadarApi {
     suspend fun adminProduct(id: String): AdminProductDetail
     suspend fun adminUpdateProduct(id: String, input: ProductInput): AdminProduct
     suspend fun adminDeleteProduct(id: String)
-    /** No-server mode only: an admin puts the built-in sample catalogue into an empty Firestore. A server answers 404. */
-    suspend fun adminLoadSampleData(onlyMissing: Boolean = false): SampleDataResult
+    /**
+     * No-server mode only: an admin puts the built-in sample catalogue into an empty Firestore. A server answers 404. [onlyMissing] adds just the sample
+     * documents that are not there yet; [refresh] rewrites every sample document with the current sample, overwriting edits to them.
+     */
+    suspend fun adminLoadSampleData(onlyMissing: Boolean = false, refresh: Boolean = false): SampleDataResult
     /** Every offer of one merchant, drafts and paused ones included. */
     suspend fun adminMerchantOffers(merchantId: String): List<Offer>
     /** Posts a new offer for a merchant (or edits one when `input.id` is set) and makes it live in one step. */

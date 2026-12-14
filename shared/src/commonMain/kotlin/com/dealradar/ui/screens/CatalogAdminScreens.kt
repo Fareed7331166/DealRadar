@@ -41,6 +41,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -141,7 +144,7 @@ fun AdminMerchantsScreen() {
     val nav = koinGet<Navigator>()
     val s by vm.state.collectAsState()
     val sample by sampleVm.state.collectAsState()
-    LaunchedEffect(sample.added, sample.addedNew) { if (sample.added != null || sample.addedNew != null) vm.reload() }
+    LaunchedEffect(sample.added, sample.addedNew, sample.refreshed) { if (sample.added != null || sample.addedNew != null || sample.refreshed != null) vm.reload() }
     Column(Modifier.fillMaxSize()) {
         DrTopBar(tr("Merchants"), { nav.back() })
         AdminGate(s.signedIn, s.error) {
@@ -157,7 +160,7 @@ fun AdminMerchantsScreen() {
                         EmptyState(Icons.Rounded.Storefront, tr("No merchants yet"), tr("Add the first one. Its owner can then sign in and create offers."))
                     }
                     items(s.items, key = { it.merchant.id }) { a -> MerchantCard(a) { nav.push(Route.AdminMerchantDetail(a.merchant.id)) } }
-                    if (sample.available && s.items.isNotEmpty()) item("addNew") { AddNewSampleCard(sample, sampleVm::addNew) }
+                    if (sample.available && s.items.isNotEmpty()) item("addNew") { AddNewSampleCard(sample, sampleVm::addNew, sampleVm::refresh) }
                     item("end") { Spacer(Modifier.height(24.dp)) }
                 }
             }
@@ -681,7 +684,8 @@ private fun AdminOfferRow(o: Offer, busy: Boolean, onEdit: () -> Unit, onPause: 
 
 /** No-server mode, Firestore that already has data: adds only the sample documents it is missing, so new restaurants and offers reach a database loaded earlier. */
 @Composable
-private fun AddNewSampleCard(state: com.dealradar.presentation.SampleDataState, onAdd: () -> Unit) {
+private fun AddNewSampleCard(state: com.dealradar.presentation.SampleDataState, onAdd: () -> Unit, onRefresh: () -> Unit) {
+    var confirming by remember { mutableStateOf(false) }
     DrCard(Modifier.fillMaxWidth(), padding = PaddingValues(Sp.l)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("Add what's new in the sample data"), style = MaterialTheme.typography.titleMedium, color = Dr.c.text)
@@ -694,6 +698,21 @@ private fun AddNewSampleCard(state: com.dealradar.presentation.SampleDataState, 
                 Banner(if (n == 0) tr("Nothing new: your database already has all of it.") else tr("Added {n} documents.", "n" to n), tone = Tone.Info)
             }
             SecondaryButton(if (state.busy) tr("Adding…") else tr("Add what's new"), onAdd, Modifier.fillMaxWidth(), enabled = !state.busy)
+            state.refreshed?.let { n ->
+                Banner(if (n == 0) tr("Nothing to refresh: your database already matches the sample.") else tr("Refreshed {n} documents.", "n" to n), tone = Tone.Info)
+            }
+            if (confirming) {
+                Banner(
+                    tr("This rewrites every sample merchant, product, price and offer in your database with the latest sample, and brings back any you deleted. Edits you made to those sample documents are lost. Anything you created yourself is not touched. It uses up to about 650 of the free plan's 20,000 daily writes."),
+                    tone = Tone.Error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(tr("Cancel"), { confirming = false }, Modifier.weight(1f), enabled = !state.busy)
+                    SecondaryButton(tr("Refresh"), { confirming = false; onRefresh() }, Modifier.weight(1f), tint = Dr.c.hot, enabled = !state.busy)
+                }
+            } else {
+                SecondaryButton(if (state.busy) tr("Refreshing…") else tr("Refresh all sample data"), { confirming = true }, Modifier.fillMaxWidth(), enabled = !state.busy)
+            }
         }
     }
 }
