@@ -544,6 +544,7 @@ val UrduStrings: Map<String, String> = mapOf(
     "Only DealRadar's team can open this." to "اسے صرف ڈیل ریڈار کی ٹیم کھول سکتی ہے۔",
     "Merchant accounts are set up by DealRadar. If your number isn't recognised yet, contact us." to "تاجر اکاؤنٹ ڈیل ریڈار خود بناتا ہے۔ اگر آپ کا نمبر ابھی پہچانا نہیں جاتا تو ہم سے رابطہ کریں۔",
     "Your account" to "آپ کا اکاؤنٹ",
+    "You sign in with a one-time code we text to your mobile number, or with your Google or Apple account. Your number or email address is used to recognise you and to keep your redemption codes yours. A number and a Google or Apple account are separate accounts." to "آپ اس ایک بار استعمال ہونے والے کوڈ سے سائن ان کرتے ہیں جو ہم آپ کے موبائل نمبر پر ایس ایم ایس کرتے ہیں، یا اپنے گوگل یا ایپل اکاؤنٹ سے۔ آپ کا نمبر یا ای میل ایڈریس آپ کو پہچاننے اور آپ کے ریڈیمشن کوڈ آپ ہی کے رکھنے کے لیے استعمال ہوتا ہے۔ نمبر اور گوگل یا ایپل اکاؤنٹ الگ الگ اکاؤنٹ ہیں۔",
     "You sign in with your mobile number: we text you a one-time code. Your number is used to recognise you and to keep your redemption codes yours." to "آپ اپنے موبائل نمبر سے سائن ان کرتے ہیں: ہم آپ کو ایک بار استعمال ہونے والا کوڈ ایس ایم ایس کرتے ہیں۔ آپ کا نمبر آپ کو پہچاننے اور آپ کے ریڈیمشن کوڈ آپ ہی کے رکھنے کے لیے استعمال ہوتا ہے۔",
     "DealRadar team" to "ڈیل ریڈار ٹیم",
     "Money earned from boosted offers, and recording payments" to "بوسٹ شدہ آفرز سے کمائی گئی رقم، اور ادائیگیاں درج کرنا",

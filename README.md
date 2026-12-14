@@ -26,7 +26,7 @@ SDK or macOS. That decides what could be checked:
 |---|---|---|
 | `:core` (domain, data, repos, view-models, DI, backend rules, mock server, QR encoder) | **Built and tested** on the JVM | `./gradlew :core:desktopTest` → 283 tests, 0 failures |
 | `:server` (the real backend: Ktor, Firestore, Firebase token checks) | **Built and tested on the Firebase emulators** | `./gradlew :server:test` → 108 tests, 0 failures (95 run anywhere; the other 13 need the emulators, see [docs/TESTING.md](docs/TESTING.md)); the packaged binary ran against the emulators with real phone-code tokens. **Never run against a live Firebase project, never deployed**; the Dockerfile has never been built |
-| Firebase phone sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, the Swift bridge and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity and APNs are untested |
+| Firebase phone, Google and Apple sign-in on Android and iOS | **Unverified: never compiled** | `FirebasePhoneAuth.kt`, `GoogleSignIn.kt`, the Swift bridge and `AppleSignIn.swift` and the Gradle / Xcode changes were written without an SDK or a Mac. Real SMS delivery, Play Integrity, APNs, Credential Manager and Sign in with Apple are untested |
 | QR encoder | **Verified against an independent decoder** | Matrices for several payloads decoded correctly with `zxing-cpp` (byte mode, EC level M, versions 1–3, ≤ 42 bytes) |
 | `:shared` Compose UI, desktop target | **Compiles** against the real Compose APIs. **Never run.** | `:shared:compileKotlinDesktop` succeeds. Rendering needs `androidx.collection` / `androidx.arch.core` from Google Maven, which the sandbox could not fetch, so no screen has ever been drawn. Layout, animation, gestures and visual polish are untested. |
 | `RenderSmokeTest` (offscreen screenshots of every screen) | **Written and compiles; never executed** | Opt-in: `./gradlew :shared:desktopTest -Pdealradar.render=true`. Expect to tune its settle times. |
@@ -143,7 +143,7 @@ Added on top:
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every screen and feature, the developer tools and a 5-minute demo script |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, layers, data flow, navigation, time, DI, platform bindings |
 | [docs/API.md](docs/API.md) | The `/v1` contract: endpoints, errors, offer lifecycle, review rules, how the real backend differs |
-| [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + phone sign-in; setup, deploy, roles, data, payments, limits, what is untested |
+| [docs/BACKEND.md](docs/BACKEND.md) | **The real backend**: Firebase Hosting + Cloud Run + Firestore + phone, Google and Apple sign-in; setup, deploy, roles, data, payments, limits, what is untested |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Every business rule with its numbers: visibility, score, freshness, validation, alerts, search, insights, codes |
 | [docs/MONETIZATION.md](docs/MONETIZATION.md) | The ads product, how money flows, **how to collect revenue** (payments, tax, app-store rules), what is mock, what to build next |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colour tokens with measured contrast, type, spacing, motion, components, i18n/RTL, accessibility gaps |
